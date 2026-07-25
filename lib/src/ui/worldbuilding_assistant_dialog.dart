@@ -33,6 +33,8 @@ class _WorldbuildingAssistantDialogState
   Set<int> _selectedDocuments = {};
   Set<int> _selectedTypes = {};
   Set<int> _selectedEntities = {};
+  Set<int> _selectedRelations = {};
+  bool _includeRelations = true;
   bool _running = false;
   bool _applying = false;
   ModelOperationHandle? _operation;
@@ -139,6 +141,16 @@ class _WorldbuildingAssistantDialogState
             onChanged: (value) => setState(() => _profileId = value),
           ),
           const SizedBox(height: 14),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _includeRelations,
+            title: const Text('同时规划实体与关系图'),
+            subtitle: const Text('AI 会提出可选的政权、角色和关系；审核时可逐项取消，也可以关闭后完全手动创建。'),
+            onChanged: _running
+                ? null
+                : (value) => setState(() => _includeRelations = value),
+          ),
+          const SizedBox(height: 6),
           Expanded(
             child: TextField(
               controller: _brief,
@@ -300,9 +312,55 @@ class _WorldbuildingAssistantDialogState
                                 _selectedEntities.add(index);
                               } else {
                                 _selectedEntities.remove(index);
+                                _removeRelationsUsing(
+                                  proposal.entities[index].name,
+                                  proposal,
+                                );
                               }
                             });
                           },
+                  ),
+              ],
+              if (proposal.relations.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Expanded(child: _SectionTitle('关系草案（可选）')),
+                    TextButton(
+                      onPressed: _applying
+                          ? null
+                          : () => setState(_selectedRelations.clear),
+                      child: const Text('全部不选'),
+                    ),
+                  ],
+                ),
+                Text(
+                  '只会加入你勾选的关系；不选择仍可稍后在实体页手动创建。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (var index = 0; index < proposal.relations.length; index++)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _selectedRelations.contains(index),
+                    secondary: const Icon(Icons.share_outlined),
+                    title: Text(
+                      '${proposal.relations[index].sourceName} '
+                      '—${proposal.relations[index].type}→ '
+                      '${proposal.relations[index].targetName}',
+                    ),
+                    subtitle: Text(
+                      '${proposal.relations[index].description}\n'
+                      '建议理由：${proposal.relations[index].reason}',
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onChanged: _applying
+                        ? null
+                        : (checked) =>
+                              _selectRelation(index, checked == true, proposal),
                   ),
               ],
               if (_error != null) ...[
@@ -333,7 +391,8 @@ class _WorldbuildingAssistantDialogState
                   _applying ||
                       (_selectedDocuments.isEmpty &&
                           _selectedTypes.isEmpty &&
-                          _selectedEntities.isEmpty)
+                          _selectedEntities.isEmpty &&
+                          _selectedRelations.isEmpty)
                   ? null
                   : _apply,
               icon: _applying
@@ -370,6 +429,7 @@ class _WorldbuildingAssistantDialogState
             providerProfileId: profileId,
             brief: _brief.text.trim(),
             focus: _focus,
+            includeRelations: _includeRelations,
             cancellation: operation.cancellation,
           );
       if (!mounted) return;
@@ -383,6 +443,9 @@ class _WorldbuildingAssistantDialogState
         };
         _selectedEntities = {
           for (var i = 0; i < proposal.entities.length; i++) i,
+        };
+        _selectedRelations = {
+          for (var i = 0; i < proposal.relations.length; i++) i,
         };
       });
     } on Object catch (error) {
@@ -400,23 +463,77 @@ class _WorldbuildingAssistantDialogState
       _error = null;
     });
     try {
-      await WorldbuildingAssistant(
-        database: ref.read(databaseProvider),
-        credentials: ref.read(credentialStoreProvider),
-      ).applyAsDraft(
-        projectId: widget.projectId,
-        proposal: _proposal!,
-        selectedDocuments: _selectedDocuments,
-        selectedEntityTypes: _selectedTypes,
-        selectedEntities: _selectedEntities,
-      );
-      if (mounted) Navigator.pop(context);
+      final summary =
+          await WorldbuildingAssistant(
+            database: ref.read(databaseProvider),
+            credentials: ref.read(credentialStoreProvider),
+          ).applyAsDraft(
+            projectId: widget.projectId,
+            proposal: _proposal!,
+            selectedDocuments: _selectedDocuments,
+            selectedEntityTypes: _selectedTypes,
+            selectedEntities: _selectedEntities,
+            selectedRelations: _selectedRelations,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '已加入 ${summary.documentCount} 篇背景草稿、'
+              '${summary.entityCount} 个实体和 '
+              '${summary.relationCount} 条关系。'
+              '${summary.relationCount > 0 ? '可到“人物与政权 → 关系图”查看。' : ''}',
+            ),
+          ),
+        );
+        Navigator.pop(context);
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _applying = false);
     }
   }
+
+  void _selectRelation(
+    int index,
+    bool selected,
+    WorldbuildingProposal proposal,
+  ) {
+    setState(() {
+      if (!selected) {
+        _selectedRelations.remove(index);
+        return;
+      }
+      _selectedRelations.add(index);
+      final relation = proposal.relations[index];
+      for (
+        var entityIndex = 0;
+        entityIndex < proposal.entities.length;
+        entityIndex++
+      ) {
+        final entityName = _normalizeName(proposal.entities[entityIndex].name);
+        if (entityName == _normalizeName(relation.sourceName) ||
+            entityName == _normalizeName(relation.targetName)) {
+          _selectedEntities.add(entityIndex);
+        }
+      }
+    });
+  }
+
+  void _removeRelationsUsing(
+    String entityName,
+    WorldbuildingProposal proposal,
+  ) {
+    final normalized = _normalizeName(entityName);
+    _selectedRelations.removeWhere((index) {
+      final relation = proposal.relations[index];
+      return _normalizeName(relation.sourceName) == normalized ||
+          _normalizeName(relation.targetName) == normalized;
+    });
+  }
+
+  String _normalizeName(String value) => value.trim().toLowerCase();
 }
 
 class _SectionTitle extends StatelessWidget {

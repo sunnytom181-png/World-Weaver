@@ -11,9 +11,14 @@ import '../rule_studio_dialog.dart';
 import '../worldbuilding_assistant_dialog.dart';
 
 class WorldPage extends ConsumerStatefulWidget {
-  const WorldPage({super.key, required this.projectId});
+  const WorldPage({
+    super.key,
+    required this.projectId,
+    this.tutorialAiTargetKey,
+  });
 
   final String projectId;
+  final GlobalKey? tutorialAiTargetKey;
 
   @override
   ConsumerState<WorldPage> createState() => _WorldPageState();
@@ -66,6 +71,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
               builder: (context) =>
                   RuleStudioDialog(projectId: widget.projectId),
             ),
+            tutorialAiTargetKey: widget.tutorialAiTargetKey,
           );
         }
 
@@ -81,6 +87,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
             context: context,
             builder: (context) => RuleStudioDialog(projectId: widget.projectId),
           ),
+          tutorialAiTargetKey: widget.tutorialAiTargetKey,
         );
         final viewer = _DocumentViewer(
           document: selected,
@@ -283,6 +290,7 @@ class _PremiumWorldStudio extends StatelessWidget {
     required this.onAssist,
     required this.onAttachments,
     required this.onRules,
+    required this.tutorialAiTargetKey,
   });
 
   final List<CanonDocumentRecord> documents;
@@ -295,6 +303,7 @@ class _PremiumWorldStudio extends StatelessWidget {
   final ValueChanged<String> onAssist;
   final VoidCallback onAttachments;
   final VoidCallback onRules;
+  final GlobalKey? tutorialAiTargetKey;
 
   @override
   Widget build(BuildContext context) {
@@ -346,16 +355,19 @@ class _PremiumWorldStudio extends StatelessWidget {
                   icon: const Icon(Icons.more_horiz),
                 ),
                 const SizedBox(width: 4),
-                PressableScale(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => onAssist(
-                      selected == null
-                          ? ''
-                          : '请围绕“${selected!.title}”补充世界背景，'
-                                '保持与已有正式设定一致，并明确列出待确认之处。',
+                KeyedSubtree(
+                  key: tutorialAiTargetKey,
+                  child: PressableScale(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => onAssist(
+                        selected == null
+                            ? ''
+                            : '请围绕“${selected!.title}”补充世界背景，'
+                                  '保持与已有正式设定一致，并明确列出待确认之处。',
+                      ),
+                      icon: const Icon(Icons.auto_awesome, size: 18),
+                      label: const Text('AI 协助'),
                     ),
-                    icon: const Icon(Icons.auto_awesome, size: 18),
-                    label: const Text('AI 协助'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -754,12 +766,14 @@ class _PageHeader extends StatelessWidget {
     required this.onAssist,
     required this.onAttachments,
     required this.onRules,
+    required this.tutorialAiTargetKey,
   });
 
   final VoidCallback onAdd;
   final VoidCallback onAssist;
   final VoidCallback onAttachments;
   final VoidCallback onRules;
+  final GlobalKey? tutorialAiTargetKey;
 
   @override
   Widget build(BuildContext context) {
@@ -783,10 +797,13 @@ class _PageHeader extends StatelessWidget {
       ],
     );
     final actions = <Widget>[
-      FilledButton.tonalIcon(
-        onPressed: onAssist,
-        icon: const Icon(Icons.auto_awesome),
-        label: const Text('AI 协助'),
+      KeyedSubtree(
+        key: tutorialAiTargetKey,
+        child: FilledButton.tonalIcon(
+          onPressed: onAssist,
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('AI 协助'),
+        ),
       ),
       FilledButton.tonalIcon(
         onPressed: onRules,

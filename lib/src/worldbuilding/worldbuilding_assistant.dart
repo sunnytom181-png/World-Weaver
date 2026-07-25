@@ -150,6 +150,32 @@ class SuggestedWorldEntity {
   }
 }
 
+class SuggestedRelation {
+  const SuggestedRelation({
+    required this.sourceName,
+    required this.targetName,
+    required this.type,
+    required this.description,
+    required this.reason,
+  });
+
+  final String sourceName;
+  final String targetName;
+  final String type;
+  final String description;
+  final String reason;
+
+  factory SuggestedRelation.fromJson(Map<String, Object?> json) {
+    return SuggestedRelation(
+      sourceName: json['sourceName'] as String? ?? '',
+      targetName: json['targetName'] as String? ?? '',
+      type: json['type'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      reason: json['reason'] as String? ?? '',
+    );
+  }
+}
+
 class WorldbuildingProposal {
   const WorldbuildingProposal({
     required this.summary,
@@ -158,6 +184,7 @@ class WorldbuildingProposal {
     required this.entityTypes,
     required this.entities,
     required this.conflicts,
+    this.relations = const [],
   });
 
   final String summary;
@@ -166,6 +193,7 @@ class WorldbuildingProposal {
   final List<SuggestedEntityType> entityTypes;
   final List<SuggestedWorldEntity> entities;
   final List<String> conflicts;
+  final List<SuggestedRelation> relations;
 
   factory WorldbuildingProposal.fromJson(Map<String, Object?> json) {
     return WorldbuildingProposal(
@@ -188,8 +216,26 @@ class WorldbuildingProposal {
       conflicts: (json['conflicts'] as List<Object?>? ?? const [])
           .whereType<String>()
           .toList(growable: false),
+      relations: (json['relations'] as List<Object?>? ?? const [])
+          .whereType<Map<String, Object?>>()
+          .map(SuggestedRelation.fromJson)
+          .toList(growable: false),
     );
   }
+}
+
+class WorldbuildingApplySummary {
+  const WorldbuildingApplySummary({
+    required this.documentCount,
+    required this.entityTypeCount,
+    required this.entityCount,
+    required this.relationCount,
+  });
+
+  final int documentCount;
+  final int entityTypeCount;
+  final int entityCount;
+  final int relationCount;
 }
 
 class WorldbuildingAssistant {
@@ -211,6 +257,7 @@ class WorldbuildingAssistant {
       'documents',
       'entityTypes',
       'entities',
+      'relations',
       'conflicts',
     ],
     'properties': {
@@ -318,6 +365,26 @@ class WorldbuildingAssistant {
           },
         },
       },
+      'relations': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'required': [
+            'sourceName',
+            'targetName',
+            'type',
+            'description',
+            'reason',
+          ],
+          'properties': {
+            'sourceName': {'type': 'string'},
+            'targetName': {'type': 'string'},
+            'type': {'type': 'string'},
+            'description': {'type': 'string'},
+            'reason': {'type': 'string'},
+          },
+        },
+      },
       'conflicts': {
         'type': 'array',
         'items': {'type': 'string'},
@@ -330,6 +397,7 @@ class WorldbuildingAssistant {
     required String providerProfileId,
     required String brief,
     WorldbuildingFocus focus = WorldbuildingFocus.mixed,
+    bool includeRelations = true,
     AgentTurnCancellation? cancellation,
   }) async {
     cancellation?.throwIfCancelled();
@@ -347,12 +415,29 @@ class WorldbuildingAssistant {
         .where((document) => document.status == CanonStatus.canon.name)
         .map((document) => '# ${document.title}\n${document.body}')
         .join('\n\n');
-    final currentEntities = (await database.loadEntities(projectId))
+    final entityRecords = await database.loadEntities(projectId);
+    final currentEntities = entityRecords
         .map(
           (entity) =>
               '- ${entity.name}${entity.summary.isEmpty ? '' : '：${entity.summary}'}',
         )
         .join('\n');
+    final entityNames = {
+      for (final entity in entityRecords) entity.id: entity.name,
+    };
+    final currentRelations = (await database.loadRelations(projectId))
+        .map(
+          (relation) =>
+              '- ${entityNames[relation.sourceId] ?? '未知实体'} '
+              '—${relation.type}→ '
+              '${entityNames[relation.targetId] ?? '未知实体'}',
+        )
+        .join('\n');
+    final relationInstruction = includeRelations
+        ? '用户已明确选择同时规划关系图。'
+              '可以建议少量支撑背景的政权或角色，并在 relations 中给出有叙事作用的有向关系。'
+              '关系端点必须精确使用当前已有实体或本次 entities 中的名称；避免重复现有同类关系。'
+        : '用户选择不让 AI 规划关系图；relations 必须返回空数组。';
     final request = ModelRequest(
       requestId: _uuid.v4(),
       model: profile.defaultModel,
@@ -362,7 +447,8 @@ class WorldbuildingAssistant {
           '不要假设固定题材，不要把建议写成已经发生的正式事实。'
           '政权和角色必须彼此有可用于叙事或推演的差异，避免空泛套话。'
           '政权和角色会使用应用内置实体类型，不要在 entityTypes 中重复建议“政权”或“角色”。'
-          '${focus.promptInstruction}',
+          '${focus.promptInstruction}'
+          '$relationInstruction',
       messages: [
         ModelMessage(
           role: ModelRole.user,
@@ -371,7 +457,9 @@ class WorldbuildingAssistant {
               '当前正式设定：\n'
               '${currentCanon.isEmpty ? '（目前为空）' : currentCanon}\n\n'
               '当前已有实体：\n'
-              '${currentEntities.isEmpty ? '（目前为空）' : currentEntities}',
+              '${currentEntities.isEmpty ? '（目前为空）' : currentEntities}\n\n'
+              '当前已有关系：\n'
+              '${currentRelations.isEmpty ? '（目前为空）' : currentRelations}',
         ),
       ],
       responseSchema: responseSchema,
@@ -414,12 +502,13 @@ class WorldbuildingAssistant {
     throw FormatException('模型两次未返回有效世界观草案：$lastError');
   }
 
-  Future<void> applyAsDraft({
+  Future<WorldbuildingApplySummary> applyAsDraft({
     required String projectId,
     required WorldbuildingProposal proposal,
     required Set<int> selectedDocuments,
     required Set<int> selectedEntityTypes,
     Set<int> selectedEntities = const {},
+    Set<int> selectedRelations = const {},
   }) async {
     if (selectedDocuments.any(
       (index) => index < 0 || index >= proposal.documents.length,
@@ -436,10 +525,55 @@ class WorldbuildingAssistant {
     )) {
       throw RangeError('至少一个政权或角色选择超出草案范围');
     }
+    if (selectedRelations.any(
+      (index) => index < 0 || index >= proposal.relations.length,
+    )) {
+      throw RangeError('至少一个关系选择超出草案范围');
+    }
     if (selectedEntities.any(
       (index) => proposal.entities[index].name.trim().isEmpty,
     )) {
       throw const FormatException('政权或角色草案名称不能为空');
+    }
+    final existingEntities = await database.loadEntities(projectId);
+    final existingIdsByName = <String, String>{};
+    for (final entity in existingEntities) {
+      existingIdsByName.putIfAbsent(
+        _normalizeEntityName(entity.name),
+        () => entity.id,
+      );
+    }
+    final proposedNames = <String>{};
+    for (final index in selectedEntities) {
+      final normalized = _normalizeEntityName(proposal.entities[index].name);
+      if (!proposedNames.add(normalized)) {
+        throw const FormatException('政权或角色草案中存在重名实体');
+      }
+      if (existingIdsByName.containsKey(normalized)) {
+        throw FormatException(
+          '实体“${proposal.entities[index].name}”已经存在；请取消该实体草案或修改名称后重试',
+        );
+      }
+    }
+    final availableNames = {...existingIdsByName.keys, ...proposedNames};
+    for (final index in selectedRelations) {
+      final relation = proposal.relations[index];
+      final sourceName = _normalizeEntityName(relation.sourceName);
+      final targetName = _normalizeEntityName(relation.targetName);
+      if (sourceName.isEmpty ||
+          targetName.isEmpty ||
+          relation.type.trim().isEmpty) {
+        throw const FormatException('关系草案必须包含起点、终点和关系类型');
+      }
+      if (sourceName == targetName) {
+        throw FormatException('关系“${relation.type}”不能连接同一个实体');
+      }
+      if (!availableNames.contains(sourceName) ||
+          !availableNames.contains(targetName)) {
+        throw FormatException(
+          '关系“${relation.sourceName} → ${relation.targetName}”的端点未被选择或不存在',
+        );
+      }
     }
     final selectedKinds = selectedEntities
         .map((index) => proposal.entities[index].kind)
@@ -508,11 +642,13 @@ class WorldbuildingAssistant {
         );
         typeIds[kind] = typeId;
       }
+      final entityIdsByName = Map<String, String>.from(existingIdsByName);
       for (final index in selectedEntities.toList()..sort()) {
         final entity = proposal.entities[index];
+        final entityId = _uuid.v4();
         await database.commitEntityChange(
           WorldEntity(
-            id: _uuid.v4(),
+            id: entityId,
             projectId: projectId,
             typeId: typeIds[entity.kind]!,
             name: entity.name,
@@ -525,9 +661,40 @@ class WorldbuildingAssistant {
           ),
           eventType: 'entity.created',
         );
+        entityIdsByName[_normalizeEntityName(entity.name)] = entityId;
+      }
+      for (final index in selectedRelations.toList()..sort()) {
+        final relation = proposal.relations[index];
+        await database.commitRelation(
+          RelationEdge(
+            id: _uuid.v4(),
+            projectId: projectId,
+            sourceId:
+                entityIdsByName[_normalizeEntityName(relation.sourceName)]!,
+            targetId:
+                entityIdsByName[_normalizeEntityName(relation.targetName)]!,
+            type: relation.type.trim(),
+            values: {
+              if (relation.description.trim().isNotEmpty)
+                'description': relation.description.trim(),
+              if (relation.reason.trim().isNotEmpty)
+                'aiReason': relation.reason.trim(),
+              'source': 'AI草稿审核',
+            },
+          ),
+        );
       }
     });
+    return WorldbuildingApplySummary(
+      documentCount: selectedDocuments.length,
+      entityTypeCount: selectedEntityTypes.length,
+      entityCount: selectedEntities.length,
+      relationCount: selectedRelations.length,
+    );
   }
+
+  static String _normalizeEntityName(String value) =>
+      value.trim().toLowerCase();
 
   static List<EntityFieldDefinition> _fieldsFor(SuggestedEntityKind kind) => [
     EntityFieldDefinition(

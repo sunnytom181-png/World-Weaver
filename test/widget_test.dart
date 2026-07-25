@@ -9,6 +9,7 @@ import 'package:world_weaver/src/models/credential_store.dart';
 import 'package:world_weaver/src/state/providers.dart';
 import 'package:world_weaver/src/ui/app_theme.dart';
 import 'package:world_weaver/src/ui/project_home_screen.dart';
+import 'package:world_weaver/src/ui/workspace_guided_tour.dart';
 import 'package:world_weaver/src/ui/workspace/workspace_screen.dart';
 
 void main() {
@@ -51,11 +52,111 @@ void main() {
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     expect(find.text('全局设置'), findsOneWidget);
+    expect(find.text('重新开始教程'), findsOneWidget);
     expect(find.text('模型服务'), findsOneWidget);
     expect(find.textContaining('尚未添加模型服务'), findsOneWidget);
     expect(find.textContaining('密钥不会进入世界数据库'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('complete tutorial can be reopened from settings', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.createProject(name: '设置教程世界');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: const WorldWeaverApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重新开始教程'));
+    for (var index = 0; index < 8; index++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(WorkspaceGuidedTour), findsOneWidget);
+    expect(find.text('先认识五个主要区域'), findsOneWidget);
+    expect(find.text('工作台地图'), findsOneWidget);
+
+    await tester.tap(find.text('下一步'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('这里决定“什么是真的”'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('退出教程').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(WorkspaceGuidedTour), findsNothing);
+    expect(find.text('设置教程世界'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('tutorial completes across all pages at mobile width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await database.createProject(name: '教程世界');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: WorkspaceScreen(projectId: projectId, startTutorial: true),
+        ),
+      ),
+    );
+    for (var index = 0; index < 8; index++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(WorkspaceGuidedTour), findsOneWidget);
+    for (final title in const [
+      '这里决定“什么是真的”',
+      'AI 先提出草案，你再决定是否采用',
+      '把会做决定的对象建成实体',
+      '把“谁影响谁”连接起来',
+      '让实体根据设定开始行动',
+      '这里保存世界真正发生过的事',
+      '决定谁来控制角色与流程',
+    ]) {
+      await tester.tap(find.widgetWithText(FilledButton, '下一步'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(title), findsOneWidget);
+      final layoutException = tester.takeException();
+      expect(
+        layoutException,
+        isNull,
+        reason:
+            '$title\n'
+            '${layoutException is FlutterError ? layoutException.toStringDeep() : layoutException?.toString()}',
+      );
+    }
+
+    await tester.tap(find.widgetWithText(FilledButton, '完成教程'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(WorkspaceGuidedTour), findsNothing);
+    expect(find.text('世界志'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

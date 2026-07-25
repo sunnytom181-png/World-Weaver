@@ -21,8 +21,10 @@ class _WorldWeaverAppState extends State<WorldWeaverApp> {
       ),
       GoRoute(
         path: '/world/:projectId',
-        builder: (context, state) =>
-            WorkspaceScreen(projectId: state.pathParameters['projectId']!),
+        builder: (context, state) => WorkspaceScreen(
+          projectId: state.pathParameters['projectId']!,
+          startTutorial: state.uri.queryParameters['tutorial'] == '1',
+        ),
       ),
     ],
   );

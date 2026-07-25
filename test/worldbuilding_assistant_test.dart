@@ -133,6 +133,22 @@ void main() {
             secrets: [],
           ),
         ],
+        relations: [
+          SuggestedRelation(
+            sourceName: '潮汐议会',
+            targetName: '林澜',
+            type: '委任',
+            description: '议会委任林澜调查配额账本。',
+            reason: '把角色目标与政权危机连接起来',
+          ),
+          SuggestedRelation(
+            sourceName: '未选择角色',
+            targetName: '林澜',
+            type: '竞争',
+            description: '',
+            reason: '',
+          ),
+        ],
         conflicts: [],
       );
 
@@ -142,6 +158,7 @@ void main() {
         selectedDocuments: const {},
         selectedEntityTypes: const {},
         selectedEntities: const {0, 1},
+        selectedRelations: const {0},
       );
 
       final types = await database.watchEntityTypes(projectId).first;
@@ -153,6 +170,7 @@ void main() {
       );
       final character = entities.singleWhere((entity) => entity.name == '林澜');
       final history = await database.loadBranchHistory(project.currentBranchId);
+      final relations = await database.loadRelations(projectId);
 
       expect(types.map((type) => type.name), containsAll(['政权', '角色']));
       expect(entities.map((entity) => entity.name), isNot(contains('未选择角色')));
@@ -161,11 +179,20 @@ void main() {
       expect(government.values['system'], '由七个港口选举代表组成');
       expect(character.values['role'], '潮汐议会审计官');
       expect(character.values['secrets'], ['私藏一份原始账本']);
+      expect(relations, hasLength(1));
+      expect(relations.single.type, '委任');
+      expect(relations.single.sourceId, government.id);
+      expect(relations.single.targetId, character.id);
+      expect(
+        decodeJsonMap(relations.single.valuesJson)['description'],
+        '议会委任林澜调查配额账本。',
+      );
       expect(history.map((event) => event.eventType), [
         'entity_type.created',
         'entity_type.created',
         'entity.created',
         'entity.created',
+        'relation.created',
       ]);
     },
   );
@@ -198,6 +225,83 @@ void main() {
       throwsRangeError,
     );
 
+    expect(
+      (await database.loadCanonDocuments(projectId)).map((item) => item.title),
+      ['世界概览'],
+    );
+    expect(await database.loadBranchHistory(project.currentBranchId), isEmpty);
+  });
+
+  test('relation with an unselected endpoint fails before any write', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await database.createProject(name: '关系校验世界');
+    final project = (await database.findProject(projectId))!;
+    final assistant = WorldbuildingAssistant(
+      database: database,
+      credentials: MemoryCredentialStore(),
+    );
+    const proposal = WorldbuildingProposal(
+      summary: '',
+      questions: [],
+      documents: [
+        SuggestedCanonDocument(title: '背景草案', body: '背景', reason: '测试'),
+      ],
+      entityTypes: [],
+      entities: [
+        SuggestedWorldEntity(
+          kind: SuggestedEntityKind.government,
+          name: '已选择势力',
+          summary: '',
+          reason: '',
+          tags: [],
+          identity: '',
+          affiliation: '',
+          goals: [],
+          strengths: [],
+          conflicts: [],
+          secrets: [],
+        ),
+        SuggestedWorldEntity(
+          kind: SuggestedEntityKind.character,
+          name: '未选择角色',
+          summary: '',
+          reason: '',
+          tags: [],
+          identity: '',
+          affiliation: '',
+          goals: [],
+          strengths: [],
+          conflicts: [],
+          secrets: [],
+        ),
+      ],
+      relations: [
+        SuggestedRelation(
+          sourceName: '已选择势力',
+          targetName: '未选择角色',
+          type: '追捕',
+          description: '',
+          reason: '',
+        ),
+      ],
+      conflicts: [],
+    );
+
+    await expectLater(
+      assistant.applyAsDraft(
+        projectId: projectId,
+        proposal: proposal,
+        selectedDocuments: const {0},
+        selectedEntityTypes: const {},
+        selectedEntities: const {0},
+        selectedRelations: const {0},
+      ),
+      throwsFormatException,
+    );
+
+    expect(await database.loadEntities(projectId), isEmpty);
+    expect(await database.loadRelations(projectId), isEmpty);
     expect(
       (await database.loadCanonDocuments(projectId)).map((item) => item.title),
       ['世界概览'],

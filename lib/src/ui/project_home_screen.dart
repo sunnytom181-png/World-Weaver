@@ -22,9 +22,12 @@ class ProjectHomeScreen extends ConsumerWidget {
               child: _Hero(
                 onCreate: () => _create(context, ref),
                 onImport: () => _import(context, ref),
+                onTutorial: () => _startTutorial(context, ref),
                 onSettings: () => showDialog<void>(
                   context: context,
-                  builder: (context) => const ModelProviderSettingsDialog(),
+                  builder: (context) => ModelProviderSettingsDialog(
+                    onStartTutorial: () => _startTutorial(context, ref),
+                  ),
                 ),
               ),
             ),
@@ -34,7 +37,10 @@ class ProjectHomeScreen extends ConsumerWidget {
                 data: (items) {
                   if (items.isEmpty) {
                     return SliverToBoxAdapter(
-                      child: _EmptyState(onCreate: () => _create(context, ref)),
+                      child: _EmptyState(
+                        onCreate: () => _create(context, ref),
+                        onTutorial: () => _startTutorial(context, ref),
+                      ),
                     );
                   }
                   return SliverGrid.builder(
@@ -79,6 +85,22 @@ class ProjectHomeScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _startTutorial(BuildContext context, WidgetRef ref) async {
+    final cachedProjects = ref.read(projectsProvider).value;
+    final projects =
+        cachedProjects ??
+        await ref.read(databaseProvider).watchProjects().first;
+    if (!context.mounted) return;
+    if (projects.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('界面导览会在真实工作台中进行；请先创建一个世界。')));
+      await _create(context, ref);
+      return;
+    }
+    context.go('/world/${projects.first.id}?tutorial=1');
   }
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
@@ -146,7 +168,7 @@ class ProjectHomeScreen extends ConsumerWidget {
     final projectId = await ref
         .read(databaseProvider)
         .createProject(name: name, description: description);
-    if (context.mounted) context.go('/world/$projectId');
+    if (context.mounted) context.go('/world/$projectId?tutorial=1');
   }
 
   Future<void> _import(BuildContext context, WidgetRef ref) async {
@@ -161,11 +183,13 @@ class _Hero extends StatelessWidget {
   const _Hero({
     required this.onCreate,
     required this.onImport,
+    required this.onTutorial,
     required this.onSettings,
   });
 
   final VoidCallback onCreate;
   final VoidCallback onImport;
+  final VoidCallback onTutorial;
   final VoidCallback onSettings;
 
   @override
@@ -246,6 +270,17 @@ class _Hero extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.file_open_outlined),
                       label: const Text('导入 .worldsim'),
+                    ),
+                  ),
+                  FocusTraversalOrder(
+                    order: const NumericFocusOrder(4),
+                    child: TextButton.icon(
+                      onPressed: onTutorial,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      icon: const Icon(Icons.school_outlined),
+                      label: const Text('新手教程'),
                     ),
                   ),
                 ],
@@ -330,9 +365,10 @@ class _ProjectCard extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onCreate});
+  const _EmptyState({required this.onCreate, required this.onTutorial});
 
   final VoidCallback onCreate;
+  final VoidCallback onTutorial;
 
   @override
   Widget build(BuildContext context) {
@@ -395,11 +431,27 @@ class _EmptyState extends StatelessWidget {
                 const SizedBox(height: 24),
                 guide,
                 const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: onCreate,
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  icon: const Icon(Icons.add),
-                  label: const Text('创建第一个世界'),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: onCreate,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('创建第一个世界'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: onTutorial,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      icon: const Icon(Icons.school_outlined),
+                      label: const Text('先看完整教程'),
+                    ),
+                  ],
                 ),
               ],
             );

@@ -10,7 +10,9 @@ import '../models/provider_runtime.dart';
 import '../state/providers.dart';
 
 class ModelProviderSettingsDialog extends ConsumerWidget {
-  const ModelProviderSettingsDialog({super.key});
+  const ModelProviderSettingsDialog({super.key, required this.onStartTutorial});
+
+  final VoidCallback onStartTutorial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,6 +47,83 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                 '模型服务在所有世界之间共享；世界数据本身仍分别保存在本机。',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact =
+                        constraints.maxWidth < 560 ||
+                        MediaQuery.textScalerOf(context).scale(1) > 1.25;
+                    final explanation = Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.school_outlined,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '帮助与学习',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSecondaryContainer,
+                                    ),
+                              ),
+                              Text(
+                                '忘记怎么玩时，可以随时重新走一遍完整教程。',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSecondaryContainer,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                    final action = FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onStartTutorial();
+                      },
+                      icon: const Icon(Icons.replay_outlined),
+                      label: const Text('重新开始教程'),
+                    );
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          explanation,
+                          const SizedBox(height: 12),
+                          action,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: explanation),
+                        const SizedBox(width: 10),
+                        action,
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 20),

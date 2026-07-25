@@ -13,9 +13,14 @@ import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
 
 class ControlPage extends ConsumerWidget {
-  const ControlPage({super.key, required this.projectId});
+  const ControlPage({
+    super.key,
+    required this.projectId,
+    required this.onOpenTutorial,
+  });
 
   final String projectId;
+  final VoidCallback onOpenTutorial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +55,22 @@ class ControlPage extends ConsumerWidget {
         const SizedBox(height: 4),
         const Text('在不破坏世界连续性的前提下，把任意席位或主持权交给人类。'),
         const SizedBox(height: 18),
+        _SectionCard(
+          title: '帮助与学习',
+          subtitle: '忘记工作流时，可随时重走教程；不会修改当前世界。',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const CircleAvatar(child: Icon(Icons.school_outlined)),
+            title: const Text('完整新手教程'),
+            subtitle: const Text('从世界志、实体关系和 AI 审核，一直到第一次人物场景。'),
+            trailing: FilledButton.tonalIcon(
+              onPressed: onOpenTutorial,
+              icon: const Icon(Icons.replay_outlined),
+              label: const Text('重新开始'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         _SectionCard(
           title: '当前视角',
           subtitle: '沉浸视角会隐藏该席位不应知道的事实。',

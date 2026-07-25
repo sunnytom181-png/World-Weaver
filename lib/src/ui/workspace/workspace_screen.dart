@@ -6,6 +6,7 @@ import '../../domain/models.dart';
 import '../../state/providers.dart';
 import '../motion.dart';
 import '../project_transfer.dart';
+import '../workspace_guided_tour.dart';
 import 'control_page.dart';
 import 'entities_page.dart';
 import 'immersive_page.dart';
@@ -14,9 +15,14 @@ import 'timeline_page.dart';
 import 'world_page.dart';
 
 class WorkspaceScreen extends ConsumerStatefulWidget {
-  const WorkspaceScreen({super.key, required this.projectId});
+  const WorkspaceScreen({
+    super.key,
+    required this.projectId,
+    this.startTutorial = false,
+  });
 
   final String projectId;
+  final bool startTutorial;
 
   @override
   ConsumerState<WorkspaceScreen> createState() => _WorkspaceScreenState();
@@ -24,6 +30,24 @@ class WorkspaceScreen extends ConsumerStatefulWidget {
 
 class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   var _index = 0;
+  var _tourStep = 0;
+  var _tourActive = false;
+  final _navigationTourKey = GlobalKey();
+  final _worldPageTourKey = GlobalKey();
+  final _worldAiTourKey = GlobalKey();
+  final _entitiesPageTourKey = GlobalKey();
+  final _relationTourKey = GlobalKey();
+  final _simulationPageTourKey = GlobalKey();
+  final _timelinePageTourKey = GlobalKey();
+  final _controlPageTourKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startTutorial) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showOnboarding());
+    }
+  }
 
   static const _creatorDestinations = [
     _Destination('世界', '世界志', Icons.language_outlined, Icons.language),
@@ -36,6 +60,73 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     _Destination('推演', '推演', Icons.play_circle_outline, Icons.play_circle),
     _Destination('时间线', '时间线', Icons.timeline_outlined, Icons.timeline),
     _Destination('控制', '控制', Icons.tune_outlined, Icons.tune),
+  ];
+
+  List<WorkspaceTourStep> get _tourSteps => [
+    WorkspaceTourStep(
+      eyebrow: '工作台地图',
+      title: '先认识五个主要区域',
+      body: '左侧栏（手机上位于底部）负责切换世界志、人物与政权、推演、时间线和控制。教程会替你逐页打开真实界面。',
+      hint: '高亮区域就是当前正在讲解的真实控件。导览期间不会修改世界数据。',
+      pageIndex: 0,
+      targetKey: _navigationTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '世界志',
+      title: '这里决定“什么是真的”',
+      body: '历史、地理、社会、科技和超自然规则都写在这里。草稿只是候选；标记为“正式”的内容才会进入 AI 上下文。',
+      hint: '第一次只需要完成“世界概览”，不必立刻写完整百科。',
+      pageIndex: 0,
+      targetKey: _worldPageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: 'AI 共创',
+      title: 'AI 先提出草案，你再决定是否采用',
+      body: '点击这里可以补充世界背景，并选择是否同时规划政权、角色和关系图。每一项都能单独取消，不会直接覆盖正式设定。',
+      hint: '没有配置模型时也可以完全手动创建；AI 永远不是必选项。',
+      pageIndex: 0,
+      targetKey: _worldAiTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '人物与政权',
+      title: '把会做决定的对象建成实体',
+      body: '人物、国家、组织和其他行动者都在这里。每个实体可以拥有目标、资源、秘密、所属关系和独立的控制方式。',
+      hint: '建议从 2 个势力和 2 个角色开始，规模小一点更容易理解推演。',
+      pageIndex: 1,
+      targetKey: _entitiesPageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '关系图',
+      title: '把“谁影响谁”连接起来',
+      body: '关系是有方向的，例如领导、盟友、敌对或委任。AI 可以生成候选关系，你也可以从这里自己建立和编辑。',
+      hint: '关系写入后会立即显示在图中；推荐第一个世界先建立约 3 条关系。',
+      pageIndex: 1,
+      targetKey: _relationTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '推演',
+      title: '让实体根据设定开始行动',
+      body: '人物场景适合谈判、调查和角色扮演；宏观回合适合战争、外交与长期发展。遇到冲突或人工规则时会停下来等你裁定。',
+      hint: '第一次建议创建一个两人场景，只运行 1–3 个步骤。',
+      pageIndex: 2,
+      targetKey: _simulationPageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '时间线',
+      title: '这里保存世界真正发生过的事',
+      body: '已提交的行动、裁定和控制变化都会成为可审计事件。你可以搜索历史，也可以创建分支实验另一种走向。',
+      hint: '草稿不会出现在正式历史里；只有提交后的事件才会改变世界。',
+      pageIndex: 3,
+      targetKey: _timelinePageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '控制',
+      title: '决定谁来控制角色与流程',
+      body: '你可以把实体设为人类控制、AI 建议、AI 自动或暂停，也可以接管主持权、设置预算并停止全部 AI 请求。',
+      hint: '以后忘记时，就在这个页面的“帮助与学习”中重新开始本教程。',
+      pageIndex: 4,
+      targetKey: _controlPageTourKey,
+    ),
   ];
 
   @override
@@ -71,11 +162,35 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             ),
           ]
         : [
-            WorldPage(projectId: widget.projectId),
-            EntitiesPage(projectId: widget.projectId),
-            SimulationPage(projectId: widget.projectId),
-            TimelinePage(projectId: widget.projectId),
-            ControlPage(projectId: widget.projectId),
+            KeyedSubtree(
+              key: _worldPageTourKey,
+              child: WorldPage(
+                projectId: widget.projectId,
+                tutorialAiTargetKey: _worldAiTourKey,
+              ),
+            ),
+            KeyedSubtree(
+              key: _entitiesPageTourKey,
+              child: EntitiesPage(
+                projectId: widget.projectId,
+                tutorialRelationTargetKey: _relationTourKey,
+              ),
+            ),
+            KeyedSubtree(
+              key: _simulationPageTourKey,
+              child: SimulationPage(projectId: widget.projectId),
+            ),
+            KeyedSubtree(
+              key: _timelinePageTourKey,
+              child: TimelinePage(projectId: widget.projectId),
+            ),
+            KeyedSubtree(
+              key: _controlPageTourKey,
+              child: ControlPage(
+                projectId: widget.projectId,
+                onOpenTutorial: _showOnboarding,
+              ),
+            ),
           ];
     final selectedIndex = _index < pages.length ? _index : 0;
     final activeOperations =
@@ -90,32 +205,35 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       setState(() => _index = value);
     }
 
-    return Scaffold(
+    final workspace = Scaffold(
       body: SafeArea(
         child: Row(
           children: [
             if (isWide) ...[
-              NavigationRail(
-                selectedIndex: selectedIndex,
-                onDestinationSelected: selectDestination,
-                leading: Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 12),
-                  child: _AppMark(onPressed: () => context.go('/')),
+              KeyedSubtree(
+                key: _navigationTourKey,
+                child: NavigationRail(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: selectDestination,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 12),
+                    child: _AppMark(onPressed: () => context.go('/')),
+                  ),
+                  destinations: [
+                    for (final destination in destinations)
+                      NavigationRailDestination(
+                        icon: Tooltip(
+                          message: destination.label,
+                          child: Icon(destination.icon),
+                        ),
+                        selectedIcon: Tooltip(
+                          message: destination.label,
+                          child: Icon(destination.selectedIcon),
+                        ),
+                        label: Text(destination.label),
+                      ),
+                  ],
                 ),
-                destinations: [
-                  for (final destination in destinations)
-                    NavigationRailDestination(
-                      icon: Tooltip(
-                        message: destination.label,
-                        child: Icon(destination.icon),
-                      ),
-                      selectedIcon: Tooltip(
-                        message: destination.label,
-                        child: Icon(destination.selectedIcon),
-                      ),
-                      label: Text(destination.label),
-                    ),
-                ],
               ),
               VerticalDivider(
                 color: Theme.of(context).colorScheme.outlineVariant,
@@ -185,20 +303,93 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       ),
       bottomNavigationBar: isWide
           ? null
-          : NavigationBar(
-              height: 72 + ((textScale - 1).clamp(0, 1.2) * 18),
-              selectedIndex: selectedIndex,
-              onDestinationSelected: selectDestination,
-              destinations: [
-                for (final destination in destinations)
-                  NavigationDestination(
-                    icon: Icon(destination.icon),
-                    selectedIcon: Icon(destination.selectedIcon),
-                    label: destination.label,
-                  ),
-              ],
+          : KeyedSubtree(
+              key: _navigationTourKey,
+              child: NavigationBar(
+                height: 72 + ((textScale - 1).clamp(0, 1.2) * 18),
+                selectedIndex: selectedIndex,
+                onDestinationSelected: selectDestination,
+                destinations: [
+                  for (final destination in destinations)
+                    NavigationDestination(
+                      icon: Icon(destination.icon),
+                      selectedIcon: Icon(destination.selectedIcon),
+                      label: destination.label,
+                    ),
+                ],
+              ),
             ),
     );
+    if (!_tourActive || immersive) return workspace;
+    final steps = _tourSteps;
+    return Stack(
+      children: [
+        workspace,
+        Positioned.fill(
+          child: WorkspaceGuidedTour(
+            step: steps[_tourStep],
+            stepIndex: _tourStep,
+            stepCount: steps.length,
+            onPrevious: _tourStep == 0
+                ? null
+                : () => _moveTourTo(_tourStep - 1),
+            onNext: _tourStep == steps.length - 1
+                ? _finishTour
+                : () => _moveTourTo(_tourStep + 1),
+            onExit: _exitTour,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showOnboarding() async {
+    if (!mounted) return;
+    final project = await ref
+        .read(databaseProvider)
+        .findProject(widget.projectId);
+    if (!mounted) return;
+    final settings = project == null
+        ? const <String, Object?>{}
+        : decodeJsonMap(project.settingsJson);
+    final perspective = enumByName(
+      PerspectiveMode.values,
+      settings['perspective'],
+      PerspectiveMode.creator,
+    );
+    if (perspective == PerspectiveMode.immersive) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('界面导览需要创作者视角；请先返回创作者视角后再开始。')),
+      );
+      return;
+    }
+    setState(() {
+      _tourStep = 0;
+      _index = _tourSteps.first.pageIndex;
+      _tourActive = true;
+    });
+  }
+
+  void _moveTourTo(int step) {
+    final target = _tourSteps[step];
+    setState(() {
+      _tourStep = step;
+      _index = target.pageIndex;
+    });
+  }
+
+  void _exitTour() {
+    setState(() => _tourActive = false);
+  }
+
+  void _finishTour() {
+    setState(() {
+      _tourActive = false;
+      _index = 0;
+    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('界面导览完成。现在可以从世界志开始创建。')));
   }
 }
 

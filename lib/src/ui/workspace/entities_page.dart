@@ -13,9 +13,14 @@ import '../relation_editor_dialog.dart';
 import '../worldbuilding_assistant_dialog.dart';
 
 class EntitiesPage extends ConsumerWidget {
-  const EntitiesPage({super.key, required this.projectId});
+  const EntitiesPage({
+    super.key,
+    required this.projectId,
+    this.tutorialRelationTargetKey,
+  });
 
   final String projectId;
+  final GlobalKey? tutorialRelationTargetKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,6 +60,7 @@ class EntitiesPage extends ConsumerWidget {
                 _showEntity(context, ref, record, typeMap[record.typeId]),
             onOpenRelation: (relation) =>
                 _editRelation(context, entityModels, relation: relation),
+            tutorialRelationTargetKey: tutorialRelationTargetKey,
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -66,63 +72,72 @@ class EntitiesPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: MediaQuery.sizeOf(context).width >= 650 ? 420 : 260,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '实体与席位',
-                      style: Theme.of(context).textTheme.headlineMedium,
+          Flexible(
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: MediaQuery.sizeOf(context).width >= 650 ? 420 : 260,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '实体与席位',
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text('人物、组织和国家使用同一种可扩展实体结构。'),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    const Text('人物、组织和国家使用同一种可扩展实体结构。'),
-                  ],
-                ),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => _createType(context, ref),
-                icon: const Icon(Icons.schema_outlined),
-                label: const Text('实体类型'),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => WorldbuildingAssistantDialog(
-                    projectId: projectId,
-                    initialFocus: WorldbuildingFocus.governments,
                   ),
-                ),
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('AI 生成政权 / 角色'),
-              ),
-              FilledButton.icon(
-                onPressed: () {
-                  final values = types.value ?? const <EntityTypeRecord>[];
-                  _createEntity(context, ref, values);
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('新建实体'),
-              ),
-              FilledButton.tonalIcon(
-                onPressed:
-                    (entities.value ?? const <WorldEntityRecord>[]).length < 2
-                    ? null
-                    : () => _editRelation(
-                        context,
-                        (entities.value ?? const <WorldEntityRecord>[])
-                            .map(entityFromRecord)
-                            .toList(growable: false),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _createType(context, ref),
+                    icon: const Icon(Icons.schema_outlined),
+                    label: const Text('实体类型'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (context) => WorldbuildingAssistantDialog(
+                        projectId: projectId,
+                        initialFocus: WorldbuildingFocus.governments,
                       ),
-                icon: const Icon(Icons.share_outlined),
-                label: const Text('新建关系'),
+                    ),
+                    icon: const Icon(Icons.auto_awesome),
+                    label: const Text('AI 生成政权 / 角色'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () {
+                      final values = types.value ?? const <EntityTypeRecord>[];
+                      _createEntity(context, ref, values);
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('新建实体'),
+                  ),
+                  KeyedSubtree(
+                    key: tutorialRelationTargetKey,
+                    child: FilledButton.tonalIcon(
+                      onPressed:
+                          (entities.value ?? const <WorldEntityRecord>[])
+                                  .length <
+                              2
+                          ? null
+                          : () => _editRelation(
+                              context,
+                              (entities.value ?? const <WorldEntityRecord>[])
+                                  .map(entityFromRecord)
+                                  .toList(growable: false),
+                            ),
+                      icon: const Icon(Icons.share_outlined),
+                      label: const Text('新建关系'),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 18),
           Expanded(
@@ -851,6 +866,7 @@ class _PremiumEntitiesStudio extends StatefulWidget {
     required this.onAssist,
     required this.onOpenEntity,
     required this.onOpenRelation,
+    required this.tutorialRelationTargetKey,
   });
 
   final List<WorldEntityRecord> entities;
@@ -862,6 +878,7 @@ class _PremiumEntitiesStudio extends StatefulWidget {
   final ValueChanged<String> onAssist;
   final ValueChanged<WorldEntityRecord> onOpenEntity;
   final ValueChanged<RelationEdge> onOpenRelation;
+  final GlobalKey? tutorialRelationTargetKey;
 
   @override
   State<_PremiumEntitiesStudio> createState() => _PremiumEntitiesStudioState();
@@ -917,6 +934,7 @@ class _PremiumEntitiesStudioState extends State<_PremiumEntitiesStudio> {
                   : '请围绕“${selected.name}”生成政权或角色设定，'
                         '补充其背景、目标、关系与关键矛盾。',
             ),
+            tutorialRelationTargetKey: widget.tutorialRelationTargetKey,
           ),
           Divider(color: colors.outlineVariant),
           Expanded(
@@ -981,6 +999,7 @@ class _EntityStudioToolbar extends StatelessWidget {
     required this.onCreateEntity,
     required this.onCreateRelation,
     required this.onAssist,
+    required this.tutorialRelationTargetKey,
   });
 
   final int selectedIndex;
@@ -989,6 +1008,7 @@ class _EntityStudioToolbar extends StatelessWidget {
   final VoidCallback onCreateEntity;
   final VoidCallback? onCreateRelation;
   final VoidCallback onAssist;
+  final GlobalKey? tutorialRelationTargetKey;
 
   @override
   Widget build(BuildContext context) {
@@ -1026,11 +1046,14 @@ class _EntityStudioToolbar extends StatelessWidget {
             selected: selectedIndex == 1,
             onPressed: () => onSelected(1),
           ),
-          _ModeButton(
-            label: '关系图',
-            icon: Icons.hub_outlined,
-            selected: selectedIndex == 2,
-            onPressed: () => onSelected(2),
+          KeyedSubtree(
+            key: tutorialRelationTargetKey,
+            child: _ModeButton(
+              label: '关系图',
+              icon: Icons.hub_outlined,
+              selected: selectedIndex == 2,
+              onPressed: () => onSelected(2),
+            ),
           ),
           const SizedBox(width: 10),
           PopupMenuButton<String>(
@@ -1892,31 +1915,33 @@ class _EntityEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.account_tree_outlined, size: 52),
-              const SizedBox(height: 16),
-              Text(
-                hasTypes ? '创建第一个实体' : '先定义一种实体类型',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                hasTypes
-                    ? '实体可以是人物、组织、政权、国家或任何你定义的东西。'
-                    : '类型决定实体拥有哪些字段；软件不会预设题材。',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: hasTypes ? onCreateEntity : onCreateType,
-                child: Text(hasTypes ? '新建实体' : '创建实体类型'),
-              ),
-            ],
+      child: SingleChildScrollView(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.account_tree_outlined, size: 52),
+                const SizedBox(height: 16),
+                Text(
+                  hasTypes ? '创建第一个实体' : '先定义一种实体类型',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  hasTypes
+                      ? '实体可以是人物、组织、政权、国家或任何你定义的东西。'
+                      : '类型决定实体拥有哪些字段；软件不会预设题材。',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: hasTypes ? onCreateEntity : onCreateType,
+                  child: Text(hasTypes ? '新建实体' : '创建实体类型'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
