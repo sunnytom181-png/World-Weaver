@@ -196,6 +196,40 @@ class ProviderProfileRecords extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+class CheckpointRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get eventId => text().nullable()();
+  IntColumn get sequence => integer()();
+  BlobColumn get snapshotData => blob()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {branchId, sequence},
+  ];
+}
+
+class WorldSearchResult {
+  const WorldSearchResult({
+    required this.kind,
+    required this.recordId,
+    required this.title,
+    required this.snippet,
+    required this.rank,
+  });
+
+  final String kind;
+  final String recordId;
+  final String title;
+  final String snippet;
+  final double rank;
+}
+
 @DriftDatabase(
   tables: [
     ProjectRecords,
@@ -210,6 +244,7 @@ class ProviderProfileRecords extends Table {
     WorldEventRecords,
     KnowledgeRecords,
     ProviderProfileRecords,
+    CheckpointRecords,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -217,12 +252,17 @@ class AppDatabase extends _$AppDatabase {
 
   final Uuid _uuid = const Uuid();
 
+  static const checkpointInterval = 250;
+
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (migrator) => migrator.createAll(),
+    onCreate: (migrator) async {
+      await migrator.createAll();
+      await _createSearchIndex();
+    },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
         await migrator.createTable(simulationRunRecords);
@@ -231,8 +271,36 @@ class AppDatabase extends _$AppDatabase {
           actionProposalRecords.simulationRunId,
         );
       }
+      if (from < 3) {
+        await migrator.createTable(checkpointRecords);
+        await _createSearchIndex();
+      }
+    },
+    beforeOpen: (details) async {
+      await _createSearchIndex();
+      if (details.hadUpgrade) {
+        final projects = await select(projectRecords).get();
+        for (final project in projects) {
+          await rebuildSearchIndex(project.id);
+        }
+      }
     },
   );
+
+  Future<void> _createSearchIndex() {
+    return customStatement('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS world_search USING fts5(
+        kind UNINDEXED,
+        record_id UNINDEXED,
+        project_id UNINDEXED,
+        branch_id UNINDEXED,
+        title,
+        body,
+        search_terms,
+        tokenize = 'unicode61'
+      )
+    ''');
+  }
 
   Stream<List<ProjectRecord>> watchProjects() {
     return (select(
@@ -369,6 +437,7 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
     });
+    await rebuildSearchIndex(projectId);
     return projectId;
   }
 
@@ -393,8 +462,8 @@ class AppDatabase extends _$AppDatabase {
     required String body,
     required CanonStatus status,
     int sortOrder = 0,
-  }) {
-    return into(canonDocumentRecords).insertOnConflictUpdate(
+  }) async {
+    await into(canonDocumentRecords).insertOnConflictUpdate(
       CanonDocumentRecordsCompanion.insert(
         id: id,
         projectId: projectId,
@@ -404,6 +473,13 @@ class AppDatabase extends _$AppDatabase {
         sortOrder: Value(sortOrder),
         updatedAt: DateTime.now().toUtc(),
       ),
+    );
+    await _upsertSearchDocument(
+      kind: 'canon',
+      recordId: id,
+      projectId: projectId,
+      title: title,
+      body: body,
     );
   }
 
@@ -459,18 +535,26 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
-  Future<void> saveEntityType(EntityTypeDefinition definition) {
-    return into(entityTypeRecords).insertOnConflictUpdate(
+  Future<void> saveEntityType(EntityTypeDefinition definition) async {
+    final fieldsJson = encodeJson(
+      definition.fields.map((field) => field.toJson()).toList(),
+    );
+    await into(entityTypeRecords).insertOnConflictUpdate(
       EntityTypeRecordsCompanion.insert(
         id: definition.id,
         projectId: definition.projectId,
         name: definition.name,
         icon: Value(definition.icon),
         description: Value(definition.description),
-        fieldsJson: encodeJson(
-          definition.fields.map((field) => field.toJson()).toList(),
-        ),
+        fieldsJson: fieldsJson,
       ),
+    );
+    await _upsertSearchDocument(
+      kind: 'entityType',
+      recordId: definition.id,
+      projectId: definition.projectId,
+      title: definition.name,
+      body: '${definition.description}\n$fieldsJson',
     );
   }
 
@@ -516,17 +600,27 @@ class AppDatabase extends _$AppDatabase {
     )..where((row) => row.projectId.equals(projectId))).get();
   }
 
-  Future<void> saveRelation(RelationEdge relation) {
-    return into(relationRecords).insertOnConflictUpdate(
+  Future<void> saveRelation(RelationEdge relation) async {
+    final valuesJson = encodeJson(relation.values);
+    await into(relationRecords).insertOnConflictUpdate(
       RelationRecordsCompanion.insert(
         id: relation.id,
         projectId: relation.projectId,
         sourceId: relation.sourceId,
         targetId: relation.targetId,
         type: relation.type,
-        valuesJson: encodeJson(relation.values),
+        valuesJson: valuesJson,
         visibility: relation.visibility.name,
       ),
+    );
+    await _upsertSearchDocument(
+      kind: 'relation',
+      recordId: relation.id,
+      projectId: relation.projectId,
+      title: relation.type,
+      body:
+          '${relation.sourceId} ${relation.targetId} '
+          '${relation.visibility.name} $valuesJson',
     );
   }
 
@@ -576,19 +670,28 @@ class AppDatabase extends _$AppDatabase {
     )..where((row) => row.id.equals(entityId))).getSingleOrNull();
   }
 
-  Future<void> saveEntity(WorldEntity entity) {
-    return into(worldEntityRecords).insertOnConflictUpdate(
+  Future<void> saveEntity(WorldEntity entity) async {
+    final valuesJson = encodeJson(entity.values);
+    final tags = entity.tags.toList(growable: false)..sort();
+    await into(worldEntityRecords).insertOnConflictUpdate(
       WorldEntityRecordsCompanion.insert(
         id: entity.id,
         projectId: entity.projectId,
         typeId: entity.typeId,
         name: entity.name,
         summary: Value(entity.summary),
-        valuesJson: encodeJson(entity.values),
-        tagsJson: encodeJson(entity.tags.toList(growable: false)),
+        valuesJson: valuesJson,
+        tagsJson: encodeJson(tags),
         seatJson: encodeJson(entity.seat.toJson()),
         updatedAt: DateTime.now().toUtc(),
       ),
+    );
+    await _upsertSearchDocument(
+      kind: 'entity',
+      recordId: entity.id,
+      projectId: entity.projectId,
+      title: entity.name,
+      body: '${entity.summary}\n${tags.join(' ')}\n$valuesJson',
     );
   }
 
@@ -644,16 +747,24 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<void> saveRule(RuleDefinition rule) {
-    return into(ruleRecords).insertOnConflictUpdate(
+  Future<void> saveRule(RuleDefinition rule) async {
+    final definitionJson = encodeJson(rule.toJson());
+    await into(ruleRecords).insertOnConflictUpdate(
       RuleRecordsCompanion.insert(
         id: rule.id,
         projectId: rule.projectId,
         name: rule.name,
-        definitionJson: encodeJson(rule.toJson()),
+        definitionJson: definitionJson,
         enabled: Value(rule.enabled),
         updatedAt: DateTime.now().toUtc(),
       ),
+    );
+    await _upsertSearchDocument(
+      kind: 'rule',
+      recordId: rule.id,
+      projectId: rule.projectId,
+      title: rule.name,
+      body: '${rule.description}\n$definitionJson',
     );
   }
 
@@ -908,6 +1019,22 @@ class AppDatabase extends _$AppDatabase {
     return transaction(() => _appendEvent(event));
   }
 
+  Future<List<int>> appendEvents(List<SimulationEvent> events) {
+    if (events.isEmpty) return Future.value(const []);
+    final projectIds = events.map((event) => event.projectId).toSet();
+    final branchIds = events.map((event) => event.branchId).toSet();
+    if (projectIds.length != 1 || branchIds.length != 1) {
+      throw ArgumentError('批量事件必须属于同一个世界与分支');
+    }
+    return transaction(() async {
+      final sequences = <int>[];
+      for (final event in events) {
+        sequences.add(await _appendEvent(event));
+      }
+      return sequences;
+    });
+  }
+
   Future<List<int>> commitAction({
     required String actionId,
     required List<SimulationEvent> events,
@@ -1110,11 +1237,16 @@ class AppDatabase extends _$AppDatabase {
     if (branch == null || branch.projectId != event.projectId) {
       throw StateError('事件目标分支不存在或不属于当前世界');
     }
-    final history = await loadBranchHistory(event.branchId);
-    final latestSequence = history.fold<int>(
-      0,
-      (latest, item) => item.sequence > latest ? item.sequence : latest,
-    );
+    final maxSequence = worldEventRecords.sequence.max();
+    final maxOwnRow =
+        await (selectOnly(worldEventRecords)
+              ..addColumns([maxSequence])
+              ..where(worldEventRecords.branchId.equals(event.branchId)))
+            .getSingle();
+    final latestOwnSequence = maxOwnRow.read(maxSequence) ?? 0;
+    final latestSequence = latestOwnSequence > (branch.forkSequence ?? 0)
+        ? latestOwnSequence
+        : branch.forkSequence ?? 0;
     final sequence = latestSequence + 1;
     await into(worldEventRecords).insert(
       WorldEventRecordsCompanion.insert(
@@ -1132,11 +1264,31 @@ class AppDatabase extends _$AppDatabase {
         createdAt: event.createdAt,
       ),
     );
+    await _upsertSearchDocument(
+      kind: 'event',
+      recordId: event.id,
+      projectId: event.projectId,
+      branchId: event.branchId,
+      title: event.type,
+      body: '${event.publicNarrative}\n${encodeJson(event.truePayload)}',
+    );
     await (update(
       projectRecords,
     )..where((row) => row.id.equals(event.projectId))).write(
       ProjectRecordsCompanion(updatedAt: Value(DateTime.now().toUtc())),
     );
+    if (sequence % checkpointInterval == 0) {
+      final project = await findProject(event.projectId);
+      if (project?.currentBranchId == event.branchId) {
+        await _writeCheckpoint(
+          projectId: event.projectId,
+          branchId: event.branchId,
+          eventId: event.id,
+          sequence: sequence,
+          createdAt: event.createdAt,
+        );
+      }
+    }
     return sequence;
   }
 
@@ -1158,6 +1310,259 @@ class AppDatabase extends _$AppDatabase {
           ..where((row) => row.projectId.equals(projectId))
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
         .watch();
+  }
+
+  Future<String> createCheckpoint({
+    required String projectId,
+    String? branchId,
+  }) {
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null) throw StateError('世界不存在');
+      final targetBranchId = branchId ?? project.currentBranchId;
+      if (targetBranchId != project.currentBranchId) {
+        throw StateError('只能为当前物化分支创建检查点');
+      }
+      final history = await loadBranchHistory(targetBranchId);
+      if (history.isEmpty) throw StateError('当前分支尚无正式事件');
+      final latestEvent = history.last;
+      return _writeCheckpoint(
+        projectId: projectId,
+        branchId: targetBranchId,
+        eventId: latestEvent.id,
+        sequence: latestEvent.sequence,
+        createdAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  Future<List<CheckpointRecord>> loadCheckpoints(String projectId) {
+    return (select(checkpointRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.desc(row.sequence)]))
+        .get();
+  }
+
+  Future<String> _writeCheckpoint({
+    required String projectId,
+    required String branchId,
+    required String eventId,
+    required int sequence,
+    required DateTime createdAt,
+  }) async {
+    final existing =
+        await (select(checkpointRecords)..where(
+              (row) =>
+                  row.branchId.equals(branchId) & row.sequence.equals(sequence),
+            ))
+            .getSingleOrNull();
+    if (existing != null) return existing.id;
+    final snapshot = await _captureCheckpointSnapshot(projectId);
+    final compressed = Uint8List.fromList(
+      gzip.encode(utf8.encode(encodeJson(snapshot))),
+    );
+    final id = _uuid.v4();
+    await into(checkpointRecords).insert(
+      CheckpointRecordsCompanion.insert(
+        id: id,
+        projectId: projectId,
+        branchId: branchId,
+        eventId: Value(eventId),
+        sequence: sequence,
+        snapshotData: compressed,
+        createdAt: createdAt,
+      ),
+    );
+    return id;
+  }
+
+  Future<Map<String, Object?>> _captureCheckpointSnapshot(
+    String projectId,
+  ) async {
+    final project = await findProject(projectId);
+    if (project == null) throw StateError('世界不存在');
+    final settings = decodeJsonMap(project.settingsJson);
+    final documents = await loadCanonDocuments(projectId);
+    final types = await (select(
+      entityTypeRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final entities = await loadEntities(projectId);
+    final relations = await loadRelations(projectId);
+    final rules = await (select(
+      ruleRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    return {
+      'snapshotVersion': 1,
+      'projectId': projectId,
+      'branchSettings': {'hostAuthority': settings['hostAuthority']},
+      'canonDocuments': [
+        for (final record in documents)
+          {
+            ..._canonDocumentSnapshot(record),
+            'updatedAt': record.updatedAt.toIso8601String(),
+          },
+      ],
+      'entityTypes': [for (final record in types) _entityTypeSnapshot(record)],
+      'entities': [
+        for (final record in entities)
+          {
+            ..._entitySnapshotFromRecord(record),
+            'id': record.id,
+            'updatedAt': record.updatedAt.toIso8601String(),
+          },
+      ],
+      'relations': [for (final record in relations) _relationSnapshot(record)],
+      'rules': [
+        for (final record in rules)
+          {
+            ..._ruleSnapshot(record),
+            'updatedAt': record.updatedAt.toIso8601String(),
+          },
+      ],
+    };
+  }
+
+  Future<void> _restoreCheckpoint(CheckpointRecord checkpoint) async {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(gzip.decode(checkpoint.snapshotData)));
+    } on Object catch (error) {
+      throw FormatException('检查点数据损坏：$error');
+    }
+    final snapshot = _checkpointMap(decoded, 'checkpoint');
+    if (snapshot['snapshotVersion'] != 1 ||
+        snapshot['projectId'] != checkpoint.projectId) {
+      throw const FormatException('检查点版本或世界标识无效');
+    }
+    final projectId = checkpoint.projectId;
+    await (delete(
+      relationRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      worldEntityRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      entityTypeRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      canonDocumentRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      ruleRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+
+    for (final row in _checkpointList(snapshot['canonDocuments'])) {
+      await into(canonDocumentRecords).insert(
+        CanonDocumentRecordsCompanion.insert(
+          id: _checkpointString(row['id'], 'canon.id'),
+          projectId: projectId,
+          title: _checkpointString(row['title'], 'canon.title'),
+          body: Value(row['body'] as String? ?? ''),
+          status: _checkpointString(row['status'], 'canon.status'),
+          sortOrder: Value((row['sortOrder'] as num?)?.toInt() ?? 0),
+          updatedAt: _checkpointDate(row['updatedAt']),
+        ),
+      );
+    }
+    for (final row in _checkpointList(snapshot['entityTypes'])) {
+      await into(entityTypeRecords).insert(
+        EntityTypeRecordsCompanion.insert(
+          id: _checkpointString(row['id'], 'entityType.id'),
+          projectId: projectId,
+          name: _checkpointString(row['name'], 'entityType.name'),
+          icon: Value(row['icon'] as String? ?? 'category'),
+          description: Value(row['description'] as String? ?? ''),
+          fieldsJson: encodeJson(row['fields'] ?? const []),
+        ),
+      );
+    }
+    for (final row in _checkpointList(snapshot['entities'])) {
+      await into(worldEntityRecords).insert(
+        WorldEntityRecordsCompanion.insert(
+          id: _checkpointString(row['id'], 'entity.id'),
+          projectId: projectId,
+          typeId: _checkpointString(row['typeId'], 'entity.typeId'),
+          name: _checkpointString(row['name'], 'entity.name'),
+          summary: Value(row['summary'] as String? ?? ''),
+          valuesJson: encodeJson(row['values'] ?? const {}),
+          tagsJson: encodeJson(row['tags'] ?? const []),
+          seatJson: encodeJson(row['seat'] ?? const {}),
+          updatedAt: _checkpointDate(row['updatedAt']),
+        ),
+      );
+    }
+    for (final row in _checkpointList(snapshot['relations'])) {
+      await into(relationRecords).insert(
+        RelationRecordsCompanion.insert(
+          id: _checkpointString(row['id'], 'relation.id'),
+          projectId: projectId,
+          sourceId: _checkpointString(row['sourceId'], 'relation.sourceId'),
+          targetId: _checkpointString(row['targetId'], 'relation.targetId'),
+          type: _checkpointString(row['type'], 'relation.type'),
+          valuesJson: encodeJson(row['values'] ?? const {}),
+          visibility: _checkpointString(
+            row['visibility'],
+            'relation.visibility',
+          ),
+        ),
+      );
+    }
+    for (final row in _checkpointList(snapshot['rules'])) {
+      await into(ruleRecords).insert(
+        RuleRecordsCompanion.insert(
+          id: _checkpointString(row['id'], 'rule.id'),
+          projectId: projectId,
+          name: _checkpointString(row['name'], 'rule.name'),
+          definitionJson: encodeJson(row),
+          enabled: Value(row['enabled'] as bool? ?? true),
+          updatedAt: _checkpointDate(row['updatedAt']),
+        ),
+      );
+    }
+
+    final project = await findProject(projectId);
+    if (project == null) throw StateError('检查点所属世界不存在');
+    final currentSettings = decodeJsonMap(project.settingsJson);
+    final branchSettings = _checkpointMap(
+      snapshot['branchSettings'],
+      'branchSettings',
+    );
+    for (final entry in branchSettings.entries) {
+      if (entry.value == null) {
+        currentSettings.remove(entry.key);
+      } else {
+        currentSettings[entry.key] = entry.value;
+      }
+    }
+    await (update(
+      projectRecords,
+    )..where((row) => row.id.equals(projectId))).write(
+      ProjectRecordsCompanion(
+        settingsJson: Value(encodeJson(currentSettings)),
+        updatedAt: Value(checkpoint.createdAt),
+      ),
+    );
+  }
+
+  Future<CheckpointRecord?> _latestCheckpointForHistory({
+    required String projectId,
+    required List<WorldEventRecord> history,
+  }) async {
+    if (history.isEmpty) return null;
+    final eventIds = history.map((event) => event.id).toSet();
+    final checkpoints = await loadCheckpoints(projectId);
+    for (final checkpoint in checkpoints) {
+      if (checkpoint.eventId != null &&
+          eventIds.contains(checkpoint.eventId) &&
+          history.any(
+            (event) =>
+                event.id == checkpoint.eventId &&
+                event.sequence == checkpoint.sequence,
+          )) {
+        return checkpoint;
+      }
+    }
+    return null;
   }
 
   Future<List<WorldEventRecord>> loadBranchHistory(String branchId) async {
@@ -1260,14 +1665,33 @@ class AppDatabase extends _$AppDatabase {
     required String fromBranchId,
     required String toBranchId,
   }) async {
+    final targetBranch = await (select(
+      branchRecords,
+    )..where((row) => row.id.equals(toBranchId))).getSingle();
+    final targetHistory = await loadBranchHistory(toBranchId);
+    final checkpoint = await _latestCheckpointForHistory(
+      projectId: targetBranch.projectId,
+      history: targetHistory,
+    );
+    if (checkpoint != null) {
+      await _restoreCheckpoint(checkpoint);
+      for (final event in targetHistory.where(
+        (event) => event.sequence > checkpoint.sequence,
+      )) {
+        await _applyEventStateSnapshot(event, snapshotKey: 'after');
+      }
+      await rebuildMaterializedSearchIndex(targetBranch.projectId);
+      return;
+    }
+
     final currentHistory = await loadBranchHistory(fromBranchId);
     for (final event in currentHistory.reversed) {
       await _applyEventStateSnapshot(event, snapshotKey: 'before');
     }
-    final targetHistory = await loadBranchHistory(toBranchId);
     for (final event in targetHistory) {
       await _applyEventStateSnapshot(event, snapshotKey: 'after');
     }
+    await rebuildMaterializedSearchIndex(targetBranch.projectId);
   }
 
   Future<void> _applyEventStateSnapshot(
@@ -1743,6 +2167,203 @@ class AppDatabase extends _$AppDatabase {
         .toList(growable: false);
   }
 
+  Future<List<WorldSearchResult>> searchWorld({
+    required String projectId,
+    required String query,
+    String? branchId,
+    int limit = 50,
+  }) async {
+    if (limit < 1 || limit > 200) {
+      throw ArgumentError.value(limit, 'limit', '搜索结果数量必须在 1–200 之间');
+    }
+    final matchExpression = _ftsMatchExpression(query);
+    if (matchExpression == null) return const [];
+    Set<String>? allowedEventIds;
+    if (branchId != null) {
+      final branch = await (select(
+        branchRecords,
+      )..where((row) => row.id.equals(branchId))).getSingleOrNull();
+      if (branch == null || branch.projectId != projectId) {
+        throw StateError('搜索分支不存在或不属于当前世界');
+      }
+      allowedEventIds = (await loadBranchHistory(
+        branchId,
+      )).map((event) => event.id).toSet();
+    }
+    final candidateLimit = (limit * 10).clamp(limit, 1000);
+    final rows = await customSelect(
+      '''
+        SELECT
+          kind,
+          record_id,
+          title,
+          snippet(world_search, 5, '[', ']', '…', 18) AS excerpt,
+          bm25(world_search) AS rank
+        FROM world_search
+        WHERE world_search MATCH ? AND project_id = ?
+        ORDER BY rank
+        LIMIT ?
+      ''',
+      variables: [
+        Variable.withString(matchExpression),
+        Variable.withString(projectId),
+        Variable.withInt(candidateLimit),
+      ],
+    ).get();
+    final results = <WorldSearchResult>[];
+    for (final row in rows) {
+      final kind = row.read<String>('kind');
+      final recordId = row.read<String>('record_id');
+      if (kind == 'event' &&
+          allowedEventIds != null &&
+          !allowedEventIds.contains(recordId)) {
+        continue;
+      }
+      results.add(
+        WorldSearchResult(
+          kind: kind,
+          recordId: recordId,
+          title: row.read<String>('title'),
+          snippet: row.read<String>('excerpt'),
+          rank: row.read<double>('rank'),
+        ),
+      );
+      if (results.length == limit) break;
+    }
+    return results;
+  }
+
+  Future<void> rebuildSearchIndex(String projectId) async {
+    await customStatement('DELETE FROM world_search WHERE project_id = ?', [
+      projectId,
+    ]);
+    await _indexMaterializedRecords(projectId);
+    final events = await (select(
+      worldEventRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    for (final event in events) {
+      await _indexEvent(event);
+    }
+  }
+
+  Future<void> rebuildMaterializedSearchIndex(String projectId) async {
+    await customStatement(
+      "DELETE FROM world_search WHERE project_id = ? AND kind <> 'event'",
+      [projectId],
+    );
+    await _indexMaterializedRecords(projectId);
+  }
+
+  Future<void> _indexMaterializedRecords(String projectId) async {
+    final documents = await loadCanonDocuments(projectId);
+    for (final document in documents) {
+      await _upsertSearchDocument(
+        kind: 'canon',
+        recordId: document.id,
+        projectId: projectId,
+        title: document.title,
+        body: document.body,
+      );
+    }
+    final types = await (select(
+      entityTypeRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    for (final type in types) {
+      await _upsertSearchDocument(
+        kind: 'entityType',
+        recordId: type.id,
+        projectId: projectId,
+        title: type.name,
+        body: '${type.description}\n${type.fieldsJson}',
+      );
+    }
+    final entities = await loadEntities(projectId);
+    for (final entity in entities) {
+      final rawTags = jsonDecode(entity.tagsJson);
+      final tags = rawTags is List<Object?>
+          ? rawTags.whereType<String>().join(' ')
+          : '';
+      await _upsertSearchDocument(
+        kind: 'entity',
+        recordId: entity.id,
+        projectId: projectId,
+        title: entity.name,
+        body: '${entity.summary}\n$tags\n${entity.valuesJson}',
+      );
+    }
+    final relations = await loadRelations(projectId);
+    for (final relation in relations) {
+      await _upsertSearchDocument(
+        kind: 'relation',
+        recordId: relation.id,
+        projectId: projectId,
+        title: relation.type,
+        body:
+            '${relation.sourceId} ${relation.targetId} '
+            '${relation.visibility} ${relation.valuesJson}',
+      );
+    }
+    final rules = await (select(
+      ruleRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    for (final rule in rules) {
+      await _upsertSearchDocument(
+        kind: 'rule',
+        recordId: rule.id,
+        projectId: projectId,
+        title: rule.name,
+        body: rule.definitionJson,
+      );
+    }
+  }
+
+  Future<void> _indexEvent(WorldEventRecord event) {
+    return _upsertSearchDocument(
+      kind: 'event',
+      recordId: event.id,
+      projectId: event.projectId,
+      branchId: event.branchId,
+      title: event.eventType,
+      body: '${event.publicNarrative}\n${event.truePayloadJson}',
+    );
+  }
+
+  Future<void> _upsertSearchDocument({
+    required String kind,
+    required String recordId,
+    required String projectId,
+    required String title,
+    required String body,
+    String branchId = '',
+  }) async {
+    await customStatement(
+      'DELETE FROM world_search WHERE kind = ? AND record_id = ?',
+      [kind, recordId],
+    );
+    await customStatement(
+      '''
+        INSERT INTO world_search(
+          kind,
+          record_id,
+          project_id,
+          branch_id,
+          title,
+          body,
+          search_terms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ''',
+      [
+        kind,
+        recordId,
+        projectId,
+        branchId,
+        title,
+        body,
+        _cjkSearchTerms('$title\n$body'),
+      ],
+    );
+  }
+
   Stream<List<ProviderProfileRecord>> watchProviderProfiles() {
     return (select(
       providerProfileRecords,
@@ -1779,6 +2400,94 @@ class AppDatabase extends _$AppDatabase {
       ),
     );
   }
+}
+
+Map<String, Object?> _checkpointMap(Object? value, String label) {
+  if (value is! Map<Object?, Object?>) {
+    throw FormatException('$label 不是对象');
+  }
+  return value.map((key, item) => MapEntry(key.toString(), item));
+}
+
+List<Map<String, Object?>> _checkpointList(Object? value) {
+  if (value is! List<Object?>) {
+    throw const FormatException('检查点记录列表无效');
+  }
+  return value
+      .map((item) => _checkpointMap(item, 'checkpoint record'))
+      .toList(growable: false);
+}
+
+String _checkpointString(Object? value, String label) {
+  if (value is! String || value.isEmpty) {
+    throw FormatException('$label 无效');
+  }
+  return value;
+}
+
+DateTime _checkpointDate(Object? value) {
+  if (value is! String) throw const FormatException('检查点时间无效');
+  final date = DateTime.tryParse(value);
+  if (date == null) throw const FormatException('检查点时间无效');
+  return date.toUtc();
+}
+
+String? _ftsMatchExpression(String query) {
+  final tokens = query
+      .trim()
+      .split(RegExp(r'\s+'))
+      .map((token) => token.trim())
+      .where((token) => token.isNotEmpty)
+      .expand(_ftsTermsForToken)
+      .take(24)
+      .toList(growable: false);
+  if (tokens.isEmpty) return null;
+  return tokens
+      .map((token) => '"${token.replaceAll('"', '""')}"*')
+      .join(' AND ');
+}
+
+Iterable<String> _ftsTermsForToken(String token) sync* {
+  final runes = token.runes.toList(growable: false);
+  if (runes.length <= 3 || !runes.every(_isCjkRune)) {
+    yield token;
+    return;
+  }
+  for (var index = 0; index <= runes.length - 3; index++) {
+    yield String.fromCharCodes(runes.sublist(index, index + 3));
+  }
+}
+
+String _cjkSearchTerms(String value) {
+  final terms = <String>[];
+  final run = <int>[];
+
+  void flush() {
+    if (run.isEmpty) return;
+    for (var width = 1; width <= 3; width++) {
+      if (run.length < width) break;
+      for (var index = 0; index <= run.length - width; index++) {
+        terms.add(String.fromCharCodes(run.sublist(index, index + width)));
+      }
+    }
+    run.clear();
+  }
+
+  for (final rune in value.runes) {
+    if (_isCjkRune(rune)) {
+      run.add(rune);
+    } else {
+      flush();
+    }
+  }
+  flush();
+  return terms.join(' ');
+}
+
+bool _isCjkRune(int rune) {
+  return (rune >= 0x3400 && rune <= 0x9fff) ||
+      (rune >= 0x3040 && rune <= 0x30ff) ||
+      (rune >= 0xac00 && rune <= 0xd7af);
 }
 
 List<ActionProposalRecord> _sortActionQueue(

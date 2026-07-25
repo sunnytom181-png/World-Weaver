@@ -6608,6 +6608,482 @@ class ProviderProfileRecordsCompanion
   }
 }
 
+class $CheckpointRecordsTable extends CheckpointRecords
+    with TableInfo<$CheckpointRecordsTable, CheckpointRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CheckpointRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _snapshotDataMeta = const VerificationMeta(
+    'snapshotData',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> snapshotData =
+      GeneratedColumn<Uint8List>(
+        'snapshot_data',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    eventId,
+    sequence,
+    snapshotData,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'checkpoint_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CheckpointRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sequenceMeta);
+    }
+    if (data.containsKey('snapshot_data')) {
+      context.handle(
+        _snapshotDataMeta,
+        snapshotData.isAcceptableOrUnknown(
+          data['snapshot_data']!,
+          _snapshotDataMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_snapshotDataMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {branchId, sequence},
+  ];
+  @override
+  CheckpointRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CheckpointRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      ),
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sequence'],
+      )!,
+      snapshotData: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}snapshot_data'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CheckpointRecordsTable createAlias(String alias) {
+    return $CheckpointRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class CheckpointRecord extends DataClass
+    implements Insertable<CheckpointRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String? eventId;
+  final int sequence;
+  final Uint8List snapshotData;
+  final DateTime createdAt;
+  const CheckpointRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    this.eventId,
+    required this.sequence,
+    required this.snapshotData,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    if (!nullToAbsent || eventId != null) {
+      map['event_id'] = Variable<String>(eventId);
+    }
+    map['sequence'] = Variable<int>(sequence);
+    map['snapshot_data'] = Variable<Uint8List>(snapshotData);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CheckpointRecordsCompanion toCompanion(bool nullToAbsent) {
+    return CheckpointRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      eventId: eventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventId),
+      sequence: Value(sequence),
+      snapshotData: Value(snapshotData),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CheckpointRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CheckpointRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      eventId: serializer.fromJson<String?>(json['eventId']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      snapshotData: serializer.fromJson<Uint8List>(json['snapshotData']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'eventId': serializer.toJson<String?>(eventId),
+      'sequence': serializer.toJson<int>(sequence),
+      'snapshotData': serializer.toJson<Uint8List>(snapshotData),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CheckpointRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    Value<String?> eventId = const Value.absent(),
+    int? sequence,
+    Uint8List? snapshotData,
+    DateTime? createdAt,
+  }) => CheckpointRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    eventId: eventId.present ? eventId.value : this.eventId,
+    sequence: sequence ?? this.sequence,
+    snapshotData: snapshotData ?? this.snapshotData,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CheckpointRecord copyWithCompanion(CheckpointRecordsCompanion data) {
+    return CheckpointRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      snapshotData: data.snapshotData.present
+          ? data.snapshotData.value
+          : this.snapshotData,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CheckpointRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('eventId: $eventId, ')
+          ..write('sequence: $sequence, ')
+          ..write('snapshotData: $snapshotData, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    eventId,
+    sequence,
+    $driftBlobEquality.hash(snapshotData),
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CheckpointRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.eventId == this.eventId &&
+          other.sequence == this.sequence &&
+          $driftBlobEquality.equals(other.snapshotData, this.snapshotData) &&
+          other.createdAt == this.createdAt);
+}
+
+class CheckpointRecordsCompanion extends UpdateCompanion<CheckpointRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String?> eventId;
+  final Value<int> sequence;
+  final Value<Uint8List> snapshotData;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CheckpointRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.snapshotData = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CheckpointRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    this.eventId = const Value.absent(),
+    required int sequence,
+    required Uint8List snapshotData,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       sequence = Value(sequence),
+       snapshotData = Value(snapshotData),
+       createdAt = Value(createdAt);
+  static Insertable<CheckpointRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? eventId,
+    Expression<int>? sequence,
+    Expression<Uint8List>? snapshotData,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (eventId != null) 'event_id': eventId,
+      if (sequence != null) 'sequence': sequence,
+      if (snapshotData != null) 'snapshot_data': snapshotData,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CheckpointRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String?>? eventId,
+    Value<int>? sequence,
+    Value<Uint8List>? snapshotData,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CheckpointRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      eventId: eventId ?? this.eventId,
+      sequence: sequence ?? this.sequence,
+      snapshotData: snapshotData ?? this.snapshotData,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (snapshotData.present) {
+      map['snapshot_data'] = Variable<Uint8List>(snapshotData.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CheckpointRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('eventId: $eventId, ')
+          ..write('sequence: $sequence, ')
+          ..write('snapshotData: $snapshotData, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6634,6 +7110,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $ProviderProfileRecordsTable providerProfileRecords =
       $ProviderProfileRecordsTable(this);
+  late final $CheckpointRecordsTable checkpointRecords =
+      $CheckpointRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6651,6 +7129,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     worldEventRecords,
     knowledgeRecords,
     providerProfileRecords,
+    checkpointRecords,
   ];
 }
 
@@ -10062,6 +10541,259 @@ typedef $$ProviderProfileRecordsTableProcessedTableManager =
       ProviderProfileRecord,
       PrefetchHooks Function()
     >;
+typedef $$CheckpointRecordsTableCreateCompanionBuilder =
+    CheckpointRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      Value<String?> eventId,
+      required int sequence,
+      required Uint8List snapshotData,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$CheckpointRecordsTableUpdateCompanionBuilder =
+    CheckpointRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String?> eventId,
+      Value<int> sequence,
+      Value<Uint8List> snapshotData,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$CheckpointRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $CheckpointRecordsTable> {
+  $$CheckpointRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get snapshotData => $composableBuilder(
+    column: $table.snapshotData,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CheckpointRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CheckpointRecordsTable> {
+  $$CheckpointRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get snapshotData => $composableBuilder(
+    column: $table.snapshotData,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CheckpointRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CheckpointRecordsTable> {
+  $$CheckpointRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get snapshotData => $composableBuilder(
+    column: $table.snapshotData,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CheckpointRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CheckpointRecordsTable,
+          CheckpointRecord,
+          $$CheckpointRecordsTableFilterComposer,
+          $$CheckpointRecordsTableOrderingComposer,
+          $$CheckpointRecordsTableAnnotationComposer,
+          $$CheckpointRecordsTableCreateCompanionBuilder,
+          $$CheckpointRecordsTableUpdateCompanionBuilder,
+          (
+            CheckpointRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $CheckpointRecordsTable,
+              CheckpointRecord
+            >,
+          ),
+          CheckpointRecord,
+          PrefetchHooks Function()
+        > {
+  $$CheckpointRecordsTableTableManager(
+    _$AppDatabase db,
+    $CheckpointRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CheckpointRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CheckpointRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CheckpointRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String?> eventId = const Value.absent(),
+                Value<int> sequence = const Value.absent(),
+                Value<Uint8List> snapshotData = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CheckpointRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                eventId: eventId,
+                sequence: sequence,
+                snapshotData: snapshotData,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                Value<String?> eventId = const Value.absent(),
+                required int sequence,
+                required Uint8List snapshotData,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CheckpointRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                eventId: eventId,
+                sequence: sequence,
+                snapshotData: snapshotData,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CheckpointRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CheckpointRecordsTable,
+      CheckpointRecord,
+      $$CheckpointRecordsTableFilterComposer,
+      $$CheckpointRecordsTableOrderingComposer,
+      $$CheckpointRecordsTableAnnotationComposer,
+      $$CheckpointRecordsTableCreateCompanionBuilder,
+      $$CheckpointRecordsTableUpdateCompanionBuilder,
+      (
+        CheckpointRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $CheckpointRecordsTable,
+          CheckpointRecord
+        >,
+      ),
+      CheckpointRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10093,4 +10825,6 @@ class $AppDatabaseManager {
         _db,
         _db.providerProfileRecords,
       );
+  $$CheckpointRecordsTableTableManager get checkpointRecords =>
+      $$CheckpointRecordsTableTableManager(_db, _db.checkpointRecords);
 }

@@ -488,6 +488,7 @@ extension ProjectSnapshotStore on AppDatabase {
         );
       }
     });
+    await rebuildSearchIndex(projectId);
     return projectId;
   }
 }
