@@ -745,6 +745,41 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Future<int> deleteRelation({
+    required String projectId,
+    required String relationId,
+  }) {
+    return _commitEditorDeletion(
+      projectId: projectId,
+      recordId: relationId,
+      deletedEventType: 'relation.deleted',
+      diffKey: 'relationDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          relationRecords,
+        )..where((row) => row.id.equals(relationId))).getSingleOrNull();
+        if (existing == null) return null;
+        if (existing.projectId != projectId) {
+          throw StateError('关系 ID 属于其他世界');
+        }
+        return _relationSnapshot(existing);
+      },
+      recordName: (snapshot) => snapshot['type'] as String? ?? relationId,
+      deleteRecord: () async {
+        await (delete(relationRecords)..where(
+              (row) =>
+                  row.id.equals(relationId) & row.projectId.equals(projectId),
+            ))
+            .go();
+        await _deleteSearchDocument(
+          kind: 'relation',
+          recordId: relationId,
+          projectId: projectId,
+        );
+      },
+    );
+  }
+
   Future<List<WorldEntityRecord>> loadEntities(String projectId) {
     return (select(
       worldEntityRecords,
@@ -878,6 +913,37 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Future<int> deleteRule({required String projectId, required String ruleId}) {
+    return _commitEditorDeletion(
+      projectId: projectId,
+      recordId: ruleId,
+      deletedEventType: 'rule.deleted',
+      diffKey: 'ruleDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          ruleRecords,
+        )..where((row) => row.id.equals(ruleId))).getSingleOrNull();
+        if (existing == null) return null;
+        if (existing.projectId != projectId) {
+          throw StateError('规则 ID 属于其他世界');
+        }
+        return _ruleSnapshot(existing);
+      },
+      recordName: (snapshot) => snapshot['name'] as String? ?? ruleId,
+      deleteRecord: () async {
+        await (delete(ruleRecords)..where(
+              (row) => row.id.equals(ruleId) & row.projectId.equals(projectId),
+            ))
+            .go();
+        await _deleteSearchDocument(
+          kind: 'rule',
+          recordId: ruleId,
+          projectId: projectId,
+        );
+      },
+    );
+  }
+
   Future<int> _commitEditorSnapshot({
     required String projectId,
     required String recordId,
@@ -907,6 +973,44 @@ class AppDatabase extends _$AppDatabase {
             'recordName': recordName,
             diffKey: {
               recordId: {'before': before, 'after': after},
+            },
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: now,
+        ),
+      );
+    });
+  }
+
+  Future<int> _commitEditorDeletion({
+    required String projectId,
+    required String recordId,
+    required String deletedEventType,
+    required String diffKey,
+    required Future<Map<String, Object?>?> Function() loadBefore,
+    required String Function(Map<String, Object?> snapshot) recordName,
+    required Future<void> Function() deleteRecord,
+  }) {
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null) throw StateError('编辑内容所属世界不存在');
+      final before = await loadBefore();
+      if (before == null) throw StateError('待删除的编辑内容不存在');
+      final now = DateTime.now().toUtc();
+      await deleteRecord();
+      return _appendEvent(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: projectId,
+          branchId: project.currentBranchId,
+          sequence: 0,
+          type: deletedEventType,
+          truePayload: {
+            'recordId': recordId,
+            'recordName': recordName(before),
+            diffKey: {
+              recordId: {'before': before, 'after': null},
             },
           },
           publicNarrative: '',
@@ -1126,12 +1230,14 @@ class AppDatabase extends _$AppDatabase {
     required String actionId,
     required List<SimulationEvent> events,
     WorldEntity? materializedEntity,
+    List<RelationEdge> materializedRelations = const [],
     List<KnowledgeFact> knowledge = const [],
   }) {
     return commitActionBatch(
       actionIds: [actionId],
       events: events,
       materializedEntities: [?materializedEntity],
+      materializedRelations: materializedRelations,
       knowledge: knowledge,
       incrementSceneSteps: 1,
     );
@@ -1142,6 +1248,7 @@ class AppDatabase extends _$AppDatabase {
     List<String> rejectedActionIds = const [],
     required List<SimulationEvent> events,
     List<WorldEntity> materializedEntities = const [],
+    List<RelationEdge> materializedRelations = const [],
     List<KnowledgeFact> knowledge = const [],
     String? completeRunId,
     int incrementSceneSteps = 0,
@@ -1197,6 +1304,18 @@ class AppDatabase extends _$AppDatabase {
           throw StateError('物化实体不属于行动所在世界');
         }
         await saveEntity(entity);
+      }
+      for (final relation in materializedRelations) {
+        if (relation.projectId != projectId) {
+          throw StateError('物化关系不属于行动所在世界');
+        }
+        final existing = await (select(
+          relationRecords,
+        )..where((row) => row.id.equals(relation.id))).getSingleOrNull();
+        if (existing == null || existing.projectId != projectId) {
+          throw StateError('物化关系不存在或不属于行动所在世界');
+        }
+        await saveRelation(relation);
       }
       for (final fact in knowledge) {
         if (fact.projectId != projectId) {
@@ -2448,6 +2567,20 @@ class AppDatabase extends _$AppDatabase {
         body,
         _cjkSearchTerms('$title\n$body'),
       ],
+    );
+  }
+
+  Future<void> _deleteSearchDocument({
+    required String kind,
+    required String recordId,
+    required String projectId,
+  }) {
+    return customStatement(
+      '''
+        DELETE FROM world_search
+        WHERE kind = ? AND record_id = ? AND project_id = ?
+      ''',
+      [kind, recordId, projectId],
     );
   }
 

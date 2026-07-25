@@ -270,6 +270,8 @@ class SimulationCoordinator {
     final seed = preview.randomSeed;
     final initialActors = <String, WorldEntity>{};
     final currentActors = <String, WorldEntity>{};
+    final initialRelations = context.relations;
+    var currentRelations = initialRelations;
     final actionSummaries = <Map<String, Object?>>[];
     final generatedEvents = <SimulationEvent>[];
     final adjudicatedRuleIds = <String>[];
@@ -317,6 +319,7 @@ class SimulationCoordinator {
           rule: rule,
           actor: resolvedActor,
           randomSeed: ruleSeed,
+          relations: currentRelations,
         );
         final adjudicationId = _ruleAdjudicationId(action.id, rule.id);
         final decision = resolution.requiresAdjudication
@@ -339,8 +342,10 @@ class SimulationCoordinator {
         final application = engine.apply(
           resolution: effectiveResolution,
           entity: resolvedActor,
+          relations: currentRelations,
         );
         resolvedActor = application.entity;
+        currentRelations = application.relations;
         if (resolution.requiresAdjudication) {
           adjudicatedRuleIds.add(rule.id);
         }
@@ -424,6 +429,24 @@ class SimulationCoordinator {
         'after': _stateSnapshot(after),
       };
     }
+    final initialRelationMap = {
+      for (final relation in initialRelations) relation.id: relation,
+    };
+    final changedRelations = currentRelations
+        .where(
+          (relation) => !deepEquality.equals(
+            initialRelationMap[relation.id]?.values,
+            relation.values,
+          ),
+        )
+        .toList(growable: false);
+    final relationDiff = {
+      for (final relation in changedRelations)
+        relation.id: {
+          'before': _relationSnapshot(initialRelationMap[relation.id]!),
+          'after': _relationSnapshot(relation),
+        },
+    };
     final conflictPayloads = preview.conflicts
         .map((conflict) => conflict.toJson(adjudication.actionDecisions))
         .toList(growable: false);
@@ -440,6 +463,7 @@ class SimulationCoordinator {
         'actions': actionSummaries,
         'conflicts': conflictPayloads,
         if (stateDiff.isNotEmpty) 'stateDiff': stateDiff,
+        if (relationDiff.isNotEmpty) 'relationDiff': relationDiff,
       },
       publicNarrative: publicLines.join('\n'),
       perceptionDeltas: perceptionDeltas,
@@ -469,6 +493,7 @@ class SimulationCoordinator {
           .toList(growable: false),
       events: [summaryEvent, ...generatedEvents],
       materializedEntities: changedEntities,
+      materializedRelations: changedRelations,
       knowledge: knowledge,
       completeRunId: run.id,
     );
@@ -512,6 +537,9 @@ class SimulationCoordinator {
         )
         .where((rule) => rule.trigger == RuleTrigger.actionSubmitted)
         .toList(growable: false);
+    final relations = (await database.loadRelations(
+      run.projectId,
+    )).map(relationFromRecord).toList(growable: false);
     final actionModels = actions.map(actionFromRecord).toList()
       ..sort((left, right) {
         final byCreatedAt = left.createdAt.compareTo(right.createdAt);
@@ -521,6 +549,7 @@ class SimulationCoordinator {
       run: run,
       actions: actionModels.toList(growable: false),
       rules: rules,
+      relations: relations,
     );
   }
 
@@ -530,6 +559,7 @@ class SimulationCoordinator {
   ) async {
     const engine = RuleEngine();
     final currentActors = <String, WorldEntity>{};
+    var currentRelations = context.relations;
     final ruleAdjudications = <StrategicRuleAdjudication>[];
     final validationIssues = <String, String>{};
     var ruleSeedOffset = 0;
@@ -554,6 +584,7 @@ class SimulationCoordinator {
           rule: rule,
           actor: resolvedActor,
           randomSeed: ruleSeed,
+          relations: currentRelations,
         );
         if (resolution.requiresAdjudication) {
           ruleAdjudications.add(
@@ -569,9 +600,13 @@ class SimulationCoordinator {
           );
           continue;
         }
-        resolvedActor = engine
-            .apply(resolution: resolution, entity: resolvedActor)
-            .entity;
+        final application = engine.apply(
+          resolution: resolution,
+          entity: resolvedActor,
+          relations: currentRelations,
+        );
+        resolvedActor = application.entity;
+        currentRelations = application.relations;
       }
       currentActors[action.actorId] = resolvedActor;
     }
@@ -676,11 +711,13 @@ class _StrategicTurnContext {
     required this.run,
     required this.actions,
     required this.rules,
+    required this.relations,
   });
 
   final SimulationRun run;
   final List<ActionProposal> actions;
   final List<RuleDefinition> rules;
+  final List<RelationEdge> relations;
 }
 
 void _validateRequestedResources(
@@ -743,5 +780,17 @@ Map<String, Object?> _stateSnapshot(WorldEntity entity) {
   return {
     'values': entity.values,
     'tags': entity.tags.toList(growable: false)..sort(),
+  };
+}
+
+Map<String, Object?> _relationSnapshot(RelationEdge relation) {
+  return {
+    'id': relation.id,
+    'projectId': relation.projectId,
+    'sourceId': relation.sourceId,
+    'targetId': relation.targetId,
+    'type': relation.type,
+    'values': relation.values,
+    'visibility': relation.visibility.name,
   };
 }

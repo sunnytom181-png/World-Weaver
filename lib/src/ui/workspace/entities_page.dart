@@ -6,6 +6,8 @@ import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
 import '../../state/providers.dart';
+import '../entity_relation_graph.dart';
+import '../relation_editor_dialog.dart';
 
 class EntitiesPage extends ConsumerWidget {
   const EntitiesPage({super.key, required this.projectId});
@@ -16,6 +18,7 @@ class EntitiesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final types = ref.watch(entityTypesProvider(projectId));
     final entities = ref.watch(entitiesProvider(projectId));
+    final relations = ref.watch(relationsProvider(projectId));
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -53,6 +56,19 @@ class EntitiesPage extends ConsumerWidget {
                 icon: const Icon(Icons.add),
                 label: const Text('新建实体'),
               ),
+              FilledButton.tonalIcon(
+                onPressed:
+                    (entities.value ?? const <WorldEntityRecord>[]).length < 2
+                    ? null
+                    : () => _editRelation(
+                        context,
+                        (entities.value ?? const <WorldEntityRecord>[])
+                            .map(entityFromRecord)
+                            .toList(growable: false),
+                      ),
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('新建关系'),
+              ),
             ],
           ),
           const SizedBox(height: 18),
@@ -74,27 +90,119 @@ class EntitiesPage extends ConsumerWidget {
                   for (final type in types.value ?? const <EntityTypeRecord>[])
                     type.id: type,
                 };
-                return GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 360,
-                    mainAxisExtent: 230,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-                  ),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final record = items[index];
-                    return _EntityCard(
-                      record: record,
-                      typeName: typeMap[record.typeId]?.name ?? '未知类型',
-                      onTap: () => _showEntity(
-                        context,
-                        ref,
-                        record,
-                        typeMap[record.typeId],
+                final entityModels = items
+                    .map(entityFromRecord)
+                    .toList(growable: false);
+                final relationModels =
+                    (relations.value ?? const <RelationRecord>[])
+                        .map(relationFromRecord)
+                        .toList(growable: false);
+                return DefaultTabController(
+                  length: 3,
+                  child: Column(
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: TabBar(
+                          isScrollable: true,
+                          tabs: [
+                            Tab(icon: Icon(Icons.grid_view), text: '卡片'),
+                            Tab(icon: Icon(Icons.view_list), text: '列表'),
+                            Tab(icon: Icon(Icons.hub_outlined), text: '关系图'),
+                          ],
+                        ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            GridView.builder(
+                              gridDelegate:
+                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                                    maxCrossAxisExtent: 360,
+                                    mainAxisExtent: 230,
+                                    crossAxisSpacing: 14,
+                                    mainAxisSpacing: 14,
+                                  ),
+                              itemCount: items.length,
+                              itemBuilder: (context, index) {
+                                final record = items[index];
+                                return _EntityCard(
+                                  record: record,
+                                  typeName:
+                                      typeMap[record.typeId]?.name ?? '未知类型',
+                                  onTap: () => _showEntity(
+                                    context,
+                                    ref,
+                                    record,
+                                    typeMap[record.typeId],
+                                  ),
+                                );
+                              },
+                            ),
+                            ListView.separated(
+                              itemCount: items.length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                final record = items[index];
+                                final entity = entityModels[index];
+                                final relationCount = relationModels
+                                    .where(
+                                      (relation) =>
+                                          relation.sourceId == record.id ||
+                                          relation.targetId == record.id,
+                                    )
+                                    .length;
+                                return Card(
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      child: Text(entity.name.characters.first),
+                                    ),
+                                    title: Text(entity.name),
+                                    subtitle: Text(
+                                      '${typeMap[record.typeId]?.name ?? '未知类型'}'
+                                      ' · $relationCount 条关系'
+                                      '${entity.summary.isEmpty ? '' : '\n${entity.summary}'}',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => _showEntity(
+                                      context,
+                                      ref,
+                                      record,
+                                      typeMap[record.typeId],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            EntityRelationGraph(
+                              entities: entityModels,
+                              relations: relationModels,
+                              onEntityTap: (entity) {
+                                final record = items.firstWhere(
+                                  (item) => item.id == entity.id,
+                                );
+                                _showEntity(
+                                  context,
+                                  ref,
+                                  record,
+                                  typeMap[record.typeId],
+                                );
+                              },
+                              onRelationTap: (relation) => _editRelation(
+                                context,
+                                entityModels,
+                                relation: relation,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -266,6 +374,27 @@ class EntitiesPage extends ConsumerWidget {
           .toList(growable: false),
     );
     await ref.read(databaseProvider).commitEntityType(definition);
+  }
+
+  Future<void> _editRelation(
+    BuildContext context,
+    List<WorldEntity> entities, {
+    RelationEdge? relation,
+  }) async {
+    if (entities.length < 2) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('至少需要两个实体才能创建关系')));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => RelationEditorDialog(
+        projectId: projectId,
+        entities: entities,
+        initialRelation: relation,
+      ),
+    );
   }
 
   Future<void> _createEntity(

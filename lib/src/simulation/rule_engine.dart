@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../domain/models.dart';
+import 'formula_engine.dart';
 
 class RuleResolution {
   const RuleResolution({
@@ -11,6 +12,7 @@ class RuleResolution {
     required this.explanation,
     this.probability,
     this.roll,
+    this.formulaResult,
   });
 
   final RuleDefinition rule;
@@ -20,6 +22,7 @@ class RuleResolution {
   final String explanation;
   final double? probability;
   final double? roll;
+  final Object? formulaResult;
 
   bool get shouldApply =>
       conditionsMatched && !requiresAdjudication && succeeded;
@@ -28,10 +31,12 @@ class RuleResolution {
 class RuleApplication {
   const RuleApplication({
     required this.entity,
+    required this.relations,
     required this.generatedEventPayloads,
   });
 
   final WorldEntity entity;
+  final List<RelationEdge> relations;
   final List<Map<String, Object?>> generatedEventPayloads;
 }
 
@@ -42,10 +47,17 @@ class RuleEngine {
     required RuleDefinition rule,
     required WorldEntity actor,
     required int randomSeed,
+    List<RelationEdge> relations = const [],
   }) {
-    final conditionsMatched = rule.conditions.every(
-      (condition) => _evaluateCondition(actor, condition),
-    );
+    final conditionResults = rule.conditions
+        .map((condition) => _evaluateCondition(actor, relations, condition))
+        .toList(growable: false);
+    final conditionsMatched =
+        conditionResults.isEmpty ||
+        switch (rule.conditionMode) {
+          RuleConditionMode.all => conditionResults.every((value) => value),
+          RuleConditionMode.any => conditionResults.any((value) => value),
+        };
     if (!conditionsMatched) {
       return RuleResolution(
         rule: rule,
@@ -84,7 +96,6 @@ class RuleEngine {
               '掷值 ${(roll * 100).toStringAsFixed(1)}',
         );
       case RuleResolver.deterministic:
-      case RuleResolver.formula:
         return RuleResolution(
           rule: rule,
           conditionsMatched: true,
@@ -92,40 +103,111 @@ class RuleEngine {
           succeeded: true,
           probability: 1,
           roll: 0,
-          explanation: rule.resolver == RuleResolver.formula
-              ? '公式与条件验证通过'
-              : '固定规则验证通过',
+          explanation: '固定规则验证通过',
         );
+      case RuleResolver.formula:
+        final formula = rule.formula?.trim() ?? '';
+        if (formula.isEmpty) {
+          return RuleResolution(
+            rule: rule,
+            conditionsMatched: true,
+            requiresAdjudication: false,
+            succeeded: false,
+            explanation: '公式规则尚未填写表达式',
+          );
+        }
+        try {
+          final result = const FormulaEngine().evaluate(
+            formula,
+            resolveVariable: (name) =>
+                _readFormulaVariable(actor, relations, name),
+          );
+          final succeeded = FormulaEngine.truthy(result);
+          return RuleResolution(
+            rule: rule,
+            conditionsMatched: true,
+            requiresAdjudication: false,
+            succeeded: succeeded,
+            probability: succeeded ? 1 : 0,
+            roll: 0,
+            formulaResult: result,
+            explanation: '公式结果：$result',
+          );
+        } on FormulaException catch (error) {
+          return RuleResolution(
+            rule: rule,
+            conditionsMatched: true,
+            requiresAdjudication: false,
+            succeeded: false,
+            explanation: '公式错误：$error',
+          );
+        }
     }
   }
 
   RuleApplication apply({
     required RuleResolution resolution,
     required WorldEntity entity,
+    List<RelationEdge> relations = const [],
   }) {
     if (!resolution.shouldApply) {
-      return RuleApplication(entity: entity, generatedEventPayloads: const []);
+      return RuleApplication(
+        entity: entity,
+        relations: relations,
+        generatedEventPayloads: const [],
+      );
     }
 
     final values = Map<String, Object?>.from(entity.values);
     final tags = Set<String>.from(entity.tags);
+    final materializedRelations = relations.toList(growable: false);
     final generatedEvents = <Map<String, Object?>>[];
     for (final effect in resolution.rule.effects) {
+      final currentEntity = entity.copyWith(values: values, tags: tags);
+      final relationIndex = effect.relationId == null
+          ? -1
+          : materializedRelations.indexWhere(
+              (relation) => relation.id == effect.relationId,
+            );
+      final currentRelation = relationIndex < 0
+          ? null
+          : materializedRelations[relationIndex];
+      final value = effect.formula?.trim().isNotEmpty == true
+          ? const FormulaEngine().evaluate(
+              effect.formula!.trim(),
+              resolveVariable: (name) => _readEffectFormulaVariable(
+                currentEntity,
+                materializedRelations,
+                currentRelation,
+                name,
+              ),
+            )
+          : effect.value;
+      if (effect.relationId != null) {
+        if (currentRelation != null) {
+          materializedRelations[relationIndex] = _applyRelationEffect(
+            currentRelation,
+            effect,
+            value,
+          );
+        }
+        continue;
+      }
       switch (effect.operator) {
         case RuleEffectOperator.set:
-          _writeValue(values, effect.fieldPath, effect.value);
+          _writeValue(values, effect.fieldPath, value);
         case RuleEffectOperator.increment:
-          _changeNumber(values, effect.fieldPath, effect.value, 1);
+          _changeNumber(values, effect.fieldPath, value, 1);
         case RuleEffectOperator.decrement:
-          _changeNumber(values, effect.fieldPath, effect.value, -1);
+          _changeNumber(values, effect.fieldPath, value, -1);
         case RuleEffectOperator.addTag:
-          if (effect.value is String) tags.add(effect.value! as String);
+          if (value is String) tags.add(value);
         case RuleEffectOperator.removeTag:
-          if (effect.value is String) tags.remove(effect.value! as String);
+          if (value is String) tags.remove(value);
         case RuleEffectOperator.createEvent:
           generatedEvents.add({
             'type': effect.fieldPath,
-            'payload': effect.value,
+            'payload': value,
             'sourceRuleId': resolution.rule.id,
           });
       }
@@ -133,12 +215,26 @@ class RuleEngine {
 
     return RuleApplication(
       entity: entity.copyWith(values: values, tags: tags),
+      relations: materializedRelations,
       generatedEventPayloads: generatedEvents,
     );
   }
 
-  bool _evaluateCondition(WorldEntity actor, RuleCondition condition) {
-    final actual = _readValue(actor, condition.fieldPath);
+  bool _evaluateCondition(
+    WorldEntity actor,
+    List<RelationEdge> relations,
+    RuleCondition condition,
+  ) {
+    final relation = condition.relationId == null
+        ? null
+        : relations
+              .where((item) => item.id == condition.relationId)
+              .firstOrNull;
+    final actual = condition.relationId == null
+        ? _readValue(actor, condition.fieldPath)
+        : relation == null
+        ? null
+        : _readMapValue(relation.values, condition.fieldPath);
     final expected = condition.expected;
     return switch (condition.operator) {
       RuleOperator.equals => actual == expected,
@@ -164,6 +260,9 @@ class RuleEngine {
     if (path == 'name') return actor.name;
     if (path == 'summary') return actor.summary;
     if (path == 'tags') return actor.tags;
+    if (path.startsWith('tags.')) {
+      return actor.tags.contains(path.substring('tags.'.length));
+    }
     final normalized = path.startsWith('values.')
         ? path.substring('values.'.length)
         : path;
@@ -173,6 +272,67 @@ class RuleEngine {
       current = current[segment];
     }
     return current;
+  }
+
+  Object? _readFormulaVariable(
+    WorldEntity actor,
+    List<RelationEdge> relations,
+    String path,
+  ) {
+    if (path.startsWith('relations.')) {
+      final segments = path.split('.');
+      if (segments.length < 3) return null;
+      final relation = relations
+          .where((item) => item.id == segments[1])
+          .firstOrNull;
+      if (relation == null) return null;
+      return _readMapValue(relation.values, segments.skip(2).join('.'));
+    }
+    return _readValue(actor, path);
+  }
+
+  Object? _readEffectFormulaVariable(
+    WorldEntity actor,
+    List<RelationEdge> relations,
+    RelationEdge? currentRelation,
+    String path,
+  ) {
+    if (path.startsWith('relation.') && currentRelation != null) {
+      return _readMapValue(
+        currentRelation.values,
+        path.substring('relation.'.length),
+      );
+    }
+    return _readFormulaVariable(actor, relations, path);
+  }
+
+  RelationEdge _applyRelationEffect(
+    RelationEdge relation,
+    RuleEffect effect,
+    Object? value,
+  ) {
+    final values = Map<String, Object?>.from(relation.values);
+    switch (effect.operator) {
+      case RuleEffectOperator.set:
+        _writeValue(values, effect.fieldPath, value);
+      case RuleEffectOperator.increment:
+        _changeNumber(values, effect.fieldPath, value, 1);
+      case RuleEffectOperator.decrement:
+        _changeNumber(values, effect.fieldPath, value, -1);
+      case RuleEffectOperator.addTag:
+      case RuleEffectOperator.removeTag:
+      case RuleEffectOperator.createEvent:
+        return relation;
+    }
+    return RelationEdge(
+      id: relation.id,
+      projectId: relation.projectId,
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      type: relation.type,
+      values: values,
+      visibility: relation.visibility,
+    );
   }
 
   void _writeValue(Map<String, Object?> values, String path, Object? value) {

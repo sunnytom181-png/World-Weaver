@@ -139,6 +139,25 @@ void main() {
         ),
       );
       await database.commitRule(_rule(projectId, 'rule-child', '仅子线规则'));
+      await database.deleteRelation(
+        projectId: projectId,
+        relationId: 'relation-base',
+      );
+      await database.deleteRule(projectId: projectId, ruleId: 'rule-base');
+
+      expect(
+        (await database.searchWorld(projectId: projectId, query: '敌对')).where(
+          (result) =>
+              result.kind == 'relation' && result.recordId == 'relation-base',
+        ),
+        isEmpty,
+      );
+      expect(
+        (await database.searchWorld(projectId: projectId, query: '子线规则')).where(
+          (result) => result.kind == 'rule' && result.recordId == 'rule-base',
+        ),
+        isEmpty,
+      );
 
       await _expectEditorState(
         database,
@@ -154,8 +173,8 @@ void main() {
         projectId,
         documentNames: const ['世界概览', '子线文档', '仅子线文档'],
         typeNames: const ['子线国家类型', '仅子线类型'],
-        relationNames: const ['敌对', '仅子线关系'],
-        ruleNames: const ['子线规则', '仅子线规则'],
+        relationNames: const ['仅子线关系'],
+        ruleNames: const ['仅子线规则'],
         switchTo: childBranchId,
       );
 
@@ -173,6 +192,16 @@ void main() {
       expect(
         childHistory.map((event) => event.sequence),
         List<int>.generate(childHistory.length, (index) => index + 1),
+      );
+      expect(
+        childHistory
+            .where(
+              (event) =>
+                  event.eventType == 'relation.deleted' ||
+                  event.eventType == 'rule.deleted',
+            )
+            .map((event) => event.eventType),
+        ['relation.deleted', 'rule.deleted'],
       );
 
       final snapshot = await database.exportProjectSnapshot(projectId);
@@ -200,8 +229,8 @@ void main() {
         importedProjectId,
         documentNames: const ['世界概览', '子线文档', '仅子线文档'],
         typeNames: const ['子线国家类型', '仅子线类型'],
-        relationNames: const ['敌对', '仅子线关系'],
-        ruleNames: const ['子线规则', '仅子线规则'],
+        relationNames: const ['仅子线关系'],
+        ruleNames: const ['仅子线规则'],
         switchTo: importedChild.id,
       );
     },

@@ -43,6 +43,8 @@ enum RuleTrigger {
 
 enum RuleResolver { deterministic, formula, weightedRandom, aiSuggested, human }
 
+enum RuleConditionMode { all, any }
+
 enum RuleOperator {
   equals,
   notEquals,
@@ -434,16 +436,19 @@ class RuleCondition {
     required this.fieldPath,
     required this.operator,
     this.expected,
+    this.relationId,
   });
 
   final String fieldPath;
   final RuleOperator operator;
   final Object? expected;
+  final String? relationId;
 
   Map<String, Object?> toJson() => {
     'fieldPath': fieldPath,
     'operator': operator.name,
     'expected': expected,
+    if (relationId != null) 'relationId': relationId,
   };
 
   factory RuleCondition.fromJson(Map<String, Object?> json) => RuleCondition(
@@ -454,6 +459,7 @@ class RuleCondition {
       RuleOperator.equals,
     ),
     expected: json['expected'],
+    relationId: json['relationId'] as String?,
   );
 }
 
@@ -462,16 +468,22 @@ class RuleEffect {
     required this.operator,
     required this.fieldPath,
     this.value,
+    this.formula,
+    this.relationId,
   });
 
   final RuleEffectOperator operator;
   final String fieldPath;
   final Object? value;
+  final String? formula;
+  final String? relationId;
 
   Map<String, Object?> toJson() => {
     'operator': operator.name,
     'fieldPath': fieldPath,
     'value': value,
+    if (formula != null) 'formula': formula,
+    if (relationId != null) 'relationId': relationId,
   };
 
   factory RuleEffect.fromJson(Map<String, Object?> json) => RuleEffect(
@@ -482,6 +494,8 @@ class RuleEffect {
     ),
     fieldPath: json['fieldPath'] as String,
     value: json['value'],
+    formula: json['formula'] as String?,
+    relationId: json['relationId'] as String?,
   );
 }
 
@@ -497,6 +511,8 @@ class RuleDefinition {
     this.description = '',
     this.enabled = true,
     this.successWeight = 0.5,
+    this.conditionMode = RuleConditionMode.all,
+    this.formula,
   });
 
   final String id;
@@ -509,6 +525,8 @@ class RuleDefinition {
   final List<RuleEffect> effects;
   final bool enabled;
   final double successWeight;
+  final RuleConditionMode conditionMode;
+  final String? formula;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -521,6 +539,8 @@ class RuleDefinition {
     'effects': effects.map((item) => item.toJson()).toList(),
     'enabled': enabled,
     'successWeight': successWeight,
+    'conditionMode': conditionMode.name,
+    if (formula != null) 'formula': formula,
   };
 
   factory RuleDefinition.fromJson(Map<String, Object?> json) => RuleDefinition(
@@ -548,6 +568,12 @@ class RuleDefinition {
         .toList(growable: false),
     enabled: json['enabled'] as bool? ?? true,
     successWeight: (json['successWeight'] as num?)?.toDouble() ?? 0.5,
+    conditionMode: enumByName(
+      RuleConditionMode.values,
+      json['conditionMode'],
+      RuleConditionMode.all,
+    ),
+    formula: json['formula'] as String?,
   );
 }
 

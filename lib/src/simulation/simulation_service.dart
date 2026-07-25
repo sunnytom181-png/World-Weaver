@@ -14,12 +14,14 @@ class ActionCommitResult {
     required this.appliedRuleIds,
     required this.pendingAdjudicationRuleIds,
     required this.entityChanged,
+    required this.relationChanged,
   });
 
   final List<String> eventIds;
   final List<String> appliedRuleIds;
   final List<String> pendingAdjudicationRuleIds;
   final bool entityChanged;
+  final bool relationChanged;
 }
 
 class SimulationService {
@@ -123,6 +125,10 @@ class SimulationService {
 
     final initialActor = entityFromRecord(actorRecord);
     var materializedActor = initialActor;
+    final initialRelations = (await database.loadRelations(
+      action.projectId,
+    )).map(relationFromRecord).toList(growable: false);
+    var materializedRelations = initialRelations;
     final seed = randomSeed ?? Random.secure().nextInt(0x7fffffff);
     final ruleAudits = <Map<String, Object?>>[];
     final appliedRuleIds = <String>[];
@@ -143,12 +149,15 @@ class SimulationService {
         rule: rule,
         actor: materializedActor,
         randomSeed: seed + index,
+        relations: materializedRelations,
       );
       final application = engine.apply(
         resolution: resolution,
         entity: materializedActor,
+        relations: materializedRelations,
       );
       materializedActor = application.entity;
+      materializedRelations = application.relations;
       generatedRuleEvents.addAll(application.generatedEventPayloads);
       if (resolution.shouldApply) appliedRuleIds.add(rule.id);
       if (resolution.requiresAdjudication) pendingRuleIds.add(rule.id);
@@ -172,6 +181,24 @@ class SimulationService {
     final entityChanged =
         !deepEquality.equals(initialActor.values, materializedActor.values) ||
         !unorderedEquality.equals(initialActor.tags, materializedActor.tags);
+    final initialRelationMap = {
+      for (final relation in initialRelations) relation.id: relation,
+    };
+    final changedRelations = materializedRelations
+        .where(
+          (relation) => !deepEquality.equals(
+            initialRelationMap[relation.id]?.values,
+            relation.values,
+          ),
+        )
+        .toList(growable: false);
+    final relationDiff = {
+      for (final relation in changedRelations)
+        relation.id: {
+          'before': _relationSnapshot(initialRelationMap[relation.id]!),
+          'after': _relationSnapshot(relation),
+        },
+    };
     final eventId = _uuid.v4();
     final now = DateTime.now().toUtc();
     final event = SimulationEvent(
@@ -195,6 +222,7 @@ class SimulationService {
               'after': _stateSnapshot(materializedActor),
             },
           },
+        if (relationDiff.isNotEmpty) 'relationDiff': relationDiff,
       },
       publicNarrative: action.visibility == VisibilityLevel.public
           ? publicNarrative
@@ -243,6 +271,7 @@ class SimulationService {
       actionId: action.id,
       events: events,
       materializedEntity: entityChanged ? materializedActor : null,
+      materializedRelations: changedRelations,
       knowledge: [knowledge],
     );
     return ActionCommitResult(
@@ -250,6 +279,7 @@ class SimulationService {
       appliedRuleIds: appliedRuleIds,
       pendingAdjudicationRuleIds: pendingRuleIds,
       entityChanged: entityChanged,
+      relationChanged: changedRelations.isNotEmpty,
     );
   }
 
@@ -315,5 +345,17 @@ Map<String, Object?> _stateSnapshot(WorldEntity entity) {
   return {
     'values': entity.values,
     'tags': entity.tags.toList(growable: false)..sort(),
+  };
+}
+
+Map<String, Object?> _relationSnapshot(RelationEdge relation) {
+  return {
+    'id': relation.id,
+    'projectId': relation.projectId,
+    'sourceId': relation.sourceId,
+    'targetId': relation.targetId,
+    'type': relation.type,
+    'values': relation.values,
+    'visibility': relation.visibility.name,
   };
 }

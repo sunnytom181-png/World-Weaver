@@ -240,4 +240,125 @@ void main() {
       );
     },
   );
+
+  test(
+    'relation rule effects commit atomically and replay across branches',
+    () async {
+      await database.saveEntity(
+        WorldEntity(
+          id: 'actor-2',
+          projectId: projectId,
+          typeId: 'nation',
+          name: '南境联邦',
+          summary: '',
+          values: const {},
+          tags: const {},
+          seat: const AgentSeat(mode: ControllerMode.human),
+        ),
+      );
+      await database.saveRelation(
+        RelationEdge(
+          id: 'alliance',
+          projectId: projectId,
+          sourceId: actor.id,
+          targetId: 'actor-2',
+          type: '盟友',
+          values: const {'trust': 40},
+        ),
+      );
+      await database.saveRule(
+        RuleDefinition(
+          id: 'trust-rule',
+          projectId: projectId,
+          name: '合作增进信任',
+          trigger: RuleTrigger.actionSubmitted,
+          resolver: RuleResolver.deterministic,
+          conditions: const [
+            RuleCondition(
+              relationId: 'alliance',
+              fieldPath: 'trust',
+              operator: RuleOperator.greaterThanOrEqual,
+              expected: 40,
+            ),
+          ],
+          effects: const [
+            RuleEffect(
+              relationId: 'alliance',
+              operator: RuleEffectOperator.increment,
+              fieldPath: 'trust',
+              formula: 'relation.trust * 0.25',
+            ),
+          ],
+        ),
+      );
+      final service = SimulationService(database);
+
+      Future<ActionCommitResult> commit(String intent) async {
+        await service.submitAction(
+          projectId: projectId,
+          branchId: project.currentBranchId,
+          actorId: actor.id,
+          actionType: 'cooperate',
+          intent: intent,
+        );
+        final pending =
+            (await database.watchPendingActions(projectId).first).single;
+        return service.approveAction(
+          pending,
+          publicNarrative: '',
+          randomSeed: 3,
+        );
+      }
+
+      final firstResult = await commit('第一次合作');
+      await commit('第二次合作');
+      final mainHistory = await database.loadBranchHistory(
+        project.currentBranchId,
+      );
+      final mainRelation = relationFromRecord(
+        (await database.loadRelations(projectId)).single,
+      );
+
+      expect(firstResult.relationChanged, isTrue);
+      expect(mainRelation.values['trust'], 62.5);
+      expect(
+        decodeJsonMap(mainHistory.first.truePayloadJson)['relationDiff'],
+        isA<Map<Object?, Object?>>(),
+      );
+
+      final childBranchId = await database.forkBranch(
+        projectId: projectId,
+        fromBranchId: project.currentBranchId,
+        atEvent: mainHistory.first,
+        name: '一次合作',
+      );
+      expect(
+        relationFromRecord(
+          (await database.loadRelations(projectId)).single,
+        ).values['trust'],
+        50,
+      );
+
+      await database.switchBranch(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+      );
+      expect(
+        relationFromRecord(
+          (await database.loadRelations(projectId)).single,
+        ).values['trust'],
+        62.5,
+      );
+      await database.switchBranch(
+        projectId: projectId,
+        branchId: childBranchId,
+      );
+      expect(
+        relationFromRecord(
+          (await database.loadRelations(projectId)).single,
+        ).values['trust'],
+        50,
+      );
+    },
+  );
 }
