@@ -4,9 +4,11 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:uuid/uuid.dart';
 
 import 'app_database.dart';
 import 'project_snapshot.dart';
+import 'project_snapshot_migrations.dart';
 
 class WorldsimArchiveException implements Exception {
   const WorldsimArchiveException(this.message);
@@ -23,6 +25,7 @@ class WorldsimArchiveService {
     this.kdfMemory = 19456,
     this.kdfIterations = 2,
     this.kdfParallelism = 1,
+    this.availableStorageBytes,
   });
 
   static const formatVersion = 1;
@@ -33,6 +36,7 @@ class WorldsimArchiveService {
   final int kdfMemory;
   final int kdfIterations;
   final int kdfParallelism;
+  final Future<int?> Function()? availableStorageBytes;
 
   Future<Uint8List> exportProject({
     required String projectId,
@@ -49,6 +53,8 @@ class WorldsimArchiveService {
     );
     final snapshot = await database.exportProjectSnapshot(projectId);
     final project = snapshot['project'] as Map<String, Object?>;
+    final attachments = snapshot['attachments']! as List<Object?>;
+    final archiveId = const Uuid().v4();
     final exportedAt = DateTime.now().toUtc().toIso8601String();
     final archive = Archive()
       ..addFile(
@@ -58,9 +64,21 @@ class WorldsimArchiveService {
             'format': 'worldsim',
             'formatVersion': formatVersion,
             'snapshotVersion': snapshot['snapshotVersion'],
+            'archiveId': archiveId,
             'projectName': project['name'],
             'exportedAt': exportedAt,
             'credentialsIncluded': false,
+            'attachments': [
+              for (final raw in attachments)
+                if (raw is Map<Object?, Object?>)
+                  {
+                    'id': raw['id'],
+                    'fileName': raw['fileName'],
+                    'mediaType': raw['mediaType'],
+                    'byteLength': raw['byteLength'],
+                    'sha256': raw['sha256'],
+                  },
+            ],
           }),
         ),
       )
@@ -205,17 +223,66 @@ class WorldsimArchiveService {
       if (manifest['credentialsIncluded'] != false) {
         throw const WorldsimArchiveException('项目清单的凭据边界无效');
       }
+      final rawArchiveId = manifest['archiveId'];
+      final archiveId =
+          rawArchiveId is String &&
+              RegExp(
+                r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+                caseSensitive: false,
+              ).hasMatch(rawArchiveId)
+          ? rawArchiveId
+          : 'legacy-${_hex((await Sha256().hash(clearBytes)).bytes)}';
+      final previousImport = await database.findArchiveImport(archiveId);
+      if (previousImport != null) {
+        final previousProject = await database.findProject(
+          previousImport.projectId,
+        );
+        throw WorldsimArchiveException(
+          previousProject == null
+              ? '该存档已经导入过'
+              : '该存档已经导入为“${previousProject.name}”',
+        );
+      }
       final snapshot = _jsonMap(
         jsonDecode(utf8.decode(projectFile.content)),
         '项目数据',
       );
+      final snapshotVersion = (snapshot['snapshotVersion'] as num?)?.toInt();
+      if (snapshotVersion == null ||
+          snapshotVersion < ProjectSnapshotMigrations.oldestSupportedVersion ||
+          snapshotVersion > ProjectSnapshotMigrations.currentVersion ||
+          manifest['snapshotVersion'] != snapshotVersion) {
+        throw const WorldsimArchiveException('项目快照版本过新或不受支持');
+      }
       _validateSnapshotSize(snapshot);
-      return database.importProjectSnapshot(snapshot);
+      _validateAttachmentManifest(manifest, snapshot);
+      final storageProbe = availableStorageBytes;
+      if (storageProbe != null) {
+        final available = await storageProbe();
+        final required = expandedBytes * 2 + 16 * 1024 * 1024;
+        if (available != null && available < required) {
+          throw WorldsimArchiveException(
+            '存储空间不足：导入至少需要 ${_formatBytes(required)} 可用空间',
+          );
+        }
+      }
+      late String projectId;
+      await database.transaction(() async {
+        projectId = await database.importProjectSnapshot(snapshot);
+        await database.recordArchiveImport(
+          archiveId: archiveId,
+          projectId: projectId,
+        );
+      });
+      return projectId;
     } on WorldsimArchiveException {
       rethrow;
     } on SecretBoxAuthenticationError {
       throw const WorldsimArchiveException('口令错误或文件已损坏');
-    } on Object {
+    } on Object catch (error) {
+      if (_looksLikeStorageFull(error)) {
+        throw const WorldsimArchiveException('存储空间不足，项目未导入');
+      }
       throw const WorldsimArchiveException('文件已损坏或格式无效');
     }
   }
@@ -304,17 +371,84 @@ void _validateSnapshotSize(Map<String, Object?> snapshot) {
     'actions': 1000000,
     'events': 1000000,
     'knowledge': 2000000,
+    'memorySummaries': 1000000,
+    'attachments': 10000,
   };
-  final snapshotVersion = (snapshot['snapshotVersion'] as num?)?.toInt();
+  final normalized = ProjectSnapshotMigrations.migrate(snapshot);
   for (final entry in limits.entries) {
-    final value = snapshot[entry.key];
-    if (entry.key == 'simulationRuns' &&
-        snapshotVersion == 1 &&
-        value == null) {
-      continue;
-    }
+    final value = normalized[entry.key];
     if (value is! List<Object?> || value.length > entry.value) {
       throw WorldsimArchiveException('${entry.key} 数量无效或超过限制');
     }
   }
 }
+
+void _validateAttachmentManifest(
+  Map<String, Object?> manifest,
+  Map<String, Object?> snapshot,
+) {
+  final manifestRows = manifest['attachments'];
+  final migrated = ProjectSnapshotMigrations.migrate(snapshot);
+  final snapshotRows = migrated['attachments'];
+  final sourceVersion = (snapshot['snapshotVersion'] as num?)?.toInt();
+  if (manifestRows == null &&
+      sourceVersion != null &&
+      sourceVersion < 4 &&
+      snapshotRows is List<Object?> &&
+      snapshotRows.isEmpty) {
+    return;
+  }
+  if (manifestRows is! List<Object?> || snapshotRows is! List<Object?>) {
+    throw const WorldsimArchiveException('附件清单缺失');
+  }
+  Map<String, String> signature(Object? raw, String label) {
+    final row = _jsonMap(raw, label);
+    final id = row['id'];
+    final name = row['fileName'];
+    final mediaType = row['mediaType'];
+    final byteLength = (row['byteLength'] as num?)?.toInt();
+    final sha256 = row['sha256'];
+    if (id is! String ||
+        name is! String ||
+        mediaType is! String ||
+        byteLength == null ||
+        sha256 is! String) {
+      throw const WorldsimArchiveException('附件清单条目无效');
+    }
+    return {id: '$name|$mediaType|$byteLength|$sha256'};
+  }
+
+  final expected = <String, String>{};
+  for (final raw in manifestRows) {
+    expected.addAll(signature(raw, '附件清单'));
+  }
+  final actual = <String, String>{};
+  for (final raw in snapshotRows) {
+    actual.addAll(signature(raw, '项目附件'));
+  }
+  if (expected.length != manifestRows.length ||
+      actual.length != snapshotRows.length ||
+      expected.length != actual.length ||
+      expected.entries.any((entry) => actual[entry.key] != entry.value)) {
+    throw const WorldsimArchiveException('附件清单与项目数据不一致');
+  }
+}
+
+bool _looksLikeStorageFull(Object error) {
+  final message = error.toString().toLowerCase();
+  return message.contains('database or disk is full') ||
+      message.contains('sqlite_full') ||
+      message.contains('no space left') ||
+      message.contains('not enough space') ||
+      message.contains('磁盘空间不足');
+}
+
+String _formatBytes(int bytes) {
+  if (bytes >= 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GiB';
+  }
+  return '${(bytes / (1024 * 1024)).ceil()} MiB';
+}
+
+String _hex(List<int> bytes) =>
+    bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();

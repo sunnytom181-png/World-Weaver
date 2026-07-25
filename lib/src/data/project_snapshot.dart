@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../domain/models.dart';
 import 'app_database.dart';
+import 'project_snapshot_migrations.dart';
 
 extension ProjectSnapshotStore on AppDatabase {
   Future<Map<String, Object?>> exportProjectSnapshot(String projectId) async {
@@ -43,9 +45,10 @@ extension ProjectSnapshotStore on AppDatabase {
     final summaries = await (select(
       memorySummaryRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
+    final attachments = await loadAttachments(projectId);
 
     return {
-      'snapshotVersion': 3,
+      'snapshotVersion': ProjectSnapshotMigrations.currentVersion,
       'project': {
         'id': project.id,
         'name': project.name,
@@ -213,14 +216,28 @@ extension ProjectSnapshotStore on AppDatabase {
             'createdAt': row.createdAt.toIso8601String(),
           },
       ],
+      'attachments': [
+        for (final row in attachments)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'ownerKind': row.ownerKind,
+            'ownerId': row.ownerId,
+            'fileName': row.fileName,
+            'mediaType': row.mediaType,
+            'byteLength': row.byteLength,
+            'sha256': row.sha256,
+            'content': base64Encode(row.content),
+            'createdAt': row.createdAt.toIso8601String(),
+          },
+      ],
     };
   }
 
-  Future<String> importProjectSnapshot(Map<String, Object?> snapshot) async {
-    final snapshotVersion = (snapshot['snapshotVersion'] as num?)?.toInt();
-    if (snapshotVersion != 1 && snapshotVersion != 2 && snapshotVersion != 3) {
-      throw const FormatException('不支持的项目快照版本');
-    }
+  Future<String> importProjectSnapshot(
+    Map<String, Object?> sourceSnapshot,
+  ) async {
+    final snapshot = ProjectSnapshotMigrations.migrate(sourceSnapshot);
     final sourceProject = _map(snapshot['project'], 'project');
     final sourceProjectId = _string(sourceProject['id'], 'project.id');
     final sections = <String>[
@@ -235,25 +252,25 @@ extension ProjectSnapshotStore on AppDatabase {
       'events',
       'knowledge',
       'memorySummaries',
+      'attachments',
     ];
     final records = <String, List<Map<String, Object?>>>{
       for (final section in sections)
-        section:
-            (section == 'simulationRuns' && snapshotVersion == 1) ||
-                (section == 'memorySummaries' && snapshotVersion! < 3)
-            ? const []
-            : _mapList(snapshot[section], section),
+        section: _mapList(snapshot[section], section),
     };
     final uuid = const Uuid();
     final idMap = <String, String>{sourceProjectId: uuid.v4()};
+    final sourceIdsBySection = <String, Set<String>>{};
     for (final section in sections) {
+      final sectionIds = <String>{};
       for (final record in records[section]!) {
         final id = _string(record['id'], '$section.id');
-        if (idMap.containsKey(id)) {
+        if (!sectionIds.add(id) || idMap.containsKey(id)) {
           throw FormatException('项目快照包含重复 ID：$id');
         }
         idMap[id] = uuid.v4();
       }
+      sourceIdsBySection[section] = sectionIds;
     }
     for (final event in records['events']!) {
       final payload = event['truePayload'];
@@ -556,10 +573,124 @@ extension ProjectSnapshotStore on AppDatabase {
           ),
         );
       }
+      var attachmentBytes = 0;
+      for (final row in records['attachments']!) {
+        final content = _attachmentContent(row['content']);
+        final byteLength =
+            (row['byteLength'] as num?)?.toInt() ??
+            (throw const FormatException('attachments.byteLength 无效'));
+        attachmentBytes += byteLength;
+        if (content.isEmpty ||
+            content.length != byteLength ||
+            content.length > 32 * 1024 * 1024 ||
+            attachmentBytes > 256 * 1024 * 1024) {
+          throw const FormatException('附件大小无效或超过限制');
+        }
+        final expectedSha = _string(row['sha256'], 'attachments.sha256');
+        final actualSha = _hex((await Sha256().hash(content)).bytes);
+        if (expectedSha.length != 64 || expectedSha != actualSha) {
+          throw const FormatException('附件 SHA-256 校验失败');
+        }
+        final rawOwnerKind = row['ownerKind'];
+        if (rawOwnerKind is! String) {
+          throw const FormatException('attachments.ownerKind 无效');
+        }
+        AttachmentOwnerKind? ownerKind;
+        for (final candidate in AttachmentOwnerKind.values) {
+          if (candidate.name == rawOwnerKind) {
+            ownerKind = candidate;
+            break;
+          }
+        }
+        if (ownerKind == null) {
+          throw const FormatException('attachments.ownerKind 无效');
+        }
+        final rawOwnerId = row['ownerId'];
+        if (rawOwnerId != null &&
+            (rawOwnerId is! String || rawOwnerId.isEmpty)) {
+          throw const FormatException('attachments.ownerId 无效');
+        }
+        final sourceOwnerId = rawOwnerId as String?;
+        if (ownerKind == AttachmentOwnerKind.project) {
+          if (sourceOwnerId != null) {
+            throw const FormatException('项目级附件所有者无效');
+          }
+        } else {
+          final ownerSection = switch (ownerKind) {
+            AttachmentOwnerKind.project => null,
+            AttachmentOwnerKind.canonDocument => 'canonDocuments',
+            AttachmentOwnerKind.entity => 'entities',
+            AttachmentOwnerKind.event => 'events',
+          };
+          if (sourceOwnerId == null ||
+              !sourceIdsBySection[ownerSection]!.contains(sourceOwnerId)) {
+            throw const FormatException('附件所有者不存在或类型不匹配');
+          }
+        }
+        await into(attachmentRecords).insert(
+          AttachmentRecordsCompanion.insert(
+            id: mappedId(row['id'], 'attachments.id'),
+            projectId: projectId,
+            ownerKind: ownerKind.name,
+            ownerId: Value(
+              sourceOwnerId == null
+                  ? null
+                  : mappedId(sourceOwnerId, 'attachments.ownerId'),
+            ),
+            fileName: _attachmentFileName(row['fileName']),
+            mediaType: _attachmentMediaType(row['mediaType']),
+            byteLength: byteLength,
+            sha256: expectedSha,
+            content: content,
+            createdAt: _date(row['createdAt'], 'attachments.createdAt'),
+          ),
+        );
+      }
     });
     await rebuildSearchIndex(projectId);
     return projectId;
   }
+}
+
+Uint8List _attachmentContent(Object? value) {
+  if (value is! String) {
+    throw const FormatException('attachments.content 缺失');
+  }
+  try {
+    return base64Decode(value);
+  } on FormatException {
+    throw const FormatException('attachments.content 不是有效 Base64');
+  }
+}
+
+String _hex(List<int> bytes) =>
+    bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+
+String _attachmentFileName(Object? value) {
+  final name = _string(value, 'attachments.fileName').trim();
+  if (name.length > 255 ||
+      name.contains('/') ||
+      name.contains('\\') ||
+      name.contains('\x00') ||
+      name == '.' ||
+      name == '..') {
+    throw const FormatException('attachments.fileName 无效');
+  }
+  return name;
+}
+
+String _attachmentMediaType(Object? value) {
+  final mediaType = _string(
+    value,
+    'attachments.mediaType',
+  ).trim().toLowerCase();
+  if (mediaType.length > 255 ||
+      !RegExp(
+        r'^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$',
+      ).hasMatch(mediaType)) {
+    throw const FormatException('attachments.mediaType 无效');
+  }
+  return mediaType;
 }
 
 Map<String, Object?> _sanitizedSeat(Object? rawSeat) {

@@ -200,6 +200,22 @@ class KnowledgeRecords extends Table {
   ];
 }
 
+class AttachmentRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get ownerKind => text()();
+  TextColumn get ownerId => text().nullable()();
+  TextColumn get fileName => text()();
+  TextColumn get mediaType => text()();
+  IntColumn get byteLength => integer()();
+  TextColumn get sha256 => text()();
+  BlobColumn get content => blob()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class ProviderProfileRecords extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -302,6 +318,24 @@ class ModelUsageRecords extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+class ArchiveImportRecords extends Table {
+  TextColumn get archiveId => text()();
+  TextColumn get projectId => text()();
+  DateTimeColumn get importedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {archiveId};
+}
+
+class SchemaMigrationRecords extends Table {
+  IntColumn get version => integer()();
+  TextColumn get name => text()();
+  DateTimeColumn get appliedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {version};
+}
+
 class WorldSearchResult {
   const WorldSearchResult({
     required this.kind,
@@ -332,11 +366,14 @@ class WorldSearchResult {
     ActionProposalRecords,
     WorldEventRecords,
     KnowledgeRecords,
+    AttachmentRecords,
     ProviderProfileRecords,
     CheckpointRecords,
     ModelPriceRecords,
     AutoRunRecords,
     ModelUsageRecords,
+    ArchiveImportRecords,
+    SchemaMigrationRecords,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -347,13 +384,14 @@ class AppDatabase extends _$AppDatabase {
   static const checkpointInterval = 250;
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await migrator.createAll();
       await _createSearchIndex();
+      await _recordSchemaHistory();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -379,9 +417,16 @@ class AppDatabase extends _$AppDatabase {
         );
         await migrator.createTable(memorySummaryRecords);
       }
+      if (from < 6) {
+        await migrator.createTable(attachmentRecords);
+        await migrator.createTable(archiveImportRecords);
+        await migrator.createTable(schemaMigrationRecords);
+        await _recordSchemaHistory();
+      }
     },
     beforeOpen: (details) async {
       await _createSearchIndex();
+      await _recordSchemaHistory();
       await (update(
         autoRunRecords,
       )..where((row) => row.status.equals(AutoRunStatus.running.name))).write(
@@ -400,6 +445,41 @@ class AppDatabase extends _$AppDatabase {
       }
     },
   );
+
+  static const schemaMigrationNames = <int, String>{
+    1: 'initial-world-storage',
+    2: 'simulation-runs',
+    3: 'checkpoints-and-search',
+    4: 'model-budgets',
+    5: 'long-term-memory-and-world-time',
+    6: 'attachments-and-import-receipts',
+  };
+
+  Future<void> _recordSchemaHistory() async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    for (final entry in schemaMigrationNames.entries) {
+      await customStatement(
+        '''
+          INSERT OR IGNORE INTO schema_migration_records(
+            version,
+            name,
+            applied_at
+          ) VALUES (?, ?, ?)
+        ''',
+        [entry.key, entry.value, now],
+      );
+    }
+  }
+
+  Future<Map<int, String>> loadSchemaMigrationHistory() async {
+    final rows = await customSelect(
+      'SELECT version, name FROM schema_migration_records ORDER BY version',
+    ).get();
+    return {
+      for (final row in rows)
+        row.read<int>('version'): row.read<String>('name'),
+    };
+  }
 
   Future<void> _createSearchIndex() {
     return customStatement('''
@@ -2739,6 +2819,84 @@ class AppDatabase extends _$AppDatabase {
         .toList(growable: false);
   }
 
+  Stream<List<AttachmentRecord>> watchAttachments(String projectId) {
+    return (select(attachmentRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
+        .watch();
+  }
+
+  Future<List<AttachmentRecord>> loadAttachments(String projectId) {
+    return (select(attachmentRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+        .get();
+  }
+
+  Future<AttachmentRecord?> findAttachment(String attachmentId) {
+    return (select(
+      attachmentRecords,
+    )..where((row) => row.id.equals(attachmentId))).getSingleOrNull();
+  }
+
+  Future<void> saveAttachment(WorldAttachment attachment) async {
+    await into(attachmentRecords).insert(
+      AttachmentRecordsCompanion.insert(
+        id: attachment.id,
+        projectId: attachment.projectId,
+        ownerKind: attachment.ownerKind.name,
+        ownerId: Value(attachment.ownerId),
+        fileName: attachment.fileName,
+        mediaType: attachment.mediaType,
+        byteLength: attachment.byteLength,
+        sha256: attachment.sha256,
+        content: attachment.content,
+        createdAt: attachment.createdAt,
+      ),
+    );
+    await _upsertSearchDocument(
+      kind: 'attachment',
+      recordId: attachment.id,
+      projectId: attachment.projectId,
+      title: attachment.fileName,
+      body:
+          '${attachment.mediaType} ${attachment.ownerKind.name} '
+          '${attachment.sha256}',
+    );
+  }
+
+  Future<void> deleteAttachment(String attachmentId) async {
+    final attachment = await findAttachment(attachmentId);
+    if (attachment == null) return;
+    await (delete(
+      attachmentRecords,
+    )..where((row) => row.id.equals(attachmentId))).go();
+    await _deleteSearchDocument(
+      kind: 'attachment',
+      recordId: attachmentId,
+      projectId: attachment.projectId,
+    );
+  }
+
+  Future<ArchiveImportRecord?> findArchiveImport(String archiveId) {
+    return (select(
+      archiveImportRecords,
+    )..where((row) => row.archiveId.equals(archiveId))).getSingleOrNull();
+  }
+
+  Future<void> recordArchiveImport({
+    required String archiveId,
+    required String projectId,
+  }) {
+    return into(archiveImportRecords).insert(
+      ArchiveImportRecordsCompanion.insert(
+        archiveId: archiveId,
+        projectId: projectId,
+        importedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
   Future<List<WorldSearchResult>> searchWorld({
     required String projectId,
     required String query,
@@ -2898,6 +3056,18 @@ class AppDatabase extends _$AppDatabase {
         branchId: summary.branchId,
         title: summary.title,
         body: summary.content,
+      );
+    }
+    final attachments = await loadAttachments(projectId);
+    for (final attachment in attachments) {
+      await _upsertSearchDocument(
+        kind: 'attachment',
+        recordId: attachment.id,
+        projectId: projectId,
+        title: attachment.fileName,
+        body:
+            '${attachment.mediaType} ${attachment.ownerKind} '
+            '${attachment.sha256}',
       );
     }
   }

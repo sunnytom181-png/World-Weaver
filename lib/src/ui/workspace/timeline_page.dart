@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
+import '../../data/branch_comparison_service.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
 import '../../state/providers.dart';
@@ -24,9 +25,31 @@ class TimelinePage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('历史分支', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 4),
-          const Text('已经发生的事件不可原地篡改；从一个节点建立另一种历史。'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '历史分支',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('已经发生的事件不可原地篡改；从一个节点建立另一种历史。'),
+                  ],
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: (branches.value ?? const []).length < 2
+                    ? null
+                    : () => _compareBranches(context, ref, branches.value!),
+                icon: const Icon(Icons.compare_arrows),
+                label: const Text('比较分支'),
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
           SizedBox(
             height: 54,
@@ -187,7 +210,290 @@ class TimelinePage extends ConsumerWidget {
           name: name.text.trim(),
         );
   }
+
+  Future<void> _compareBranches(
+    BuildContext context,
+    WidgetRef ref,
+    List<BranchRecord> branches,
+  ) async {
+    var leftId = branches.first.id;
+    var rightId = branches[1].id;
+    final selection = await showDialog<({String left, String right})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('选择两个历史分支'),
+          content: SizedBox(
+            width: 560,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: leftId,
+                  decoration: const InputDecoration(labelText: '左侧分支'),
+                  items: [
+                    for (final branch in branches)
+                      DropdownMenuItem(
+                        value: branch.id,
+                        child: Text(branch.name),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => leftId = value);
+                  },
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: rightId,
+                  decoration: const InputDecoration(labelText: '右侧分支'),
+                  items: [
+                    for (final branch in branches)
+                      DropdownMenuItem(
+                        value: branch.id,
+                        child: Text(branch.name),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => rightId = value);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: leftId == rightId
+                  ? null
+                  : () => Navigator.pop(dialogContext, (
+                      left: leftId,
+                      right: rightId,
+                    )),
+              child: const Text('生成比较'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selection == null || !context.mounted) return;
+    try {
+      final comparison =
+          await BranchComparisonService(ref.read(databaseProvider)).compare(
+            projectId: projectId,
+            leftBranchId: selection.left,
+            rightBranchId: selection.right,
+          );
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) =>
+            _BranchComparisonDialog(comparison: comparison),
+      );
+    } on Object catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
 }
+
+class _BranchComparisonDialog extends StatelessWidget {
+  const _BranchComparisonDialog({required this.comparison});
+
+  final BranchComparison comparison;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 920, maxHeight: 760),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${comparison.leftBranch.name} ↔ '
+                      '${comparison.rightBranch.name}',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Chip(label: Text('共同事件 ${comparison.commonEventCount}')),
+                  Chip(
+                    label: Text(
+                      '${comparison.leftBranch.name} 独有 '
+                      '${comparison.leftEvents.length}',
+                    ),
+                  ),
+                  Chip(
+                    label: Text(
+                      '${comparison.rightBranch.name} 独有 '
+                      '${comparison.rightEvents.length}',
+                    ),
+                  ),
+                  Chip(label: Text('状态差异 ${comparison.stateChanges.length}')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child:
+                    comparison.stateChanges.isEmpty &&
+                        comparison.leftEvents.isEmpty &&
+                        comparison.rightEvents.isEmpty
+                    ? const Center(child: Text('两个分支没有可见差异。'))
+                    : ListView(
+                        children: [
+                          Text(
+                            '物化状态差异',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 6),
+                          if (comparison.stateChanges.isEmpty)
+                            const Text('没有实体、关系、规则、设定或记忆差异。')
+                          else
+                            for (final change in comparison.stateChanges)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(_changeIcon(change.changeKind)),
+                                title: Text(change.label),
+                                subtitle: Text(
+                                  '${_stateKindLabel(change.stateKind)} · '
+                                  '${_changeLabel(change.changeKind, comparison)}'
+                                  '${change.changedFields.isEmpty ? '' : '\n'
+                                            '变化字段：${change.changedFields.join('、')}'}',
+                                ),
+                                isThreeLine: change.changedFields.isNotEmpty,
+                              ),
+                          const Divider(height: 28),
+                          Text(
+                            '分叉后事件',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final columns = [
+                                _BranchEventColumn(
+                                  title: comparison.leftBranch.name,
+                                  events: comparison.leftEvents,
+                                ),
+                                _BranchEventColumn(
+                                  title: comparison.rightBranch.name,
+                                  events: comparison.rightEvents,
+                                ),
+                              ];
+                              return constraints.maxWidth >= 680
+                                  ? Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(child: columns[0]),
+                                        const SizedBox(width: 14),
+                                        Expanded(child: columns[1]),
+                                      ],
+                                    )
+                                  : Column(
+                                      children: [
+                                        columns[0],
+                                        const SizedBox(height: 14),
+                                        columns[1],
+                                      ],
+                                    );
+                            },
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BranchEventColumn extends StatelessWidget {
+  const _BranchEventColumn({required this.title, required this.events});
+
+  final String title;
+  final List<BranchEventSummary> events;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            if (events.isEmpty)
+              const Text('无独有事件')
+            else
+              for (final event in events.take(20))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '#${event.sequence} ${_eventTitle(event.type)}'
+                    '${event.publicNarrative.isEmpty ? '' : '\n'
+                              '${event.publicNarrative}'}',
+                  ),
+                ),
+            if (events.length > 20)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('另有 ${events.length - 20} 个事件未展开'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+IconData _changeIcon(BranchChangeKind kind) => switch (kind) {
+  BranchChangeKind.leftOnly => Icons.arrow_back,
+  BranchChangeKind.rightOnly => Icons.arrow_forward,
+  BranchChangeKind.modified => Icons.compare_arrows,
+};
+
+String _changeLabel(BranchChangeKind kind, BranchComparison comparison) =>
+    switch (kind) {
+      BranchChangeKind.leftOnly => '仅 ${comparison.leftBranch.name}',
+      BranchChangeKind.rightOnly => '仅 ${comparison.rightBranch.name}',
+      BranchChangeKind.modified => '两侧内容不同',
+    };
+
+String _stateKindLabel(BranchStateKind kind) => switch (kind) {
+  BranchStateKind.entity => '实体',
+  BranchStateKind.canonDocument => '世界文档',
+  BranchStateKind.entityType => '实体类型',
+  BranchStateKind.relation => '关系',
+  BranchStateKind.rule => '规则',
+  BranchStateKind.memorySummary => '长期记忆',
+  BranchStateKind.setting => '世界设置',
+};
 
 String _eventTitle(String type) => switch (type) {
   'entity.created' => '创建实体',
@@ -207,6 +513,8 @@ String _eventTitle(String type) => switch (type) {
   'rule.updated' => '编辑规则',
   'rule.deleted' => '删除规则',
   'memory.summary.created' => '生成阶段摘要',
+  'attachment.added' => '添加资源附件',
+  'attachment.removed' => '删除资源附件',
   'automation.run.started' => '启动有限自动运行',
   'automation.run.resumed' => '恢复有限自动运行',
   'automation.run.paused' => '暂停有限自动运行',

@@ -132,7 +132,7 @@ void main() {
       );
 
       final snapshot = await database.exportProjectSnapshot(projectId);
-      expect(snapshot['snapshotVersion'], 3);
+      expect(snapshot['snapshotVersion'], 4);
       final importedId = await database.importProjectSnapshot(snapshot);
       expect(
         await database.loadMemorySummaries(

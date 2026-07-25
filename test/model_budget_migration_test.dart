@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:world_weaver/src/data/app_database.dart';
+import 'package:world_weaver/src/data/attachment_service.dart';
 import 'package:world_weaver/src/domain/models.dart';
 
 void main() {
@@ -90,5 +91,47 @@ void main() {
 
     expect(session?.status, AutoRunStatus.paused.name);
     expect(session?.stopReason, AutoRunStopReason.appRestarted.name);
+  });
+
+  test('schema v5 upgrade creates attachment and migration metadata', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'world-weaver-attachment-migration-',
+    );
+    addTearDown(() async {
+      if (await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    });
+    final file = File(p.join(directory.path, 'world-weaver.sqlite'));
+    final source = AppDatabase(NativeDatabase(file));
+    final projectId = await source.createProject(name: '附件迁移世界');
+    await source.customStatement('DROP TABLE attachment_records');
+    await source.customStatement('DROP TABLE archive_import_records');
+    await source.customStatement('DROP TABLE schema_migration_records');
+    await source.customStatement('PRAGMA user_version = 5');
+    await source.close();
+
+    final migrated = AppDatabase(NativeDatabase(file));
+    addTearDown(migrated.close);
+    await AttachmentService(migrated).add(
+      projectId: projectId,
+      fileName: 'migration.txt',
+      mediaType: 'text/plain',
+      bytes: const [1, 2, 3],
+    );
+    await migrated.recordArchiveImport(
+      archiveId: 'migration-archive',
+      projectId: projectId,
+    );
+
+    expect(await migrated.loadAttachments(projectId), hasLength(1));
+    expect(
+      await migrated.loadSchemaMigrationHistory(),
+      AppDatabase.schemaMigrationNames,
+    );
+    expect(
+      (await migrated.findArchiveImport('migration-archive'))?.projectId,
+      projectId,
+    );
   });
 }

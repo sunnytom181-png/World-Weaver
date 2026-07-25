@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../data/app_database.dart';
 import '../../domain/models.dart';
 import '../../state/providers.dart';
+import '../attachment_library_dialog.dart';
 import '../rule_studio_dialog.dart';
 import '../worldbuilding_assistant_dialog.dart';
 
@@ -40,6 +41,11 @@ class _WorldPageState extends ConsumerState<WorldPage> {
               _PageHeader(
                 onAdd: () => _editDocument(context, null),
                 onAssist: () => _showAssistant(context),
+                onAttachments: () => showDialog<void>(
+                  context: context,
+                  builder: (context) =>
+                      AttachmentLibraryDialog(projectId: widget.projectId),
+                ),
                 onRules: () => showDialog<void>(
                   context: context,
                   builder: (context) =>
@@ -215,11 +221,13 @@ class _PageHeader extends StatelessWidget {
   const _PageHeader({
     required this.onAdd,
     required this.onAssist,
+    required this.onAttachments,
     required this.onRules,
   });
 
   final VoidCallback onAdd;
   final VoidCallback onAssist;
+  final VoidCallback onAttachments;
   final VoidCallback onRules;
 
   @override
@@ -254,6 +262,11 @@ class _PageHeader extends StatelessWidget {
           onPressed: onRules,
           icon: const Icon(Icons.rule_outlined),
           label: const Text('规则工作室'),
+        ),
+        FilledButton.tonalIcon(
+          onPressed: onAttachments,
+          icon: const Icon(Icons.attach_file),
+          label: const Text('资源附件'),
         ),
         FilledButton.icon(
           onPressed: onAdd,

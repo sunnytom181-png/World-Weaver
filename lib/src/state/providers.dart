@@ -16,16 +16,19 @@ final credentialStoreProvider = Provider<CredentialStore>((ref) {
   return SecureCredentialStore();
 });
 
-final modelRequestCoordinatorProvider = Provider<ModelRequestCoordinator>((ref) {
+final modelRequestCoordinatorProvider = Provider<ModelRequestCoordinator>((
+  ref,
+) {
   final coordinator = ModelRequestCoordinator();
   ref.onDispose(coordinator.dispose);
   return coordinator;
 });
 
-final activeModelOperationsProvider =
-    StreamProvider<List<ModelOperation>>((ref) {
-      return ref.watch(modelRequestCoordinatorProvider).watchOperations();
-    });
+final activeModelOperationsProvider = StreamProvider<List<ModelOperation>>((
+  ref,
+) {
+  return ref.watch(modelRequestCoordinatorProvider).watchOperations();
+});
 
 final autoRunControllerProvider = Provider<AutoRunController>((ref) {
   final controller = AutoRunController(
@@ -64,13 +67,17 @@ final entitiesProvider = StreamProvider.family<List<WorldEntityRecord>, String>(
   },
 );
 
-final entityKnowledgeProvider = FutureProvider.family<
-    List<KnowledgeFact>,
-    ({String projectId, String observerId})>((ref, target) {
-      return ref.watch(databaseProvider).loadKnowledge(
-        projectId: target.projectId,
-        observerId: target.observerId,
-      );
+final entityKnowledgeProvider =
+    FutureProvider.family<
+      List<KnowledgeFact>,
+      ({String projectId, String observerId})
+    >((ref, target) {
+      return ref
+          .watch(databaseProvider)
+          .loadKnowledge(
+            projectId: target.projectId,
+            observerId: target.observerId,
+          );
     });
 
 final relationsProvider = StreamProvider.family<List<RelationRecord>, String>((
@@ -90,6 +97,11 @@ final rulesProvider = StreamProvider.family<List<RuleRecord>, String>((
 final memorySummariesProvider =
     StreamProvider.family<List<MemorySummaryRecord>, String>((ref, projectId) {
       return ref.watch(databaseProvider).watchMemorySummaries(projectId);
+    });
+
+final attachmentsProvider =
+    StreamProvider.family<List<AttachmentRecord>, String>((ref, projectId) {
+      return ref.watch(databaseProvider).watchAttachments(projectId);
     });
 
 final simulationRunsProvider =

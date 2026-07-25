@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 enum CanonStatus { draft, canon, retired }
 
@@ -46,6 +47,8 @@ enum RuleResolver { deterministic, formula, weightedRandom, aiSuggested, human }
 enum RuleConditionMode { all, any }
 
 enum MemorySummaryKind { stage, handoff }
+
+enum AttachmentOwnerKind { project, canonDocument, entity, event }
 
 enum RuleOperator {
   equals,
@@ -709,6 +712,32 @@ class KnowledgeFact {
   final VisibilityLevel visibility;
   final DateTime discoveredAt;
   final String? sourceEventId;
+}
+
+class WorldAttachment {
+  const WorldAttachment({
+    required this.id,
+    required this.projectId,
+    required this.ownerKind,
+    required this.fileName,
+    required this.mediaType,
+    required this.byteLength,
+    required this.sha256,
+    required this.content,
+    required this.createdAt,
+    this.ownerId,
+  });
+
+  final String id;
+  final String projectId;
+  final AttachmentOwnerKind ownerKind;
+  final String? ownerId;
+  final String fileName;
+  final String mediaType;
+  final int byteLength;
+  final String sha256;
+  final Uint8List content;
+  final DateTime createdAt;
 }
 
 class AutoRunBudget {

@@ -6800,6 +6800,616 @@ class KnowledgeRecordsCompanion extends UpdateCompanion<KnowledgeRecord> {
   }
 }
 
+class $AttachmentRecordsTable extends AttachmentRecords
+    with TableInfo<$AttachmentRecordsTable, AttachmentRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AttachmentRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerKindMeta = const VerificationMeta(
+    'ownerKind',
+  );
+  @override
+  late final GeneratedColumn<String> ownerKind = GeneratedColumn<String>(
+    'owner_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mediaTypeMeta = const VerificationMeta(
+    'mediaType',
+  );
+  @override
+  late final GeneratedColumn<String> mediaType = GeneratedColumn<String>(
+    'media_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _byteLengthMeta = const VerificationMeta(
+    'byteLength',
+  );
+  @override
+  late final GeneratedColumn<int> byteLength = GeneratedColumn<int>(
+    'byte_length',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sha256Meta = const VerificationMeta('sha256');
+  @override
+  late final GeneratedColumn<String> sha256 = GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> content = GeneratedColumn<Uint8List>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    ownerKind,
+    ownerId,
+    fileName,
+    mediaType,
+    byteLength,
+    sha256,
+    content,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'attachment_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AttachmentRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('owner_kind')) {
+      context.handle(
+        _ownerKindMeta,
+        ownerKind.isAcceptableOrUnknown(data['owner_kind']!, _ownerKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerKindMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('media_type')) {
+      context.handle(
+        _mediaTypeMeta,
+        mediaType.isAcceptableOrUnknown(data['media_type']!, _mediaTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mediaTypeMeta);
+    }
+    if (data.containsKey('byte_length')) {
+      context.handle(
+        _byteLengthMeta,
+        byteLength.isAcceptableOrUnknown(data['byte_length']!, _byteLengthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_byteLengthMeta);
+    }
+    if (data.containsKey('sha256')) {
+      context.handle(
+        _sha256Meta,
+        sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AttachmentRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AttachmentRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      ownerKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_kind'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      mediaType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_type'],
+      )!,
+      byteLength: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}byte_length'],
+      )!,
+      sha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sha256'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}content'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AttachmentRecordsTable createAlias(String alias) {
+    return $AttachmentRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class AttachmentRecord extends DataClass
+    implements Insertable<AttachmentRecord> {
+  final String id;
+  final String projectId;
+  final String ownerKind;
+  final String? ownerId;
+  final String fileName;
+  final String mediaType;
+  final int byteLength;
+  final String sha256;
+  final Uint8List content;
+  final DateTime createdAt;
+  const AttachmentRecord({
+    required this.id,
+    required this.projectId,
+    required this.ownerKind,
+    this.ownerId,
+    required this.fileName,
+    required this.mediaType,
+    required this.byteLength,
+    required this.sha256,
+    required this.content,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['owner_kind'] = Variable<String>(ownerKind);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
+    map['file_name'] = Variable<String>(fileName);
+    map['media_type'] = Variable<String>(mediaType);
+    map['byte_length'] = Variable<int>(byteLength);
+    map['sha256'] = Variable<String>(sha256);
+    map['content'] = Variable<Uint8List>(content);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AttachmentRecordsCompanion toCompanion(bool nullToAbsent) {
+    return AttachmentRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      ownerKind: Value(ownerKind),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
+      fileName: Value(fileName),
+      mediaType: Value(mediaType),
+      byteLength: Value(byteLength),
+      sha256: Value(sha256),
+      content: Value(content),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AttachmentRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AttachmentRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      ownerKind: serializer.fromJson<String>(json['ownerKind']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      mediaType: serializer.fromJson<String>(json['mediaType']),
+      byteLength: serializer.fromJson<int>(json['byteLength']),
+      sha256: serializer.fromJson<String>(json['sha256']),
+      content: serializer.fromJson<Uint8List>(json['content']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'ownerKind': serializer.toJson<String>(ownerKind),
+      'ownerId': serializer.toJson<String?>(ownerId),
+      'fileName': serializer.toJson<String>(fileName),
+      'mediaType': serializer.toJson<String>(mediaType),
+      'byteLength': serializer.toJson<int>(byteLength),
+      'sha256': serializer.toJson<String>(sha256),
+      'content': serializer.toJson<Uint8List>(content),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AttachmentRecord copyWith({
+    String? id,
+    String? projectId,
+    String? ownerKind,
+    Value<String?> ownerId = const Value.absent(),
+    String? fileName,
+    String? mediaType,
+    int? byteLength,
+    String? sha256,
+    Uint8List? content,
+    DateTime? createdAt,
+  }) => AttachmentRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    ownerKind: ownerKind ?? this.ownerKind,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
+    fileName: fileName ?? this.fileName,
+    mediaType: mediaType ?? this.mediaType,
+    byteLength: byteLength ?? this.byteLength,
+    sha256: sha256 ?? this.sha256,
+    content: content ?? this.content,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AttachmentRecord copyWithCompanion(AttachmentRecordsCompanion data) {
+    return AttachmentRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      ownerKind: data.ownerKind.present ? data.ownerKind.value : this.ownerKind,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      byteLength: data.byteLength.present
+          ? data.byteLength.value
+          : this.byteLength,
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      content: data.content.present ? data.content.value : this.content,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('fileName: $fileName, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('byteLength: $byteLength, ')
+          ..write('sha256: $sha256, ')
+          ..write('content: $content, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    ownerKind,
+    ownerId,
+    fileName,
+    mediaType,
+    byteLength,
+    sha256,
+    $driftBlobEquality.hash(content),
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AttachmentRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.ownerKind == this.ownerKind &&
+          other.ownerId == this.ownerId &&
+          other.fileName == this.fileName &&
+          other.mediaType == this.mediaType &&
+          other.byteLength == this.byteLength &&
+          other.sha256 == this.sha256 &&
+          $driftBlobEquality.equals(other.content, this.content) &&
+          other.createdAt == this.createdAt);
+}
+
+class AttachmentRecordsCompanion extends UpdateCompanion<AttachmentRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> ownerKind;
+  final Value<String?> ownerId;
+  final Value<String> fileName;
+  final Value<String> mediaType;
+  final Value<int> byteLength;
+  final Value<String> sha256;
+  final Value<Uint8List> content;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AttachmentRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.ownerKind = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.byteLength = const Value.absent(),
+    this.sha256 = const Value.absent(),
+    this.content = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AttachmentRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String ownerKind,
+    this.ownerId = const Value.absent(),
+    required String fileName,
+    required String mediaType,
+    required int byteLength,
+    required String sha256,
+    required Uint8List content,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       ownerKind = Value(ownerKind),
+       fileName = Value(fileName),
+       mediaType = Value(mediaType),
+       byteLength = Value(byteLength),
+       sha256 = Value(sha256),
+       content = Value(content),
+       createdAt = Value(createdAt);
+  static Insertable<AttachmentRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? ownerKind,
+    Expression<String>? ownerId,
+    Expression<String>? fileName,
+    Expression<String>? mediaType,
+    Expression<int>? byteLength,
+    Expression<String>? sha256,
+    Expression<Uint8List>? content,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (ownerKind != null) 'owner_kind': ownerKind,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (fileName != null) 'file_name': fileName,
+      if (mediaType != null) 'media_type': mediaType,
+      if (byteLength != null) 'byte_length': byteLength,
+      if (sha256 != null) 'sha256': sha256,
+      if (content != null) 'content': content,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AttachmentRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? ownerKind,
+    Value<String?>? ownerId,
+    Value<String>? fileName,
+    Value<String>? mediaType,
+    Value<int>? byteLength,
+    Value<String>? sha256,
+    Value<Uint8List>? content,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return AttachmentRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      ownerKind: ownerKind ?? this.ownerKind,
+      ownerId: ownerId ?? this.ownerId,
+      fileName: fileName ?? this.fileName,
+      mediaType: mediaType ?? this.mediaType,
+      byteLength: byteLength ?? this.byteLength,
+      sha256: sha256 ?? this.sha256,
+      content: content ?? this.content,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (ownerKind.present) {
+      map['owner_kind'] = Variable<String>(ownerKind.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (mediaType.present) {
+      map['media_type'] = Variable<String>(mediaType.value);
+    }
+    if (byteLength.present) {
+      map['byte_length'] = Variable<int>(byteLength.value);
+    }
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<Uint8List>(content.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('fileName: $fileName, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('byteLength: $byteLength, ')
+          ..write('sha256: $sha256, ')
+          ..write('content: $content, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ProviderProfileRecordsTable extends ProviderProfileRecords
     with TableInfo<$ProviderProfileRecordsTable, ProviderProfileRecord> {
   @override
@@ -10568,6 +11178,536 @@ class ModelUsageRecordsCompanion extends UpdateCompanion<ModelUsageRecord> {
   }
 }
 
+class $ArchiveImportRecordsTable extends ArchiveImportRecords
+    with TableInfo<$ArchiveImportRecordsTable, ArchiveImportRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArchiveImportRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _archiveIdMeta = const VerificationMeta(
+    'archiveId',
+  );
+  @override
+  late final GeneratedColumn<String> archiveId = GeneratedColumn<String>(
+    'archive_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _importedAtMeta = const VerificationMeta(
+    'importedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+    'imported_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [archiveId, projectId, importedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'archive_import_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ArchiveImportRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('archive_id')) {
+      context.handle(
+        _archiveIdMeta,
+        archiveId.isAcceptableOrUnknown(data['archive_id']!, _archiveIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_archiveIdMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+        _importedAtMeta,
+        importedAt.isAcceptableOrUnknown(data['imported_at']!, _importedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_importedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {archiveId};
+  @override
+  ArchiveImportRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArchiveImportRecord(
+      archiveId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}archive_id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      importedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}imported_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ArchiveImportRecordsTable createAlias(String alias) {
+    return $ArchiveImportRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ArchiveImportRecord extends DataClass
+    implements Insertable<ArchiveImportRecord> {
+  final String archiveId;
+  final String projectId;
+  final DateTime importedAt;
+  const ArchiveImportRecord({
+    required this.archiveId,
+    required this.projectId,
+    required this.importedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['archive_id'] = Variable<String>(archiveId);
+    map['project_id'] = Variable<String>(projectId);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    return map;
+  }
+
+  ArchiveImportRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ArchiveImportRecordsCompanion(
+      archiveId: Value(archiveId),
+      projectId: Value(projectId),
+      importedAt: Value(importedAt),
+    );
+  }
+
+  factory ArchiveImportRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArchiveImportRecord(
+      archiveId: serializer.fromJson<String>(json['archiveId']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'archiveId': serializer.toJson<String>(archiveId),
+      'projectId': serializer.toJson<String>(projectId),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+    };
+  }
+
+  ArchiveImportRecord copyWith({
+    String? archiveId,
+    String? projectId,
+    DateTime? importedAt,
+  }) => ArchiveImportRecord(
+    archiveId: archiveId ?? this.archiveId,
+    projectId: projectId ?? this.projectId,
+    importedAt: importedAt ?? this.importedAt,
+  );
+  ArchiveImportRecord copyWithCompanion(ArchiveImportRecordsCompanion data) {
+    return ArchiveImportRecord(
+      archiveId: data.archiveId.present ? data.archiveId.value : this.archiveId,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      importedAt: data.importedAt.present
+          ? data.importedAt.value
+          : this.importedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveImportRecord(')
+          ..write('archiveId: $archiveId, ')
+          ..write('projectId: $projectId, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(archiveId, projectId, importedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArchiveImportRecord &&
+          other.archiveId == this.archiveId &&
+          other.projectId == this.projectId &&
+          other.importedAt == this.importedAt);
+}
+
+class ArchiveImportRecordsCompanion
+    extends UpdateCompanion<ArchiveImportRecord> {
+  final Value<String> archiveId;
+  final Value<String> projectId;
+  final Value<DateTime> importedAt;
+  final Value<int> rowid;
+  const ArchiveImportRecordsCompanion({
+    this.archiveId = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.importedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ArchiveImportRecordsCompanion.insert({
+    required String archiveId,
+    required String projectId,
+    required DateTime importedAt,
+    this.rowid = const Value.absent(),
+  }) : archiveId = Value(archiveId),
+       projectId = Value(projectId),
+       importedAt = Value(importedAt);
+  static Insertable<ArchiveImportRecord> custom({
+    Expression<String>? archiveId,
+    Expression<String>? projectId,
+    Expression<DateTime>? importedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (archiveId != null) 'archive_id': archiveId,
+      if (projectId != null) 'project_id': projectId,
+      if (importedAt != null) 'imported_at': importedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ArchiveImportRecordsCompanion copyWith({
+    Value<String>? archiveId,
+    Value<String>? projectId,
+    Value<DateTime>? importedAt,
+    Value<int>? rowid,
+  }) {
+    return ArchiveImportRecordsCompanion(
+      archiveId: archiveId ?? this.archiveId,
+      projectId: projectId ?? this.projectId,
+      importedAt: importedAt ?? this.importedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (archiveId.present) {
+      map['archive_id'] = Variable<String>(archiveId.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArchiveImportRecordsCompanion(')
+          ..write('archiveId: $archiveId, ')
+          ..write('projectId: $projectId, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SchemaMigrationRecordsTable extends SchemaMigrationRecords
+    with TableInfo<$SchemaMigrationRecordsTable, SchemaMigrationRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SchemaMigrationRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appliedAtMeta = const VerificationMeta(
+    'appliedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> appliedAt = GeneratedColumn<DateTime>(
+    'applied_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [version, name, appliedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'schema_migration_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SchemaMigrationRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('applied_at')) {
+      context.handle(
+        _appliedAtMeta,
+        appliedAt.isAcceptableOrUnknown(data['applied_at']!, _appliedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appliedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {version};
+  @override
+  SchemaMigrationRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SchemaMigrationRecord(
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      appliedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}applied_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SchemaMigrationRecordsTable createAlias(String alias) {
+    return $SchemaMigrationRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SchemaMigrationRecord extends DataClass
+    implements Insertable<SchemaMigrationRecord> {
+  final int version;
+  final String name;
+  final DateTime appliedAt;
+  const SchemaMigrationRecord({
+    required this.version,
+    required this.name,
+    required this.appliedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['version'] = Variable<int>(version);
+    map['name'] = Variable<String>(name);
+    map['applied_at'] = Variable<DateTime>(appliedAt);
+    return map;
+  }
+
+  SchemaMigrationRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SchemaMigrationRecordsCompanion(
+      version: Value(version),
+      name: Value(name),
+      appliedAt: Value(appliedAt),
+    );
+  }
+
+  factory SchemaMigrationRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SchemaMigrationRecord(
+      version: serializer.fromJson<int>(json['version']),
+      name: serializer.fromJson<String>(json['name']),
+      appliedAt: serializer.fromJson<DateTime>(json['appliedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'version': serializer.toJson<int>(version),
+      'name': serializer.toJson<String>(name),
+      'appliedAt': serializer.toJson<DateTime>(appliedAt),
+    };
+  }
+
+  SchemaMigrationRecord copyWith({
+    int? version,
+    String? name,
+    DateTime? appliedAt,
+  }) => SchemaMigrationRecord(
+    version: version ?? this.version,
+    name: name ?? this.name,
+    appliedAt: appliedAt ?? this.appliedAt,
+  );
+  SchemaMigrationRecord copyWithCompanion(
+    SchemaMigrationRecordsCompanion data,
+  ) {
+    return SchemaMigrationRecord(
+      version: data.version.present ? data.version.value : this.version,
+      name: data.name.present ? data.name.value : this.name,
+      appliedAt: data.appliedAt.present ? data.appliedAt.value : this.appliedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SchemaMigrationRecord(')
+          ..write('version: $version, ')
+          ..write('name: $name, ')
+          ..write('appliedAt: $appliedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(version, name, appliedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SchemaMigrationRecord &&
+          other.version == this.version &&
+          other.name == this.name &&
+          other.appliedAt == this.appliedAt);
+}
+
+class SchemaMigrationRecordsCompanion
+    extends UpdateCompanion<SchemaMigrationRecord> {
+  final Value<int> version;
+  final Value<String> name;
+  final Value<DateTime> appliedAt;
+  const SchemaMigrationRecordsCompanion({
+    this.version = const Value.absent(),
+    this.name = const Value.absent(),
+    this.appliedAt = const Value.absent(),
+  });
+  SchemaMigrationRecordsCompanion.insert({
+    this.version = const Value.absent(),
+    required String name,
+    required DateTime appliedAt,
+  }) : name = Value(name),
+       appliedAt = Value(appliedAt);
+  static Insertable<SchemaMigrationRecord> custom({
+    Expression<int>? version,
+    Expression<String>? name,
+    Expression<DateTime>? appliedAt,
+  }) {
+    return RawValuesInsertable({
+      if (version != null) 'version': version,
+      if (name != null) 'name': name,
+      if (appliedAt != null) 'applied_at': appliedAt,
+    });
+  }
+
+  SchemaMigrationRecordsCompanion copyWith({
+    Value<int>? version,
+    Value<String>? name,
+    Value<DateTime>? appliedAt,
+  }) {
+    return SchemaMigrationRecordsCompanion(
+      version: version ?? this.version,
+      name: name ?? this.name,
+      appliedAt: appliedAt ?? this.appliedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (appliedAt.present) {
+      map['applied_at'] = Variable<DateTime>(appliedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SchemaMigrationRecordsCompanion(')
+          ..write('version: $version, ')
+          ..write('name: $name, ')
+          ..write('appliedAt: $appliedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -10594,6 +11734,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $KnowledgeRecordsTable knowledgeRecords = $KnowledgeRecordsTable(
     this,
   );
+  late final $AttachmentRecordsTable attachmentRecords =
+      $AttachmentRecordsTable(this);
   late final $ProviderProfileRecordsTable providerProfileRecords =
       $ProviderProfileRecordsTable(this);
   late final $CheckpointRecordsTable checkpointRecords =
@@ -10603,6 +11745,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AutoRunRecordsTable autoRunRecords = $AutoRunRecordsTable(this);
   late final $ModelUsageRecordsTable modelUsageRecords =
       $ModelUsageRecordsTable(this);
+  late final $ArchiveImportRecordsTable archiveImportRecords =
+      $ArchiveImportRecordsTable(this);
+  late final $SchemaMigrationRecordsTable schemaMigrationRecords =
+      $SchemaMigrationRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -10620,11 +11766,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     actionProposalRecords,
     worldEventRecords,
     knowledgeRecords,
+    attachmentRecords,
     providerProfileRecords,
     checkpointRecords,
     modelPriceRecords,
     autoRunRecords,
     modelUsageRecords,
+    archiveImportRecords,
+    schemaMigrationRecords,
   ];
 }
 
@@ -14113,6 +15262,316 @@ typedef $$KnowledgeRecordsTableProcessedTableManager =
       KnowledgeRecord,
       PrefetchHooks Function()
     >;
+typedef $$AttachmentRecordsTableCreateCompanionBuilder =
+    AttachmentRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String ownerKind,
+      Value<String?> ownerId,
+      required String fileName,
+      required String mediaType,
+      required int byteLength,
+      required String sha256,
+      required Uint8List content,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$AttachmentRecordsTableUpdateCompanionBuilder =
+    AttachmentRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> ownerKind,
+      Value<String?> ownerId,
+      Value<String> fileName,
+      Value<String> mediaType,
+      Value<int> byteLength,
+      Value<String> sha256,
+      Value<Uint8List> content,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$AttachmentRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $AttachmentRecordsTable> {
+  $$AttachmentRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get byteLength => $composableBuilder(
+    column: $table.byteLength,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AttachmentRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AttachmentRecordsTable> {
+  $$AttachmentRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get byteLength => $composableBuilder(
+    column: $table.byteLength,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AttachmentRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AttachmentRecordsTable> {
+  $$AttachmentRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerKind =>
+      $composableBuilder(column: $table.ownerKind, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaType =>
+      $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<int> get byteLength => $composableBuilder(
+    column: $table.byteLength,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AttachmentRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AttachmentRecordsTable,
+          AttachmentRecord,
+          $$AttachmentRecordsTableFilterComposer,
+          $$AttachmentRecordsTableOrderingComposer,
+          $$AttachmentRecordsTableAnnotationComposer,
+          $$AttachmentRecordsTableCreateCompanionBuilder,
+          $$AttachmentRecordsTableUpdateCompanionBuilder,
+          (
+            AttachmentRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $AttachmentRecordsTable,
+              AttachmentRecord
+            >,
+          ),
+          AttachmentRecord,
+          PrefetchHooks Function()
+        > {
+  $$AttachmentRecordsTableTableManager(
+    _$AppDatabase db,
+    $AttachmentRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AttachmentRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AttachmentRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AttachmentRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> ownerKind = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String> mediaType = const Value.absent(),
+                Value<int> byteLength = const Value.absent(),
+                Value<String> sha256 = const Value.absent(),
+                Value<Uint8List> content = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AttachmentRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                fileName: fileName,
+                mediaType: mediaType,
+                byteLength: byteLength,
+                sha256: sha256,
+                content: content,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String ownerKind,
+                Value<String?> ownerId = const Value.absent(),
+                required String fileName,
+                required String mediaType,
+                required int byteLength,
+                required String sha256,
+                required Uint8List content,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AttachmentRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                fileName: fileName,
+                mediaType: mediaType,
+                byteLength: byteLength,
+                sha256: sha256,
+                content: content,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AttachmentRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AttachmentRecordsTable,
+      AttachmentRecord,
+      $$AttachmentRecordsTableFilterComposer,
+      $$AttachmentRecordsTableOrderingComposer,
+      $$AttachmentRecordsTableAnnotationComposer,
+      $$AttachmentRecordsTableCreateCompanionBuilder,
+      $$AttachmentRecordsTableUpdateCompanionBuilder,
+      (
+        AttachmentRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $AttachmentRecordsTable,
+          AttachmentRecord
+        >,
+      ),
+      AttachmentRecord,
+      PrefetchHooks Function()
+    >;
 typedef $$ProviderProfileRecordsTableCreateCompanionBuilder =
     ProviderProfileRecordsCompanion Function({
       required String id,
@@ -15930,6 +17389,361 @@ typedef $$ModelUsageRecordsTableProcessedTableManager =
       ModelUsageRecord,
       PrefetchHooks Function()
     >;
+typedef $$ArchiveImportRecordsTableCreateCompanionBuilder =
+    ArchiveImportRecordsCompanion Function({
+      required String archiveId,
+      required String projectId,
+      required DateTime importedAt,
+      Value<int> rowid,
+    });
+typedef $$ArchiveImportRecordsTableUpdateCompanionBuilder =
+    ArchiveImportRecordsCompanion Function({
+      Value<String> archiveId,
+      Value<String> projectId,
+      Value<DateTime> importedAt,
+      Value<int> rowid,
+    });
+
+class $$ArchiveImportRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ArchiveImportRecordsTable> {
+  $$ArchiveImportRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get archiveId => $composableBuilder(
+    column: $table.archiveId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ArchiveImportRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ArchiveImportRecordsTable> {
+  $$ArchiveImportRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get archiveId => $composableBuilder(
+    column: $table.archiveId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ArchiveImportRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ArchiveImportRecordsTable> {
+  $$ArchiveImportRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get archiveId =>
+      $composableBuilder(column: $table.archiveId, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ArchiveImportRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ArchiveImportRecordsTable,
+          ArchiveImportRecord,
+          $$ArchiveImportRecordsTableFilterComposer,
+          $$ArchiveImportRecordsTableOrderingComposer,
+          $$ArchiveImportRecordsTableAnnotationComposer,
+          $$ArchiveImportRecordsTableCreateCompanionBuilder,
+          $$ArchiveImportRecordsTableUpdateCompanionBuilder,
+          (
+            ArchiveImportRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ArchiveImportRecordsTable,
+              ArchiveImportRecord
+            >,
+          ),
+          ArchiveImportRecord,
+          PrefetchHooks Function()
+        > {
+  $$ArchiveImportRecordsTableTableManager(
+    _$AppDatabase db,
+    $ArchiveImportRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ArchiveImportRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArchiveImportRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ArchiveImportRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> archiveId = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<DateTime> importedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ArchiveImportRecordsCompanion(
+                archiveId: archiveId,
+                projectId: projectId,
+                importedAt: importedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String archiveId,
+                required String projectId,
+                required DateTime importedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ArchiveImportRecordsCompanion.insert(
+                archiveId: archiveId,
+                projectId: projectId,
+                importedAt: importedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ArchiveImportRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ArchiveImportRecordsTable,
+      ArchiveImportRecord,
+      $$ArchiveImportRecordsTableFilterComposer,
+      $$ArchiveImportRecordsTableOrderingComposer,
+      $$ArchiveImportRecordsTableAnnotationComposer,
+      $$ArchiveImportRecordsTableCreateCompanionBuilder,
+      $$ArchiveImportRecordsTableUpdateCompanionBuilder,
+      (
+        ArchiveImportRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ArchiveImportRecordsTable,
+          ArchiveImportRecord
+        >,
+      ),
+      ArchiveImportRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$SchemaMigrationRecordsTableCreateCompanionBuilder =
+    SchemaMigrationRecordsCompanion Function({
+      Value<int> version,
+      required String name,
+      required DateTime appliedAt,
+    });
+typedef $$SchemaMigrationRecordsTableUpdateCompanionBuilder =
+    SchemaMigrationRecordsCompanion Function({
+      Value<int> version,
+      Value<String> name,
+      Value<DateTime> appliedAt,
+    });
+
+class $$SchemaMigrationRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $SchemaMigrationRecordsTable> {
+  $$SchemaMigrationRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get appliedAt => $composableBuilder(
+    column: $table.appliedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SchemaMigrationRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SchemaMigrationRecordsTable> {
+  $$SchemaMigrationRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get appliedAt => $composableBuilder(
+    column: $table.appliedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SchemaMigrationRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SchemaMigrationRecordsTable> {
+  $$SchemaMigrationRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get appliedAt =>
+      $composableBuilder(column: $table.appliedAt, builder: (column) => column);
+}
+
+class $$SchemaMigrationRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SchemaMigrationRecordsTable,
+          SchemaMigrationRecord,
+          $$SchemaMigrationRecordsTableFilterComposer,
+          $$SchemaMigrationRecordsTableOrderingComposer,
+          $$SchemaMigrationRecordsTableAnnotationComposer,
+          $$SchemaMigrationRecordsTableCreateCompanionBuilder,
+          $$SchemaMigrationRecordsTableUpdateCompanionBuilder,
+          (
+            SchemaMigrationRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $SchemaMigrationRecordsTable,
+              SchemaMigrationRecord
+            >,
+          ),
+          SchemaMigrationRecord,
+          PrefetchHooks Function()
+        > {
+  $$SchemaMigrationRecordsTableTableManager(
+    _$AppDatabase db,
+    $SchemaMigrationRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SchemaMigrationRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SchemaMigrationRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SchemaMigrationRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> version = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<DateTime> appliedAt = const Value.absent(),
+              }) => SchemaMigrationRecordsCompanion(
+                version: version,
+                name: name,
+                appliedAt: appliedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> version = const Value.absent(),
+                required String name,
+                required DateTime appliedAt,
+              }) => SchemaMigrationRecordsCompanion.insert(
+                version: version,
+                name: name,
+                appliedAt: appliedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SchemaMigrationRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SchemaMigrationRecordsTable,
+      SchemaMigrationRecord,
+      $$SchemaMigrationRecordsTableFilterComposer,
+      $$SchemaMigrationRecordsTableOrderingComposer,
+      $$SchemaMigrationRecordsTableAnnotationComposer,
+      $$SchemaMigrationRecordsTableCreateCompanionBuilder,
+      $$SchemaMigrationRecordsTableUpdateCompanionBuilder,
+      (
+        SchemaMigrationRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $SchemaMigrationRecordsTable,
+          SchemaMigrationRecord
+        >,
+      ),
+      SchemaMigrationRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15958,6 +17772,8 @@ class $AppDatabaseManager {
       $$WorldEventRecordsTableTableManager(_db, _db.worldEventRecords);
   $$KnowledgeRecordsTableTableManager get knowledgeRecords =>
       $$KnowledgeRecordsTableTableManager(_db, _db.knowledgeRecords);
+  $$AttachmentRecordsTableTableManager get attachmentRecords =>
+      $$AttachmentRecordsTableTableManager(_db, _db.attachmentRecords);
   $$ProviderProfileRecordsTableTableManager get providerProfileRecords =>
       $$ProviderProfileRecordsTableTableManager(
         _db,
@@ -15971,4 +17787,11 @@ class $AppDatabaseManager {
       $$AutoRunRecordsTableTableManager(_db, _db.autoRunRecords);
   $$ModelUsageRecordsTableTableManager get modelUsageRecords =>
       $$ModelUsageRecordsTableTableManager(_db, _db.modelUsageRecords);
+  $$ArchiveImportRecordsTableTableManager get archiveImportRecords =>
+      $$ArchiveImportRecordsTableTableManager(_db, _db.archiveImportRecords);
+  $$SchemaMigrationRecordsTableTableManager get schemaMigrationRecords =>
+      $$SchemaMigrationRecordsTableTableManager(
+        _db,
+        _db.schemaMigrationRecords,
+      );
 }

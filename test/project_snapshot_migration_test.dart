@@ -1,0 +1,49 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:world_weaver/src/data/app_database.dart';
+import 'package:world_weaver/src/data/project_snapshot.dart';
+import 'package:world_weaver/src/data/project_snapshot_migrations.dart';
+
+void main() {
+  test(
+    'every supported snapshot version migrates through the registry',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(name: '快照迁移源');
+      final current = await database.exportProjectSnapshot(projectId);
+
+      for (final version in [1, 2, 3]) {
+        final legacy = Map<String, Object?>.from(current)
+          ..['snapshotVersion'] = version;
+        if (version < 4) legacy.remove('attachments');
+        if (version < 3) legacy.remove('memorySummaries');
+        if (version < 2) legacy.remove('simulationRuns');
+
+        final migrated = ProjectSnapshotMigrations.migrate(legacy);
+        expect(
+          migrated['snapshotVersion'],
+          ProjectSnapshotMigrations.currentVersion,
+        );
+        expect(migrated['simulationRuns'], isA<List<Object?>>());
+        expect(migrated['memorySummaries'], isA<List<Object?>>());
+        expect(migrated['attachments'], isA<List<Object?>>());
+        expect(await database.importProjectSnapshot(legacy), isNotEmpty);
+      }
+      expect(await database.watchProjects().first, hasLength(4));
+    },
+  );
+
+  test('future and malformed snapshot versions are rejected', () {
+    expect(
+      () => ProjectSnapshotMigrations.migrate({
+        'snapshotVersion': ProjectSnapshotMigrations.currentVersion + 1,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => ProjectSnapshotMigrations.migrate(const {}),
+      throwsFormatException,
+    );
+  });
+}

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:disk_usage/disk_usage.dart';
 import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +40,7 @@ abstract final class ProjectTransfer {
     try {
       final projectId = await WorldsimArchiveService(
         ref.read(databaseProvider),
+        availableStorageBytes: _availableStorageBytes,
       ).importProject(bytes: await selected.readAsBytes(), password: password);
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
@@ -213,4 +215,12 @@ abstract final class ProjectTransfer {
 String _safeFileName(String name) {
   final normalized = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
   return normalized.isEmpty ? 'world' : normalized;
+}
+
+Future<int?> _availableStorageBytes() async {
+  try {
+    return await DiskUsage.freeSpace();
+  } on Object {
+    return null;
+  }
 }
