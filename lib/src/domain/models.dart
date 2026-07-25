@@ -355,6 +355,7 @@ class ActionProposal {
     this.simulationRunId,
     this.targetIds = const [],
     this.requestedResources = const {},
+    this.initiative = 0,
   });
 
   final String id;
@@ -368,6 +369,7 @@ class ActionProposal {
   final Map<String, Object?> payload;
   final List<String> targetIds;
   final Map<String, num> requestedResources;
+  final int initiative;
   final VisibilityLevel visibility;
   final ActionStatus status;
   final DateTime createdAt;

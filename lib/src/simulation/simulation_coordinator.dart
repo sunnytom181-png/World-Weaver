@@ -8,20 +8,115 @@ import '../data/mappers.dart';
 import '../domain/models.dart';
 import 'rule_engine.dart';
 
+class StrategicConflict {
+  const StrategicConflict({
+    required this.id,
+    required this.actionIds,
+    required this.actorIds,
+    required this.sharedTargetIds,
+    required this.reciprocal,
+  });
+
+  final String id;
+  final List<String> actionIds;
+  final List<String> actorIds;
+  final List<String> sharedTargetIds;
+  final bool reciprocal;
+
+  Map<String, Object?> toJson(Map<String, bool> actionDecisions) {
+    final acceptedActionIds = actionIds
+        .where((actionId) => actionDecisions[actionId] ?? true)
+        .toList(growable: false);
+    final resolution = switch (acceptedActionIds.length) {
+      0 => 'rejectAll',
+      1 => 'prioritize',
+      _ => 'allowAll',
+    };
+    return {
+      'id': id,
+      'actionIds': actionIds,
+      'actorIds': actorIds,
+      'sharedTargetIds': sharedTargetIds,
+      'reciprocal': reciprocal,
+      'resolution': resolution,
+      'acceptedActionIds': acceptedActionIds,
+    };
+  }
+}
+
+class StrategicRuleAdjudication {
+  const StrategicRuleAdjudication({
+    required this.id,
+    required this.actionId,
+    required this.actorId,
+    required this.ruleId,
+    required this.ruleName,
+    required this.resolver,
+    required this.explanation,
+  });
+
+  final String id;
+  final String actionId;
+  final String actorId;
+  final String ruleId;
+  final String ruleName;
+  final RuleResolver resolver;
+  final String explanation;
+}
+
+class StrategicTurnPreview {
+  const StrategicTurnPreview({
+    required this.runId,
+    required this.randomSeed,
+    required this.actions,
+    required this.conflicts,
+    required this.ruleAdjudications,
+    required this.validationIssues,
+  });
+
+  final String runId;
+  final int randomSeed;
+  final List<ActionProposal> actions;
+  final List<StrategicConflict> conflicts;
+  final List<StrategicRuleAdjudication> ruleAdjudications;
+  final Map<String, String> validationIssues;
+
+  bool get requiresAdjudication =>
+      conflicts.isNotEmpty ||
+      ruleAdjudications.isNotEmpty ||
+      validationIssues.isNotEmpty;
+}
+
+class StrategicTurnAdjudication {
+  const StrategicTurnAdjudication({
+    this.actionDecisions = const {},
+    this.ruleDecisions = const {},
+  });
+
+  final Map<String, bool> actionDecisions;
+  final Map<String, bool> ruleDecisions;
+}
+
 class StrategicTurnCommitResult {
   const StrategicTurnCommitResult({
     required this.eventId,
     required this.actionCount,
+    required this.committedActionCount,
+    required this.rejectedActionCount,
     required this.changedEntityIds,
     required this.conflicts,
     required this.pendingAdjudicationRuleIds,
+    required this.adjudicatedRuleIds,
   });
 
   final String eventId;
   final int actionCount;
+  final int committedActionCount;
+  final int rejectedActionCount;
   final List<String> changedEntityIds;
-  final List<Map<String, Object?>> conflicts;
+  final List<StrategicConflict> conflicts;
   final List<String> pendingAdjudicationRuleIds;
+  final List<String> adjudicatedRuleIds;
 }
 
 class SimulationCoordinator {
@@ -108,53 +203,107 @@ class SimulationCoordinator {
     );
   }
 
+  Future<StrategicTurnPreview> previewStrategicTurn({
+    required String runId,
+    int? randomSeed,
+  }) async {
+    final context = await _loadStrategicTurn(runId);
+    return _buildStrategicPreview(
+      context,
+      randomSeed ?? Random.secure().nextInt(0x7fffffff),
+    );
+  }
+
   Future<StrategicTurnCommitResult> commitStrategicTurn({
     required String runId,
+    StrategicTurnAdjudication adjudication = const StrategicTurnAdjudication(),
     Map<String, String> publicNarratives = const {},
     int? randomSeed,
   }) async {
-    final runRecord = await database.findSimulationRun(runId);
-    if (runRecord == null) throw StateError('宏观回合不存在');
-    final run = simulationRunFromRecord(runRecord);
-    if (run.scale != SimulationScale.strategic ||
-        run.status != SimulationRunStatus.collecting) {
-      throw StateError('宏观回合当前不能结算');
-    }
-    final project = await database.findProject(run.projectId);
-    if (project == null || project.currentBranchId != run.branchId) {
-      throw StateError('请切回宏观回合所属历史分支后再结算');
-    }
-    final actions = await database.loadPendingActions(
-      projectId: run.projectId,
-      branchId: run.branchId,
-      simulationRunId: run.id,
+    final context = await _loadStrategicTurn(runId);
+    final preview = await _buildStrategicPreview(
+      context,
+      randomSeed ?? Random.secure().nextInt(0x7fffffff),
     );
-    if (actions.isEmpty) throw StateError('宏观回合还没有待结算命令');
-
-    final rules = (await database.loadEnabledRules(run.projectId))
-        .map(
-          (record) =>
-              RuleDefinition.fromJson(decodeJsonMap(record.definitionJson)),
-        )
-        .where((rule) => rule.trigger == RuleTrigger.actionSubmitted)
+    final actionIds = preview.actions.map((action) => action.id).toSet();
+    if (!actionIds.containsAll(adjudication.actionDecisions.keys)) {
+      throw ArgumentError('裁定包含不属于当前宏观回合的行动');
+    }
+    final conflictActionIds = preview.conflicts
+        .expand((conflict) => conflict.actionIds)
+        .toSet();
+    final undecidedConflictActions = conflictActionIds.where(
+      (actionId) => !adjudication.actionDecisions.containsKey(actionId),
+    );
+    if (undecidedConflictActions.isNotEmpty) {
+      throw StateError('仍有冲突行动尚未明确放行或驳回');
+    }
+    for (final entry in preview.validationIssues.entries) {
+      if (adjudication.actionDecisions[entry.key] != false) {
+        throw StateError('资源检查未通过：${entry.value}');
+      }
+    }
+    final acceptedActions = preview.actions
+        .where((action) => adjudication.actionDecisions[action.id] ?? true)
         .toList(growable: false);
+    final rejectedActions = preview.actions
+        .where((action) => adjudication.actionDecisions[action.id] == false)
+        .toList(growable: false);
+    final requiredRuleDecisions = preview.ruleAdjudications
+        .where(
+          (request) =>
+              acceptedActions.any((action) => action.id == request.actionId),
+        )
+        .toList(growable: false);
+    final missingRuleDecisions = requiredRuleDecisions.where(
+      (request) => !adjudication.ruleDecisions.containsKey(request.id),
+    );
+    if (missingRuleDecisions.isNotEmpty) {
+      throw StateError('仍有人工或 AI 建议规则尚未完成裁定');
+    }
+
+    final run = context.run;
+    final rules = context.rules;
     const engine = RuleEngine();
     const deepEquality = DeepCollectionEquality();
     const unorderedEquality = DeepCollectionEquality.unordered();
-    final seed = randomSeed ?? Random.secure().nextInt(0x7fffffff);
+    final seed = preview.randomSeed;
     final initialActors = <String, WorldEntity>{};
     final currentActors = <String, WorldEntity>{};
     final actionSummaries = <Map<String, Object?>>[];
     final generatedEvents = <SimulationEvent>[];
-    final pendingRuleIds = <String>[];
+    final adjudicatedRuleIds = <String>[];
     final perceptionDeltas = <String, Map<String, Object?>>{};
     final publicLines = <String>[];
     final now = DateTime.now().toUtc();
     final summaryEventId = _uuid.v4();
     var ruleSeedOffset = 0;
 
-    for (final record in actions) {
-      final action = actionFromRecord(record);
+    for (final action in preview.actions) {
+      final accepted = adjudication.actionDecisions[action.id] ?? true;
+      if (!accepted) {
+        ruleSeedOffset += rules.length;
+        actionSummaries.add({
+          'actionId': action.id,
+          'actorId': action.actorId,
+          'actionType': action.actionType,
+          'intent': action.intent,
+          'arguments': action.arguments,
+          'targetIds': action.targetIds,
+          'requestedResources': action.requestedResources,
+          'visibility': action.visibility.name,
+          'status': 'rejected',
+          'publicNarrative': '',
+          'ruleEvaluations': const <Object?>[],
+        });
+        perceptionDeltas[action.actorId] = {
+          'lastAction': action.intent,
+          'strategicTurnId': run.id,
+          'status': 'rejected',
+        };
+        continue;
+      }
+
       final actor =
           currentActors[action.actorId] ??
           await _loadActor(run.projectId, action.actorId);
@@ -169,22 +318,42 @@ class SimulationCoordinator {
           actor: resolvedActor,
           randomSeed: ruleSeed,
         );
+        final adjudicationId = _ruleAdjudicationId(action.id, rule.id);
+        final decision = resolution.requiresAdjudication
+            ? adjudication.ruleDecisions[adjudicationId]
+            : null;
+        if (resolution.requiresAdjudication && decision == null) {
+          throw StateError('规则「${rule.name}」尚未完成裁定');
+        }
+        final effectiveResolution = resolution.requiresAdjudication
+            ? RuleResolution(
+                rule: rule,
+                conditionsMatched: resolution.conditionsMatched,
+                requiresAdjudication: false,
+                succeeded: decision!,
+                explanation: decision
+                    ? '裁定通过：应用「${rule.name}」'
+                    : '裁定驳回：跳过「${rule.name}」',
+              )
+            : resolution;
         final application = engine.apply(
-          resolution: resolution,
+          resolution: effectiveResolution,
           entity: resolvedActor,
         );
         resolvedActor = application.entity;
         if (resolution.requiresAdjudication) {
-          pendingRuleIds.add(rule.id);
+          adjudicatedRuleIds.add(rule.id);
         }
         audits.add({
           'ruleId': rule.id,
           'ruleName': rule.name,
           'conditionsMatched': resolution.conditionsMatched,
           'requiresAdjudication': resolution.requiresAdjudication,
-          'succeeded': resolution.succeeded,
-          'applied': resolution.shouldApply,
-          'explanation': resolution.explanation,
+          if (decision != null)
+            'adjudicationDecision': decision ? 'apply' : 'skip',
+          'succeeded': effectiveResolution.succeeded,
+          'applied': effectiveResolution.shouldApply,
+          'explanation': effectiveResolution.explanation,
           if (resolution.probability != null)
             'probability': resolution.probability,
           if (resolution.roll != null) 'roll': resolution.roll,
@@ -229,6 +398,7 @@ class SimulationCoordinator {
         'targetIds': action.targetIds,
         'requestedResources': action.requestedResources,
         'visibility': action.visibility.name,
+        'status': 'committed',
         'publicNarrative': publicNarrative,
         'ruleEvaluations': audits,
       });
@@ -254,9 +424,9 @@ class SimulationCoordinator {
         'after': _stateSnapshot(after),
       };
     }
-    final conflicts = _detectConflicts(
-      actions.map(actionFromRecord).toList(growable: false),
-    );
+    final conflictPayloads = preview.conflicts
+        .map((conflict) => conflict.toJson(adjudication.actionDecisions))
+        .toList(growable: false);
     final summaryEvent = SimulationEvent(
       id: summaryEventId,
       projectId: run.projectId,
@@ -268,7 +438,7 @@ class SimulationCoordinator {
         'title': run.title,
         'timeUnit': run.timeUnit,
         'actions': actionSummaries,
-        'conflicts': conflicts,
+        'conflicts': conflictPayloads,
         if (stateDiff.isNotEmpty) 'stateDiff': stateDiff,
       },
       publicNarrative: publicLines.join('\n'),
@@ -277,13 +447,13 @@ class SimulationCoordinator {
       randomSeed: seed,
     );
     final knowledge = <KnowledgeFact>[
-      for (final record in actions)
+      for (final action in preview.actions)
         KnowledgeFact(
           id: _uuid.v4(),
           projectId: run.projectId,
-          observerId: record.actorId,
-          factKey: 'turn:${run.id}:action:${record.id}',
-          content: actionFromRecord(record).intent,
+          observerId: action.actorId,
+          factKey: 'turn:${run.id}:action:${action.id}',
+          content: action.intent,
           confidence: 1,
           visibility: VisibilityLevel.private,
           discoveredAt: now,
@@ -291,7 +461,12 @@ class SimulationCoordinator {
         ),
     ];
     await database.commitActionBatch(
-      actionIds: actions.map((record) => record.id).toList(growable: false),
+      actionIds: acceptedActions
+          .map((action) => action.id)
+          .toList(growable: false),
+      rejectedActionIds: rejectedActions
+          .map((action) => action.id)
+          .toList(growable: false),
       events: [summaryEvent, ...generatedEvents],
       materializedEntities: changedEntities,
       knowledge: knowledge,
@@ -299,14 +474,114 @@ class SimulationCoordinator {
     );
     return StrategicTurnCommitResult(
       eventId: summaryEventId,
-      actionCount: actions.length,
+      actionCount: preview.actions.length,
+      committedActionCount: acceptedActions.length,
+      rejectedActionCount: rejectedActions.length,
       changedEntityIds: changedEntities
           .map((entity) => entity.id)
           .toList(growable: false),
-      conflicts: conflicts,
-      pendingAdjudicationRuleIds: pendingRuleIds.toSet().toList(
-        growable: false,
-      ),
+      conflicts: preview.conflicts,
+      pendingAdjudicationRuleIds: const [],
+      adjudicatedRuleIds: adjudicatedRuleIds.toSet().toList(growable: false),
+    );
+  }
+
+  Future<_StrategicTurnContext> _loadStrategicTurn(String runId) async {
+    final runRecord = await database.findSimulationRun(runId);
+    if (runRecord == null) throw StateError('宏观回合不存在');
+    final run = simulationRunFromRecord(runRecord);
+    if (run.scale != SimulationScale.strategic ||
+        run.status != SimulationRunStatus.collecting) {
+      throw StateError('宏观回合当前不能结算');
+    }
+    final project = await database.findProject(run.projectId);
+    if (project == null || project.currentBranchId != run.branchId) {
+      throw StateError('请切回宏观回合所属历史分支后再结算');
+    }
+    final actions = await database.loadPendingActions(
+      projectId: run.projectId,
+      branchId: run.branchId,
+      simulationRunId: run.id,
+    );
+    if (actions.isEmpty) throw StateError('宏观回合还没有待结算命令');
+
+    final rules = (await database.loadEnabledRules(run.projectId))
+        .map(
+          (record) =>
+              RuleDefinition.fromJson(decodeJsonMap(record.definitionJson)),
+        )
+        .where((rule) => rule.trigger == RuleTrigger.actionSubmitted)
+        .toList(growable: false);
+    final actionModels = actions.map(actionFromRecord).toList()
+      ..sort((left, right) {
+        final byCreatedAt = left.createdAt.compareTo(right.createdAt);
+        return byCreatedAt != 0 ? byCreatedAt : left.id.compareTo(right.id);
+      });
+    return _StrategicTurnContext(
+      run: run,
+      actions: actionModels.toList(growable: false),
+      rules: rules,
+    );
+  }
+
+  Future<StrategicTurnPreview> _buildStrategicPreview(
+    _StrategicTurnContext context,
+    int seed,
+  ) async {
+    const engine = RuleEngine();
+    final currentActors = <String, WorldEntity>{};
+    final ruleAdjudications = <StrategicRuleAdjudication>[];
+    final validationIssues = <String, String>{};
+    var ruleSeedOffset = 0;
+
+    for (final action in context.actions) {
+      final actor =
+          currentActors[action.actorId] ??
+          await _loadActor(context.run.projectId, action.actorId);
+      final validationIssue = _requestedResourceIssue(
+        actor,
+        action.requestedResources,
+      );
+      if (validationIssue != null) {
+        validationIssues[action.id] = validationIssue;
+        ruleSeedOffset += context.rules.length;
+        continue;
+      }
+      var resolvedActor = actor;
+      for (final rule in context.rules) {
+        final ruleSeed = seed + ruleSeedOffset++;
+        final resolution = engine.resolve(
+          rule: rule,
+          actor: resolvedActor,
+          randomSeed: ruleSeed,
+        );
+        if (resolution.requiresAdjudication) {
+          ruleAdjudications.add(
+            StrategicRuleAdjudication(
+              id: _ruleAdjudicationId(action.id, rule.id),
+              actionId: action.id,
+              actorId: action.actorId,
+              ruleId: rule.id,
+              ruleName: rule.name,
+              resolver: rule.resolver,
+              explanation: resolution.explanation,
+            ),
+          );
+          continue;
+        }
+        resolvedActor = engine
+            .apply(resolution: resolution, entity: resolvedActor)
+            .entity;
+      }
+      currentActors[action.actorId] = resolvedActor;
+    }
+    return StrategicTurnPreview(
+      runId: context.run.id,
+      randomSeed: seed,
+      actions: context.actions,
+      conflicts: _detectConflicts(context.actions),
+      ruleAdjudications: ruleAdjudications,
+      validationIssues: validationIssues,
     );
   }
 
@@ -396,23 +671,39 @@ class SimulationCoordinator {
   }
 }
 
+class _StrategicTurnContext {
+  const _StrategicTurnContext({
+    required this.run,
+    required this.actions,
+    required this.rules,
+  });
+
+  final SimulationRun run;
+  final List<ActionProposal> actions;
+  final List<RuleDefinition> rules;
+}
+
 void _validateRequestedResources(
   WorldEntity actor,
   Map<String, num> requested,
 ) {
+  final issue = _requestedResourceIssue(actor, requested);
+  if (issue != null) throw StateError(issue);
+}
+
+String? _requestedResourceIssue(WorldEntity actor, Map<String, num> requested) {
   for (final entry in requested.entries) {
     final available = actor.values[entry.key];
     if (available is num && entry.value > available) {
-      throw StateError(
-        '${actor.name} 的 ${entry.key} 资源不足：'
-        '需要 ${entry.value}，可用 $available',
-      );
+      return '${actor.name} 的 ${entry.key} 资源不足：'
+          '需要 ${entry.value}，可用 $available';
     }
   }
+  return null;
 }
 
-List<Map<String, Object?>> _detectConflicts(List<ActionProposal> actions) {
-  final conflicts = <Map<String, Object?>>[];
+List<StrategicConflict> _detectConflicts(List<ActionProposal> actions) {
+  final conflicts = <StrategicConflict>[];
   for (var leftIndex = 0; leftIndex < actions.length; leftIndex++) {
     for (
       var rightIndex = leftIndex + 1;
@@ -428,15 +719,24 @@ List<Map<String, Object?>> _detectConflicts(List<ActionProposal> actions) {
           left.targetIds.contains(right.actorId) &&
           right.targetIds.contains(left.actorId);
       if (sharedTargets.isEmpty && !reciprocal) continue;
-      conflicts.add({
-        'actionIds': [left.id, right.id],
-        'actorIds': [left.actorId, right.actorId],
-        'sharedTargetIds': sharedTargets.toList(growable: false),
-        'reciprocal': reciprocal,
-      });
+      final actionIds = [left.id, right.id]..sort();
+      final sortedTargets = sharedTargets.toList()..sort();
+      conflicts.add(
+        StrategicConflict(
+          id: 'conflict:${actionIds.join(':')}',
+          actionIds: actionIds.toList(growable: false),
+          actorIds: [left.actorId, right.actorId],
+          sharedTargetIds: sortedTargets.toList(growable: false),
+          reciprocal: reciprocal,
+        ),
+      );
     }
   }
   return conflicts;
+}
+
+String _ruleAdjudicationId(String actionId, String ruleId) {
+  return 'rule:$actionId:$ruleId';
 }
 
 Map<String, Object?> _stateSnapshot(WorldEntity entity) {

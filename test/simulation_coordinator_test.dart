@@ -39,7 +39,7 @@ void main() {
       typeId: 'type',
       name: '人物甲',
       summary: '',
-      values: {},
+      values: {'initiative': 2},
       tags: {},
       seat: AgentSeat(mode: ControllerMode.human),
     ),
@@ -49,7 +49,7 @@ void main() {
       typeId: 'type',
       name: '人物乙',
       summary: '',
-      values: {},
+      values: {'initiative': 9},
       tags: {},
       seat: AgentSeat(mode: ControllerMode.human),
     ),
@@ -131,14 +131,31 @@ void main() {
         branchId: project.currentBranchId,
         simulationRunId: runId,
       );
+      final nationAction = pending.singleWhere(
+        (record) => record.actorId == 'nation',
+      );
       expect(
         () => service.approveAction(pending.first, publicNarrative: '不应单独提交'),
         throwsStateError,
       );
 
+      final preview = await coordinator.previewStrategicTurn(
+        runId: runId,
+        randomSeed: 10,
+      );
+      expect(preview.conflicts.single.reciprocal, isTrue);
+      await expectLater(
+        coordinator.commitStrategicTurn(runId: runId, randomSeed: 10),
+        throwsStateError,
+      );
       final result = await coordinator.commitStrategicTurn(
         runId: runId,
-        publicNarratives: {pending.first.id: '国家宣布采取经济措施。'},
+        adjudication: StrategicTurnAdjudication(
+          actionDecisions: {
+            for (final action in preview.actions) action.id: true,
+          },
+        ),
+        publicNarratives: {nationAction.id: '国家宣布采取经济措施。'},
         randomSeed: 10,
       );
 
@@ -155,7 +172,9 @@ void main() {
       );
 
       expect(result.actionCount, 2);
-      expect(result.conflicts.single['reciprocal'], isTrue);
+      expect(result.committedActionCount, 2);
+      expect(result.rejectedActionCount, 0);
+      expect(result.conflicts.single.reciprocal, isTrue);
       expect(result.changedEntityIds, containsAll(['nation', 'organization']));
       expect(history.single.eventType, 'strategic.turn.committed');
       expect(history.single.publicNarrative, '国家宣布采取经济措施。');
@@ -207,12 +226,26 @@ void main() {
         actionType: 'speak',
         intent: '提出合作条件',
       );
-      final pending = (await database.loadPendingActions(
+      await service.submitAction(
         projectId: projectId,
         branchId: project.currentBranchId,
         simulationRunId: runId,
-      )).single;
-      await service.approveAction(pending, publicNarrative: '');
+        actorId: 'person-b',
+        actionType: 'interrupt',
+        intent: '抢先打断谈判',
+      );
+      final queue = await database.loadPendingActions(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        simulationRunId: runId,
+      );
+      expect(queue.map((record) => record.actorId), ['person-b', 'person-a']);
+      await expectLater(
+        service.approveAction(queue.last, publicNarrative: ''),
+        throwsStateError,
+      );
+      await service.rejectAction(queue.first);
+      await service.approveAction(queue.last, publicNarrative: '');
       expect(
         simulationRunFromRecord(
           (await database.findSimulationRun(runId))!,
@@ -245,6 +278,128 @@ void main() {
       expect(closePayload['steps'], 1);
       expect(run.status, SimulationRunStatus.completed);
       expect(personBKnowledge.single.content, '两人同意交换情报。');
+    },
+  );
+
+  test('human rule decisions are closed before a strategic commit', () async {
+    await database.saveRule(
+      RuleDefinition(
+        id: 'human-cost',
+        projectId: projectId,
+        name: '人工确认成本',
+        trigger: RuleTrigger.actionSubmitted,
+        resolver: RuleResolver.human,
+        conditions: const [],
+        effects: const [
+          RuleEffect(
+            operator: RuleEffectOperator.decrement,
+            fieldPath: 'treasury',
+            value: 10,
+          ),
+        ],
+      ),
+    );
+    final runId = await coordinator.createStrategicTurn(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+      title: '人工裁定回合',
+      participantIds: const ['nation'],
+      timeUnit: '月',
+    );
+    await SimulationService(database).submitAction(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+      simulationRunId: runId,
+      actorId: 'nation',
+      actionType: 'spend',
+      intent: '申请一笔特别预算',
+    );
+
+    final preview = await coordinator.previewStrategicTurn(
+      runId: runId,
+      randomSeed: 20,
+    );
+    expect(preview.ruleAdjudications, hasLength(1));
+    await expectLater(
+      coordinator.commitStrategicTurn(runId: runId, randomSeed: 20),
+      throwsStateError,
+    );
+
+    final request = preview.ruleAdjudications.single;
+    final result = await coordinator.commitStrategicTurn(
+      runId: runId,
+      adjudication: StrategicTurnAdjudication(
+        ruleDecisions: {request.id: true},
+      ),
+      randomSeed: preview.randomSeed,
+    );
+    final savedNation = entityFromRecord(
+      (await database.findEntity('nation'))!,
+    );
+    final history = await database.loadBranchHistory(project.currentBranchId);
+    final payload = decodeJsonMap(history.single.truePayloadJson);
+    final actions = payload['actions']! as List<Object?>;
+    final action = actions.single as Map<Object?, Object?>;
+    final evaluations = action['ruleEvaluations']! as List<Object?>;
+    final evaluation = evaluations.single as Map<Object?, Object?>;
+
+    expect(result.pendingAdjudicationRuleIds, isEmpty);
+    expect(result.adjudicatedRuleIds, ['human-cost']);
+    expect(savedNation.values['treasury'], 90);
+    expect(evaluation['adjudicationDecision'], 'apply');
+    expect(evaluation['applied'], isTrue);
+  });
+
+  test(
+    'invalid strategic commands can be rejected and close the turn',
+    () async {
+      final runId = await coordinator.createStrategicTurn(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        title: '资源预检',
+        participantIds: const ['nation'],
+        timeUnit: '月',
+      );
+      await SimulationService(database).submitAction(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        simulationRunId: runId,
+        actorId: 'nation',
+        actionType: 'overspend',
+        intent: '花费超额预算',
+        requestedResources: const {'treasury': 200},
+      );
+      final preview = await coordinator.previewStrategicTurn(runId: runId);
+      final action = preview.actions.single;
+
+      expect(preview.validationIssues, contains(action.id));
+      await expectLater(
+        coordinator.commitStrategicTurn(
+          runId: runId,
+          randomSeed: preview.randomSeed,
+        ),
+        throwsStateError,
+      );
+      final result = await coordinator.commitStrategicTurn(
+        runId: runId,
+        adjudication: StrategicTurnAdjudication(
+          actionDecisions: {action.id: false},
+        ),
+        randomSeed: preview.randomSeed,
+      );
+      final history = await database.loadBranchHistory(project.currentBranchId);
+      final payload = decodeJsonMap(history.single.truePayloadJson);
+      final actions = payload['actions']! as List<Object?>;
+
+      expect(result.committedActionCount, 0);
+      expect(result.rejectedActionCount, 1);
+      expect((actions.single as Map<Object?, Object?>)['status'], 'rejected');
+      expect(
+        simulationRunFromRecord(
+          (await database.findSimulationRun(runId))!,
+        ).status,
+        SimulationRunStatus.completed,
+      );
     },
   );
 }

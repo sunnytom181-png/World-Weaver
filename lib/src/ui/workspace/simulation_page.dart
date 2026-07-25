@@ -131,14 +131,9 @@ class SimulationPage extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: pendingItems.isEmpty || runPaused
                         ? null
-                        : () => _commitStrategicTurn(
-                            context,
-                            ref,
-                            activeRun,
-                            pendingItems,
-                          ),
+                        : () => _commitStrategicTurn(context, ref, activeRun),
                     icon: const Icon(Icons.gavel_outlined),
-                    label: Text('统一结算（${pendingItems.length}）'),
+                    label: Text('预检并结算（${pendingItems.length}）'),
                   )
                 else
                   FilledButton.icon(
@@ -202,9 +197,7 @@ class SimulationPage extends ConsumerWidget {
                               activeRun?.scale == SimulationScale.strategic
                               ? null
                               : (record) => _approve(context, ref, record),
-                          onReject: (record) => SimulationService(
-                            ref.read(databaseProvider),
-                          ).rejectAction(record),
+                          onReject: (record) => _reject(context, ref, record),
                         ),
                       ),
                     ],
@@ -237,9 +230,7 @@ class SimulationPage extends ConsumerWidget {
                               activeRun?.scale == SimulationScale.strategic
                               ? null
                               : (record) => _approve(context, ref, record),
-                          onReject: (record) => SimulationService(
-                            ref.read(databaseProvider),
-                          ).rejectAction(record),
+                          onReject: (record) => _reject(context, ref, record),
                         ),
                       ),
                     ],
@@ -455,6 +446,9 @@ class SimulationPage extends ConsumerWidget {
     final intent = TextEditingController();
     final arguments = TextEditingController();
     final resources = TextEditingController();
+    final initiative = TextEditingController(
+      text: _initiativeFromRecord(entities.first).toString(),
+    );
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -482,9 +476,21 @@ class SimulationPage extends ConsumerWidget {
                         setDialogState(() {
                           actorId = value;
                           targetIds.remove(value);
+                          initiative.text = _initiativeFromRecord(
+                            entities.firstWhere((entity) => entity.id == value),
+                          ).toString();
                         });
                       }
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: initiative,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '主动性',
+                      helperText: '人物场景按主动性从高到低进入正式裁定队列。',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -598,6 +604,7 @@ class SimulationPage extends ConsumerWidget {
         arguments: _nonEmptyLines(arguments.text),
         targetIds: targetIds.toList(growable: false),
         requestedResources: _parseResources(resources.text),
+        initiative: int.tryParse(initiative.text.trim()) ?? 0,
         visibility: visibility,
       );
     } on Object catch (error) {
@@ -665,56 +672,207 @@ class SimulationPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _reject(
+    BuildContext context,
+    WidgetRef ref,
+    ActionProposalRecord record,
+  ) async {
+    try {
+      await SimulationService(ref.read(databaseProvider)).rejectAction(record);
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
   Future<void> _commitStrategicTurn(
     BuildContext context,
     WidgetRef ref,
     SimulationRun run,
-    List<ActionProposalRecord> actions,
   ) async {
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('统一结算 · ${run.title}'),
-        content: SizedBox(
-          width: 620,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const Text('所有命令会在同一事务中完成规则检查、冲突识别和事件提交。'),
-              const SizedBox(height: 12),
-              for (final record in actions)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.lock_clock_outlined),
-                  title: Text(record.actionType),
-                  subtitle: Text(actionFromRecord(record).intent),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('返回'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('确认全部结果'),
-          ),
-        ],
-      ),
-    );
-    if (accepted != true) return;
     try {
-      final result = await SimulationCoordinator(
-        ref.read(databaseProvider),
-      ).commitStrategicTurn(runId: run.id);
+      final coordinator = SimulationCoordinator(ref.read(databaseProvider));
+      final preview = await coordinator.previewStrategicTurn(runId: run.id);
+      if (!context.mounted) return;
+      final conflictActionIds = preview.conflicts
+          .expand((conflict) => conflict.actionIds)
+          .toSet();
+      final actionDecisions = {
+        for (final action in preview.actions)
+          action.id: !preview.validationIssues.containsKey(action.id),
+      };
+      final ruleDecisions = <String, bool?>{
+        for (final request in preview.ruleAdjudications) request.id: null,
+      };
+      final actionById = {
+        for (final action in preview.actions) action.id: action,
+      };
+      final adjudication = await showDialog<StrategicTurnAdjudication>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            final unresolvedRules = preview.ruleAdjudications.where(
+              (request) =>
+                  (actionDecisions[request.actionId] ?? true) &&
+                  ruleDecisions[request.id] == null,
+            );
+            return AlertDialog(
+              title: Text('提交前裁定 · ${run.title}'),
+              content: SizedBox(
+                width: 720,
+                height: 650,
+                child: ListView(
+                  children: [
+                    Text(
+                      '预检发现 ${preview.conflicts.length} 组冲突、'
+                      '${preview.ruleAdjudications.length} 项规则裁定和 '
+                      '${preview.validationIssues.length} 项资源问题。',
+                    ),
+                    const SizedBox(height: 16),
+                    Text('行动去留', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    for (final action in preview.actions)
+                      Card(
+                        child: SwitchListTile(
+                          value: actionDecisions[action.id] ?? true,
+                          onChanged:
+                              preview.validationIssues.containsKey(action.id)
+                              ? null
+                              : (value) => setDialogState(
+                                  () => actionDecisions[action.id] = value,
+                                ),
+                          secondary: Icon(
+                            conflictActionIds.contains(action.id)
+                                ? Icons.warning_amber_rounded
+                                : Icons.check_circle_outline,
+                          ),
+                          title: Text(action.intent),
+                          subtitle: Text(
+                            [
+                              action.actionType,
+                              if (conflictActionIds.contains(action.id))
+                                '涉及冲突/反制',
+                              ?preview.validationIssues[action.id],
+                            ].join(' · '),
+                          ),
+                        ),
+                      ),
+                    if (preview.conflicts.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        '冲突与反制',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      for (final conflict in preview.conflicts)
+                        ListTile(
+                          leading: Icon(
+                            conflict.reciprocal
+                                ? Icons.swap_horiz
+                                : Icons.call_merge,
+                          ),
+                          title: Text(
+                            conflict.reciprocal ? '双方互相反制' : '争夺同一目标',
+                          ),
+                          subtitle: Text(
+                            conflict.actionIds
+                                .map((id) => actionById[id]?.intent ?? id)
+                                .join(' ↔ '),
+                          ),
+                        ),
+                    ],
+                    if (preview.ruleAdjudications.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        '规则裁定',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      for (final request in preview.ruleAdjudications)
+                        if (actionDecisions[request.actionId] ?? true)
+                          Card(
+                            child: Column(
+                              children: [
+                                ListTile(
+                                  title: Text(request.ruleName),
+                                  subtitle: Text(
+                                    '${actionById[request.actionId]?.intent ?? request.actionId}\n'
+                                    '${request.explanation}',
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    12,
+                                  ),
+                                  child: SegmentedButton<bool>(
+                                    segments: const [
+                                      ButtonSegment(
+                                        value: true,
+                                        label: Text('应用规则'),
+                                      ),
+                                      ButtonSegment(
+                                        value: false,
+                                        label: Text('跳过规则'),
+                                      ),
+                                    ],
+                                    emptySelectionAllowed: true,
+                                    selected: {?ruleDecisions[request.id]},
+                                    onSelectionChanged: (selection) {
+                                      setDialogState(() {
+                                        ruleDecisions[request.id] =
+                                            selection.firstOrNull;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('返回收集命令'),
+                ),
+                FilledButton(
+                  onPressed: unresolvedRules.isNotEmpty
+                      ? null
+                      : () => Navigator.pop(
+                          dialogContext,
+                          StrategicTurnAdjudication(
+                            actionDecisions: Map.unmodifiable(actionDecisions),
+                            ruleDecisions: Map.unmodifiable({
+                              for (final entry in ruleDecisions.entries)
+                                if (entry.value != null)
+                                  entry.key: entry.value!,
+                            }),
+                          ),
+                        ),
+                  child: const Text('执行裁定并提交'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (adjudication == null) return;
+      final result = await coordinator.commitStrategicTurn(
+        runId: run.id,
+        adjudication: adjudication,
+        randomSeed: preview.randomSeed,
+      );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '已统一提交 ${result.actionCount} 项命令；'
-            '识别到 ${result.conflicts.length} 组冲突。',
+            '已提交 ${result.committedActionCount} 项、'
+            '驳回 ${result.rejectedActionCount} 项命令；'
+            '${result.conflicts.length} 组冲突均已闭合。',
           ),
         ),
       );
@@ -1027,18 +1185,35 @@ class _AdjudicationInbox extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 12),
+                            Text(
+                              batchMode
+                                  ? '同时结算'
+                                  : '队列 ${index + 1} · 主动性 ${action.initiative}',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            const SizedBox(height: 8),
                             Row(
                               children: [
                                 TextButton(
-                                  onPressed: () => onReject(item),
+                                  onPressed: !batchMode && index > 0
+                                      ? null
+                                      : () => onReject(item),
                                   child: const Text('拒绝'),
                                 ),
                                 const Spacer(),
                                 FilledButton.tonal(
-                                  onPressed: onApprove == null
+                                  onPressed:
+                                      onApprove == null ||
+                                          (!batchMode && index > 0)
                                       ? null
                                       : () => onApprove!(item),
-                                  child: Text(batchMode ? '等待统一结算' : '裁定'),
+                                  child: Text(
+                                    batchMode
+                                        ? '等待统一结算'
+                                        : index == 0
+                                        ? '裁定队首'
+                                        : '等待前序行动',
+                                  ),
                                 ),
                               ],
                             ),
@@ -1080,6 +1255,15 @@ Map<String, num> _parseResources(String value) {
     }
   }
   return result;
+}
+
+int _initiativeFromRecord(WorldEntityRecord record) {
+  final values = entityFromRecord(record).values;
+  for (final key in const ['initiative', '主动性']) {
+    final value = values[key];
+    if (value is num) return value.toInt();
+  }
+  return 0;
 }
 
 String _runStatusLabel(SimulationRunStatus status) => switch (status) {

@@ -673,6 +673,7 @@ class AppDatabase extends _$AppDatabase {
           'payload': proposal.payload,
           'targetIds': proposal.targetIds,
           'requestedResources': proposal.requestedResources,
+          'initiative': proposal.initiative,
           'visibility': proposal.visibility.name,
         }),
         createdAt: proposal.createdAt,
@@ -700,7 +701,8 @@ class AppDatabase extends _$AppDatabase {
                 row.status.isNotIn(terminalStates),
           )
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
-        .watch();
+        .watch()
+        .map(_sortActionQueue);
   }
 
   Future<List<ActionProposalRecord>> loadPendingActions({
@@ -720,7 +722,8 @@ class AppDatabase extends _$AppDatabase {
                 row.status.isNotIn(terminalStates),
           )
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
-        .get();
+        .get()
+        .then(_sortActionQueue);
   }
 
   Future<void> updateActionStatus({
@@ -758,23 +761,30 @@ class AppDatabase extends _$AppDatabase {
 
   Future<List<int>> commitActionBatch({
     required List<String> actionIds,
+    List<String> rejectedActionIds = const [],
     required List<SimulationEvent> events,
     List<WorldEntity> materializedEntities = const [],
     List<KnowledgeFact> knowledge = const [],
     String? completeRunId,
     int incrementSceneSteps = 0,
   }) {
-    if (actionIds.isEmpty) {
-      throw ArgumentError.value(actionIds, 'actionIds', '至少需要一个行动');
+    if (actionIds.isEmpty && rejectedActionIds.isEmpty) {
+      throw ArgumentError('至少需要一个待提交或拒绝的行动');
     }
     if (events.isEmpty) {
       throw ArgumentError.value(events, 'events', '至少需要一个正式事件');
     }
     return transaction(() async {
+      final committedIdSet = actionIds.toSet();
+      final rejectedIdSet = rejectedActionIds.toSet();
+      if (committedIdSet.intersection(rejectedIdSet).isNotEmpty) {
+        throw ArgumentError('同一个行动不能同时提交和拒绝');
+      }
+      final allActionIds = {...committedIdSet, ...rejectedIdSet};
       final actions = await (select(
         actionProposalRecords,
-      )..where((row) => row.id.isIn(actionIds))).get();
-      if (actions.length != actionIds.toSet().length) {
+      )..where((row) => row.id.isIn(allActionIds))).get();
+      if (actions.length != allActionIds.length) {
         throw StateError('至少一个待提交行动不存在');
       }
       for (final action in actions) {
@@ -793,14 +803,13 @@ class AppDatabase extends _$AppDatabase {
       }
       final projectId = projectIds.single;
       final branchId = branchIds.single;
-      final actionIdSet = actionIds.toSet();
       if (events.any(
         (event) =>
             event.projectId != projectId ||
             event.branchId != branchId ||
             (event.sourceActionId == null
                 ? completeRunId == null
-                : !actionIdSet.contains(event.sourceActionId)),
+                : !committedIdSet.contains(event.sourceActionId)),
       )) {
         throw StateError('正式事件与行动所属世界或分支不一致');
       }
@@ -826,6 +835,12 @@ class AppDatabase extends _$AppDatabase {
         await updateActionStatus(
           actionId: actionId,
           status: ActionStatus.committed,
+        );
+      }
+      for (final actionId in rejectedActionIds) {
+        await updateActionStatus(
+          actionId: actionId,
+          status: ActionStatus.rejected,
         );
       }
 
@@ -1337,6 +1352,24 @@ class AppDatabase extends _$AppDatabase {
       ),
     );
   }
+}
+
+List<ActionProposalRecord> _sortActionQueue(
+  List<ActionProposalRecord> records,
+) {
+  final sorted = records.toList(growable: false);
+  sorted.sort((left, right) {
+    final leftPayload = decodeJsonMap(left.proposalJson);
+    final rightPayload = decodeJsonMap(right.proposalJson);
+    final leftInitiative = (leftPayload['initiative'] as num?)?.toInt() ?? 0;
+    final rightInitiative = (rightPayload['initiative'] as num?)?.toInt() ?? 0;
+    final byInitiative = rightInitiative.compareTo(leftInitiative);
+    if (byInitiative != 0) return byInitiative;
+    final byCreatedAt = left.createdAt.compareTo(right.createdAt);
+    if (byCreatedAt != 0) return byCreatedAt;
+    return left.id.compareTo(right.id);
+  });
+  return sorted;
 }
 
 QueryExecutor _openConnection() {

@@ -38,8 +38,14 @@ class SimulationService {
     List<String> arguments = const [],
     List<String> targetIds = const [],
     Map<String, num> requestedResources = const {},
+    int? initiative,
     VisibilityLevel visibility = VisibilityLevel.private,
   }) async {
+    final actorRecord = await database.findEntity(actorId);
+    if (actorRecord == null || actorRecord.projectId != projectId) {
+      throw StateError('行动者不存在或不属于当前世界');
+    }
+    final actor = entityFromRecord(actorRecord);
     if (simulationRunId != null) {
       final runRecord = await database.findSimulationRun(simulationRunId);
       if (runRecord == null ||
@@ -76,6 +82,7 @@ class SimulationService {
       payload: const {},
       targetIds: targetIds,
       requestedResources: requestedResources,
+      initiative: initiative ?? _initiativeOf(actor),
       visibility: visibility,
       status: ActionStatus.awaitingApproval,
       createdAt: DateTime.now().toUtc(),
@@ -107,6 +114,7 @@ class SimulationService {
       if (run.status != SimulationRunStatus.active) {
         throw StateError('人物场景当前不是可裁定状态');
       }
+      await _ensureSceneQueueHead(action);
     }
     final actorRecord = await database.findEntity(action.actorId);
     if (actorRecord == null || actorRecord.projectId != action.projectId) {
@@ -245,11 +253,30 @@ class SimulationService {
     );
   }
 
-  Future<void> rejectAction(ActionProposalRecord record) {
-    return database.updateActionStatus(
+  Future<void> rejectAction(ActionProposalRecord record) async {
+    final action = actionFromRecord(record);
+    await _ensureSceneQueueHead(action);
+    await database.updateActionStatus(
       actionId: record.id,
       status: ActionStatus.rejected,
     );
+  }
+
+  Future<void> _ensureSceneQueueHead(ActionProposal action) async {
+    final runId = action.simulationRunId;
+    if (runId == null) return;
+    final runRecord = await database.findSimulationRun(runId);
+    if (runRecord == null) throw StateError('行动所属推演不存在');
+    final run = simulationRunFromRecord(runRecord);
+    if (run.scale != SimulationScale.scene) return;
+    final queue = await database.loadPendingActions(
+      projectId: action.projectId,
+      branchId: action.branchId,
+      simulationRunId: runId,
+    );
+    if (queue.isEmpty || queue.first.id != action.id) {
+      throw StateError('请先裁定人物行动队列中主动性更高的行动');
+    }
   }
 
   Future<int> setSeatMode({
@@ -273,6 +300,14 @@ class SimulationService {
       eventType: 'control.seat.changed',
     );
   }
+}
+
+int _initiativeOf(WorldEntity actor) {
+  for (final key in const ['initiative', '主动性']) {
+    final value = actor.values[key];
+    if (value is num) return value.toInt();
+  }
+  return 0;
 }
 
 Map<String, Object?> _stateSnapshot(WorldEntity entity) {

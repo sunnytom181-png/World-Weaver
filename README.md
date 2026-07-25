@@ -9,6 +9,8 @@
 - OpenAI、Anthropic、Gemini、Ollama 与 OpenAI 兼容协议适配
 - 系统安全存储中的模型凭据
 - 行动提案、人工裁定、安全规则执行和原子事件提交
+- 按主动性排序的人物行动队列
+- 宏观回合提交前的冲突、反制、资源与规则裁定面板
 - 真实状态、公开叙事、席位认知三层信息边界
 - 不可变事件历史、嵌套分支，以及实体/席位/主持权的分支状态回放
 - Argon2id + AES-256-GCM 加密的 `.worldsim` 导入导出
@@ -27,11 +29,7 @@ flutter test
 flutter run -d macos
 ```
 
-本仓库也包含任务期间下载的 Flutter 工具链时，可将上面命令中的 `flutter` 替换为：
-
-```bash
-./work/toolchains/flutter/bin/flutter
-```
+若系统没有全局 Flutter，可使用本机单独安装的 stable 工具链；工具链目录不提交到仓库。
 
 ## 数据与安全边界
 

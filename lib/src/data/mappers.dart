@@ -76,6 +76,7 @@ ActionProposal actionFromRecord(ActionProposalRecord record) {
         item is num ? item : num.tryParse(item.toString()) ?? 0,
       ),
     ),
+    initiative: (value['initiative'] as num?)?.toInt() ?? 0,
     visibility: enumByName(
       VisibilityLevel.values,
       value['visibility'],
