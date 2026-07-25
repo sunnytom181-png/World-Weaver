@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
+import 'package:world_weaver/src/data/mappers.dart';
 import 'package:world_weaver/src/domain/models.dart';
 import 'package:world_weaver/src/models/credential_store.dart';
 import 'package:world_weaver/src/worldbuilding/worldbuilding_assistant.dart';
@@ -47,6 +48,7 @@ void main() {
           ),
           SuggestedEntityType(name: '神殿', description: '未被用户选择', fields: []),
         ],
+        entities: const [],
       );
 
       await assistant.applyAsDraft(
@@ -74,6 +76,100 @@ void main() {
     },
   );
 
+  test(
+    'selected governments and characters become inactive AI drafts',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(name: '政治世界');
+      final project = (await database.findProject(projectId))!;
+      final assistant = WorldbuildingAssistant(
+        database: database,
+        credentials: MemoryCredentialStore(),
+      );
+      const proposal = WorldbuildingProposal(
+        summary: '两个可审核实体',
+        questions: [],
+        documents: [],
+        entityTypes: [],
+        entities: [
+          SuggestedWorldEntity(
+            kind: SuggestedEntityKind.government,
+            name: '潮汐议会',
+            summary: '控制群岛潮汐能源的选举政权。',
+            reason: '为能源冲突提供制度主体',
+            tags: ['群岛', '议会'],
+            identity: '由七个港口选举代表组成',
+            affiliation: '中央群岛',
+            goals: ['统一能源配额'],
+            strengths: ['潮汐晶体储备'],
+            conflicts: ['外围岛屿抵制'],
+            secrets: ['配额账本被篡改'],
+          ),
+          SuggestedWorldEntity(
+            kind: SuggestedEntityKind.character,
+            name: '林澜',
+            summary: '负责调查失踪晶体的年轻审计官。',
+            reason: '连接政权内部与外围冲突',
+            tags: ['审计官'],
+            identity: '潮汐议会审计官',
+            affiliation: '潮汐议会',
+            goals: ['找出账本篡改者'],
+            strengths: ['熟悉港口账目'],
+            conflicts: ['家族来自外围岛屿'],
+            secrets: ['私藏一份原始账本'],
+          ),
+          SuggestedWorldEntity(
+            kind: SuggestedEntityKind.character,
+            name: '未选择角色',
+            summary: '',
+            reason: '',
+            tags: [],
+            identity: '',
+            affiliation: '',
+            goals: [],
+            strengths: [],
+            conflicts: [],
+            secrets: [],
+          ),
+        ],
+        conflicts: [],
+      );
+
+      await assistant.applyAsDraft(
+        projectId: projectId,
+        proposal: proposal,
+        selectedDocuments: const {},
+        selectedEntityTypes: const {},
+        selectedEntities: const {0, 1},
+      );
+
+      final types = await database.watchEntityTypes(projectId).first;
+      final entities = (await database.loadEntities(
+        projectId,
+      )).map(entityFromRecord).toList(growable: false);
+      final government = entities.singleWhere(
+        (entity) => entity.name == '潮汐议会',
+      );
+      final character = entities.singleWhere((entity) => entity.name == '林澜');
+      final history = await database.loadBranchHistory(project.currentBranchId);
+
+      expect(types.map((type) => type.name), containsAll(['政权', '角色']));
+      expect(entities.map((entity) => entity.name), isNot(contains('未选择角色')));
+      expect(government.seat.mode, ControllerMode.inactive);
+      expect(government.tags, containsAll(['AI草稿', '群岛', '议会']));
+      expect(government.values['system'], '由七个港口选举代表组成');
+      expect(character.values['role'], '潮汐议会审计官');
+      expect(character.values['secrets'], ['私藏一份原始账本']);
+      expect(history.map((event) => event.eventType), [
+        'entity_type.created',
+        'entity_type.created',
+        'entity.created',
+        'entity.created',
+      ]);
+    },
+  );
+
   test('invalid AI selection fails before writing any draft', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -88,6 +184,7 @@ void main() {
       questions: [],
       documents: [SuggestedCanonDocument(title: '合法草案', body: '', reason: '')],
       entityTypes: [],
+      entities: [],
       conflicts: [],
     );
 

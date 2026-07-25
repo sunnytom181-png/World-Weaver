@@ -7,6 +7,39 @@ import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
 import '../simulation/model_call_budget.dart';
 
+enum WorldbuildingFocus { mixed, background, governments, characters }
+
+extension WorldbuildingFocusPresentation on WorldbuildingFocus {
+  String get label => switch (this) {
+    WorldbuildingFocus.mixed => '综合规划',
+    WorldbuildingFocus.background => '世界背景',
+    WorldbuildingFocus.governments => '政权与势力',
+    WorldbuildingFocus.characters => '角色与人物',
+  };
+
+  String get promptInstruction => switch (this) {
+    WorldbuildingFocus.mixed => '同时提出世界背景文档、必要的实体类型，以及可直接审核的政权和角色草稿。',
+    WorldbuildingFocus.background =>
+      '重点提出历史、地理、社会、文化、科技或超自然规则等世界背景文档。'
+          '除非用户明确要求，否则 entities 返回空数组。',
+    WorldbuildingFocus.governments =>
+      '重点提出相互有张力的政权、国家、组织或势力草稿；kind 必须为 government。'
+          '可以附带解释它们所需的背景文档。',
+    WorldbuildingFocus.characters =>
+      '重点提出有明确欲望、弱点、关系钩子和秘密的角色草稿；kind 必须为 character。'
+          '可以附带解释角色处境所需的背景文档。',
+  };
+}
+
+enum SuggestedEntityKind { government, character }
+
+extension SuggestedEntityKindPresentation on SuggestedEntityKind {
+  String get label => switch (this) {
+    SuggestedEntityKind.government => '政权',
+    SuggestedEntityKind.character => '角色',
+  };
+}
+
 class SuggestedCanonDocument {
   const SuggestedCanonDocument({
     required this.title,
@@ -64,12 +97,66 @@ class SuggestedEntityType {
   }
 }
 
+class SuggestedWorldEntity {
+  const SuggestedWorldEntity({
+    required this.kind,
+    required this.name,
+    required this.summary,
+    required this.reason,
+    required this.tags,
+    required this.identity,
+    required this.affiliation,
+    required this.goals,
+    required this.strengths,
+    required this.conflicts,
+    required this.secrets,
+  });
+
+  final SuggestedEntityKind kind;
+  final String name;
+  final String summary;
+  final String reason;
+  final List<String> tags;
+  final String identity;
+  final String affiliation;
+  final List<String> goals;
+  final List<String> strengths;
+  final List<String> conflicts;
+  final List<String> secrets;
+
+  factory SuggestedWorldEntity.fromJson(Map<String, Object?> json) {
+    List<String> strings(String key) =>
+        (json[key] as List<Object?>? ?? const []).whereType<String>().toList(
+          growable: false,
+        );
+
+    return SuggestedWorldEntity(
+      kind: enumByName(
+        SuggestedEntityKind.values,
+        json['kind'],
+        SuggestedEntityKind.character,
+      ),
+      name: json['name'] as String? ?? '未命名实体',
+      summary: json['summary'] as String? ?? '',
+      reason: json['reason'] as String? ?? '',
+      tags: strings('tags'),
+      identity: json['identity'] as String? ?? '',
+      affiliation: json['affiliation'] as String? ?? '',
+      goals: strings('goals'),
+      strengths: strings('strengths'),
+      conflicts: strings('conflicts'),
+      secrets: strings('secrets'),
+    );
+  }
+}
+
 class WorldbuildingProposal {
   const WorldbuildingProposal({
     required this.summary,
     required this.questions,
     required this.documents,
     required this.entityTypes,
+    required this.entities,
     required this.conflicts,
   });
 
@@ -77,6 +164,7 @@ class WorldbuildingProposal {
   final List<String> questions;
   final List<SuggestedCanonDocument> documents;
   final List<SuggestedEntityType> entityTypes;
+  final List<SuggestedWorldEntity> entities;
   final List<String> conflicts;
 
   factory WorldbuildingProposal.fromJson(Map<String, Object?> json) {
@@ -92,6 +180,10 @@ class WorldbuildingProposal {
       entityTypes: (json['entityTypes'] as List<Object?>? ?? const [])
           .whereType<Map<String, Object?>>()
           .map(SuggestedEntityType.fromJson)
+          .toList(growable: false),
+      entities: (json['entities'] as List<Object?>? ?? const [])
+          .whereType<Map<String, Object?>>()
+          .map(SuggestedWorldEntity.fromJson)
           .toList(growable: false),
       conflicts: (json['conflicts'] as List<Object?>? ?? const [])
           .whereType<String>()
@@ -118,6 +210,7 @@ class WorldbuildingAssistant {
       'questions',
       'documents',
       'entityTypes',
+      'entities',
       'conflicts',
     ],
     'properties': {
@@ -175,6 +268,56 @@ class WorldbuildingAssistant {
           },
         },
       },
+      'entities': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'required': [
+            'kind',
+            'name',
+            'summary',
+            'reason',
+            'tags',
+            'identity',
+            'affiliation',
+            'goals',
+            'strengths',
+            'conflicts',
+            'secrets',
+          ],
+          'properties': {
+            'kind': {
+              'type': 'string',
+              'enum': ['government', 'character'],
+            },
+            'name': {'type': 'string'},
+            'summary': {'type': 'string'},
+            'reason': {'type': 'string'},
+            'tags': {
+              'type': 'array',
+              'items': {'type': 'string'},
+            },
+            'identity': {'type': 'string'},
+            'affiliation': {'type': 'string'},
+            'goals': {
+              'type': 'array',
+              'items': {'type': 'string'},
+            },
+            'strengths': {
+              'type': 'array',
+              'items': {'type': 'string'},
+            },
+            'conflicts': {
+              'type': 'array',
+              'items': {'type': 'string'},
+            },
+            'secrets': {
+              'type': 'array',
+              'items': {'type': 'string'},
+            },
+          },
+        },
+      },
       'conflicts': {
         'type': 'array',
         'items': {'type': 'string'},
@@ -186,6 +329,7 @@ class WorldbuildingAssistant {
     required String projectId,
     required String providerProfileId,
     required String brief,
+    WorldbuildingFocus focus = WorldbuildingFocus.mixed,
     AgentTurnCancellation? cancellation,
   }) async {
     cancellation?.throwIfCancelled();
@@ -203,25 +347,36 @@ class WorldbuildingAssistant {
         .where((document) => document.status == CanonStatus.canon.name)
         .map((document) => '# ${document.title}\n${document.body}')
         .join('\n\n');
+    final currentEntities = (await database.loadEntities(projectId))
+        .map(
+          (entity) =>
+              '- ${entity.name}${entity.summary.isEmpty ? '' : '：${entity.summary}'}',
+        )
+        .join('\n');
     final request = ModelRequest(
       requestId: _uuid.v4(),
       model: profile.defaultModel,
       systemPrompt:
           '你是一个严谨的世界观共同创作者。不得替用户决定最终设定。'
           '识别缺失信息和已有矛盾，输出可以逐项审核的草案。'
-          '不要假设固定题材，不要把建议写成已经发生的正式事实。',
+          '不要假设固定题材，不要把建议写成已经发生的正式事实。'
+          '政权和角色必须彼此有可用于叙事或推演的差异，避免空泛套话。'
+          '政权和角色会使用应用内置实体类型，不要在 entityTypes 中重复建议“政权”或“角色”。'
+          '${focus.promptInstruction}',
       messages: [
         ModelMessage(
           role: ModelRole.user,
           content:
               '用户的新构想：\n$brief\n\n'
               '当前正式设定：\n'
-              '${currentCanon.isEmpty ? '（目前为空）' : currentCanon}',
+              '${currentCanon.isEmpty ? '（目前为空）' : currentCanon}\n\n'
+              '当前已有实体：\n'
+              '${currentEntities.isEmpty ? '（目前为空）' : currentEntities}',
         ),
       ],
       responseSchema: responseSchema,
       temperature: 0.75,
-      maxOutputTokens: 3200,
+      maxOutputTokens: 4200,
     );
 
     Object? lastError;
@@ -264,6 +419,7 @@ class WorldbuildingAssistant {
     required WorldbuildingProposal proposal,
     required Set<int> selectedDocuments,
     required Set<int> selectedEntityTypes,
+    Set<int> selectedEntities = const {},
   }) async {
     if (selectedDocuments.any(
       (index) => index < 0 || index >= proposal.documents.length,
@@ -275,6 +431,19 @@ class WorldbuildingAssistant {
     )) {
       throw RangeError('至少一个实体类型选择超出草案范围');
     }
+    if (selectedEntities.any(
+      (index) => index < 0 || index >= proposal.entities.length,
+    )) {
+      throw RangeError('至少一个政权或角色选择超出草案范围');
+    }
+    if (selectedEntities.any(
+      (index) => proposal.entities[index].name.trim().isEmpty,
+    )) {
+      throw const FormatException('政权或角色草案名称不能为空');
+    }
+    final selectedKinds = selectedEntities
+        .map((index) => proposal.entities[index].kind)
+        .toSet();
     await database.transaction(() async {
       var sortOrder = (await database.loadCanonDocuments(projectId)).length;
       for (final index in selectedDocuments.toList()..sort()) {
@@ -292,6 +461,10 @@ class WorldbuildingAssistant {
       }
       for (final index in selectedEntityTypes.toList()..sort()) {
         final type = proposal.entityTypes[index];
+        final matchingKind = SuggestedEntityKind.values
+            .where(selectedKinds.contains)
+            .where((kind) => kind.label == type.name)
+            .firstOrNull;
         await database.commitEntityType(
           EntityTypeDefinition(
             id: _uuid.v4(),
@@ -299,10 +472,119 @@ class WorldbuildingAssistant {
             name: type.name,
             icon: 'auto_awesome',
             description: type.description,
-            fields: type.fields,
+            fields: matchingKind == null
+                ? type.fields
+                : _mergeFields(type.fields, _fieldsFor(matchingKind)),
           ),
+        );
+      }
+      final typeIds = <SuggestedEntityKind, String>{};
+      final existingTypes = await database.watchEntityTypes(projectId).first;
+      for (final kind in SuggestedEntityKind.values.where(
+        selectedKinds.contains,
+      )) {
+        final typeName = kind.label;
+        final existing = existingTypes
+            .where((type) => type.name == typeName)
+            .firstOrNull;
+        if (existing != null) {
+          typeIds[kind] = existing.id;
+          continue;
+        }
+        final typeId = _uuid.v4();
+        await database.commitEntityType(
+          EntityTypeDefinition(
+            id: typeId,
+            projectId: projectId,
+            name: typeName,
+            icon: kind == SuggestedEntityKind.government
+                ? 'account_balance'
+                : 'person',
+            description: kind == SuggestedEntityKind.government
+                ? '国家、政权、组织和政治势力'
+                : '人物、代理人和关键角色',
+            fields: _fieldsFor(kind),
+          ),
+        );
+        typeIds[kind] = typeId;
+      }
+      for (final index in selectedEntities.toList()..sort()) {
+        final entity = proposal.entities[index];
+        await database.commitEntityChange(
+          WorldEntity(
+            id: _uuid.v4(),
+            projectId: projectId,
+            typeId: typeIds[entity.kind]!,
+            name: entity.name,
+            summary:
+                '${entity.summary}\n\n'
+                'AI 建议理由：${entity.reason}',
+            values: _valuesFor(entity),
+            tags: {...entity.tags, 'AI草稿'},
+            seat: const AgentSeat(mode: ControllerMode.inactive),
+          ),
+          eventType: 'entity.created',
         );
       }
     });
   }
+
+  static List<EntityFieldDefinition> _fieldsFor(SuggestedEntityKind kind) => [
+    EntityFieldDefinition(
+      key: kind == SuggestedEntityKind.government ? 'system' : 'role',
+      label: kind == SuggestedEntityKind.government ? '制度与定位' : '身份与定位',
+      kind: FieldKind.longText,
+    ),
+    EntityFieldDefinition(
+      key: kind == SuggestedEntityKind.government ? 'territory' : 'affiliation',
+      label: kind == SuggestedEntityKind.government ? '核心地域' : '所属与关系',
+      kind: FieldKind.longText,
+    ),
+    const EntityFieldDefinition(
+      key: 'goals',
+      label: '目标',
+      kind: FieldKind.list,
+    ),
+    const EntityFieldDefinition(
+      key: 'strengths',
+      label: '资源与优势',
+      kind: FieldKind.list,
+    ),
+    const EntityFieldDefinition(
+      key: 'conflicts',
+      label: '矛盾与弱点',
+      kind: FieldKind.list,
+    ),
+    const EntityFieldDefinition(
+      key: 'secrets',
+      label: '秘密与伏笔',
+      kind: FieldKind.list,
+    ),
+  ];
+
+  static List<EntityFieldDefinition> _mergeFields(
+    List<EntityFieldDefinition> current,
+    List<EntityFieldDefinition> required,
+  ) {
+    final keys = current.map((field) => field.key).toSet();
+    return [
+      ...current,
+      ...required.where((field) => !keys.contains(field.key)),
+    ];
+  }
+
+  static Map<String, Object?> _valuesFor(SuggestedWorldEntity entity) => {
+    if (entity.kind == SuggestedEntityKind.government)
+      'system': entity.identity
+    else
+      'role': entity.identity,
+    if (entity.kind == SuggestedEntityKind.government)
+      'territory': entity.affiliation
+    else
+      'affiliation': entity.affiliation,
+    'goals': entity.goals,
+    'strengths': entity.strengths,
+    'conflicts': entity.conflicts,
+    'secrets': entity.secrets,
+  };
 }

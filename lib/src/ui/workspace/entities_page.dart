@@ -6,8 +6,10 @@ import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
 import '../../state/providers.dart';
+import '../../worldbuilding/worldbuilding_assistant.dart';
 import '../entity_relation_graph.dart';
 import '../relation_editor_dialog.dart';
+import '../worldbuilding_assistant_dialog.dart';
 
 class EntitiesPage extends ConsumerWidget {
   const EntitiesPage({super.key, required this.projectId});
@@ -47,6 +49,17 @@ class EntitiesPage extends ConsumerWidget {
                 onPressed: () => _createType(context, ref),
                 icon: const Icon(Icons.schema_outlined),
                 label: const Text('实体类型'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => WorldbuildingAssistantDialog(
+                    projectId: projectId,
+                    initialFocus: WorldbuildingFocus.governments,
+                  ),
+                ),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('AI 生成政权 / 角色'),
               ),
               FilledButton.icon(
                 onPressed: () {

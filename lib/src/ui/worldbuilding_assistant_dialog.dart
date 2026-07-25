@@ -7,9 +7,14 @@ import '../state/providers.dart';
 import '../worldbuilding/worldbuilding_assistant.dart';
 
 class WorldbuildingAssistantDialog extends ConsumerStatefulWidget {
-  const WorldbuildingAssistantDialog({super.key, required this.projectId});
+  const WorldbuildingAssistantDialog({
+    super.key,
+    required this.projectId,
+    this.initialFocus = WorldbuildingFocus.mixed,
+  });
 
   final String projectId;
+  final WorldbuildingFocus initialFocus;
 
   @override
   ConsumerState<WorldbuildingAssistantDialog> createState() =>
@@ -20,12 +25,21 @@ class _WorldbuildingAssistantDialogState
     extends ConsumerState<WorldbuildingAssistantDialog> {
   final _brief = TextEditingController();
   String? _profileId;
+  late WorldbuildingFocus _focus;
   WorldbuildingProposal? _proposal;
   Set<int> _selectedDocuments = {};
   Set<int> _selectedTypes = {};
+  Set<int> _selectedEntities = {};
   bool _running = false;
+  bool _applying = false;
   ModelOperationHandle? _operation;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus = widget.initialFocus;
+  }
 
   @override
   void dispose() {
@@ -85,6 +99,20 @@ class _WorldbuildingAssistantDialogState
         if (profiles.isEmpty)
           const Expanded(child: Center(child: Text('请先在“控制”页添加模型服务并填写默认模型。')))
         else ...[
+          DropdownButtonFormField<WorldbuildingFocus>(
+            initialValue: _focus,
+            decoration: const InputDecoration(labelText: '本次让 AI 帮你写什么'),
+            items: WorldbuildingFocus.values
+                .map(
+                  (focus) =>
+                      DropdownMenuItem(value: focus, child: Text(focus.label)),
+                )
+                .toList(growable: false),
+            onChanged: (value) {
+              if (value != null) setState(() => _focus = value);
+            },
+          ),
+          const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: selectedProfile,
             decoration: const InputDecoration(labelText: '使用模型配置'),
@@ -113,7 +141,8 @@ class _WorldbuildingAssistantDialogState
                 alignLabelWithHint: true,
                 hintText:
                     '例如：这是一个没有昼夜交替的群岛世界。'
-                    '我想先补全能源、政治势力和航海规则，但不要替我决定宗教。',
+                    '请补全它的历史背景，设计三个互相制衡的政权，'
+                    '再给每个政权安排一名立场鲜明的关键角色。',
               ),
             ),
           ),
@@ -237,6 +266,43 @@ class _WorldbuildingAssistantDialogState
                     });
                   },
                 ),
+              if (proposal.entities.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const _SectionTitle('政权与角色草案'),
+                for (var index = 0; index < proposal.entities.length; index++)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _selectedEntities.contains(index),
+                    title: Text(
+                      '${proposal.entities[index].kind.label} · '
+                      '${proposal.entities[index].name}',
+                    ),
+                    subtitle: Text(
+                      '${proposal.entities[index].summary}\n'
+                      '建议理由：${proposal.entities[index].reason}',
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onChanged: _applying
+                        ? null
+                        : (checked) {
+                            setState(() {
+                              if (checked == true) {
+                                _selectedEntities.add(index);
+                              } else {
+                                _selectedEntities.remove(index);
+                              }
+                            });
+                          },
+                  ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
           ),
         ),
@@ -244,15 +310,31 @@ class _WorldbuildingAssistantDialogState
         Row(
           children: [
             TextButton(
-              onPressed: () => setState(() => _proposal = null),
+              onPressed: _applying
+                  ? null
+                  : () => setState(() {
+                      _proposal = null;
+                      _error = null;
+                    }),
               child: const Text('返回修改'),
             ),
             const Spacer(),
-            FilledButton(
-              onPressed: _selectedDocuments.isEmpty && _selectedTypes.isEmpty
+            FilledButton.icon(
+              onPressed:
+                  _applying ||
+                      (_selectedDocuments.isEmpty &&
+                          _selectedTypes.isEmpty &&
+                          _selectedEntities.isEmpty)
                   ? null
                   : _apply,
-              child: const Text('作为草稿加入世界'),
+              icon: _applying
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.playlist_add_check),
+              label: Text(_applying ? '正在加入…' : '审核通过并加入世界'),
             ),
           ],
         ),
@@ -278,6 +360,7 @@ class _WorldbuildingAssistantDialogState
             projectId: widget.projectId,
             providerProfileId: profileId,
             brief: _brief.text.trim(),
+            focus: _focus,
             cancellation: operation.cancellation,
           );
       if (!mounted) return;
@@ -288,6 +371,9 @@ class _WorldbuildingAssistantDialogState
         };
         _selectedTypes = {
           for (var i = 0; i < proposal.entityTypes.length; i++) i,
+        };
+        _selectedEntities = {
+          for (var i = 0; i < proposal.entities.length; i++) i,
         };
       });
     } on Object catch (error) {
@@ -300,16 +386,27 @@ class _WorldbuildingAssistantDialogState
   }
 
   Future<void> _apply() async {
-    await WorldbuildingAssistant(
-      database: ref.read(databaseProvider),
-      credentials: ref.read(credentialStoreProvider),
-    ).applyAsDraft(
-      projectId: widget.projectId,
-      proposal: _proposal!,
-      selectedDocuments: _selectedDocuments,
-      selectedEntityTypes: _selectedTypes,
-    );
-    if (mounted) Navigator.pop(context);
+    setState(() {
+      _applying = true;
+      _error = null;
+    });
+    try {
+      await WorldbuildingAssistant(
+        database: ref.read(databaseProvider),
+        credentials: ref.read(credentialStoreProvider),
+      ).applyAsDraft(
+        projectId: widget.projectId,
+        proposal: _proposal!,
+        selectedDocuments: _selectedDocuments,
+        selectedEntityTypes: _selectedTypes,
+        selectedEntities: _selectedEntities,
+      );
+      if (mounted) Navigator.pop(context);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _applying = false);
+    }
   }
 }
 

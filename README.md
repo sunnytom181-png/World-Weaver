@@ -5,6 +5,7 @@
 ## 当前可用能力
 
 - 创建空白世界、Markdown 世界文档、自定义实体类型、实体和关系
+- AI 可按“世界背景、政权势力、角色人物、综合规划”生成逐项审核草案
 - 卡片、列表与可平移缩放关系图，以及可审计的关系增删改
 - 支持多条件、公式、随机与关系属性效果的安全规则工作室和只读模拟预览
 - 配置实体席位、主持权限、创作者/沉浸视角
@@ -39,6 +40,12 @@ flutter run -d macos
 
 若系统没有全局 Flutter，可使用本机单独安装的 stable 工具链；工具链目录不提交到仓库。
 
+## 应用内接入模型 API
+
+进入世界后打开“控制”页，在“模型服务”中选择“添加”，然后选择 OpenAI、Anthropic、Gemini、DeepSeek、通义千问、豆包、智谱、Moonshot、OpenRouter、Ollama 或自定义 OpenAI 兼容服务。填写服务商要求的默认模型和 API 密钥，保存后使用“测试连接”验证。
+
+API 密钥和自定义请求头值只保存在系统安全存储中。配置成功后，可从“世界”页选择“AI 协助”生成背景，也可从“实体”页选择“AI 生成政权 / 角色”。AI 输出必须经用户逐项勾选才会写入；新生成的政权和角色带有 `AI草稿` 标签并默认暂停，不会自行参与推演。
+
 ## 数据与安全边界
 
 - SQLite/Drift 保存世界数据，正式状态变化与行动状态在同一事务中提交。
@@ -67,4 +74,4 @@ test/                 数据、分支、规则、隔离、网关与归档测试
 
 ## 当前机器的构建限制
 
-`flutter analyze` 与 `flutter test` 可运行。原生 macOS/iOS 构建仍需完整 Xcode；Android 构建仍需 JDK 17、Android SDK cmdline-tools/Android Studio；本机 Windows 构建还缺 Visual Studio 的 Desktop development with C++ 工具链，且插件符号链接需要 Developer Mode。CI 会在具备工具链的托管环境中执行分析、测试和手动触发的 Beta 产物构建。
+`flutter analyze`、`flutter test` 和本机 Windows Debug/Release 构建均已验证。原生 macOS/iOS 构建仍需完整 Xcode；Android SDK 已存在，但还需从 Android Studio 安装 cmdline-tools、接受许可证并连接真机或创建模拟器。CI 会在具备工具链的托管环境中执行分析、测试和手动触发的 Beta 产物构建。

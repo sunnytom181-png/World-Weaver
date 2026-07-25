@@ -19,6 +19,15 @@ void main() {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     final projectId = await _seedWorld(database);
+    await database.saveProviderProfile(
+      id: 'provider-test',
+      name: '测试模型',
+      providerKind: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      defaultModel: 'test-model',
+      credentialAlias: null,
+      settings: const {'protocol': 'ollamaChat'},
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -33,6 +42,14 @@ void main() {
     expect(find.text('卡片'), findsOneWidget);
     expect(find.text('列表'), findsOneWidget);
     expect(find.text('关系图'), findsOneWidget);
+    expect(find.text('AI 生成政权 / 角色'), findsOneWidget);
+
+    await tester.tap(find.text('AI 生成政权 / 角色'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI 世界观助手'), findsOneWidget);
+    expect(find.text('政权与势力'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('关系图'));
     await tester.pumpAndSettle();
