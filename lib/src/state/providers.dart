@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
+import '../domain/models.dart';
 import '../models/credential_store.dart';
 import '../simulation/auto_run_controller.dart';
+import '../simulation/model_request_coordinator.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
@@ -14,10 +16,22 @@ final credentialStoreProvider = Provider<CredentialStore>((ref) {
   return SecureCredentialStore();
 });
 
+final modelRequestCoordinatorProvider = Provider<ModelRequestCoordinator>((ref) {
+  final coordinator = ModelRequestCoordinator();
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
+
+final activeModelOperationsProvider =
+    StreamProvider<List<ModelOperation>>((ref) {
+      return ref.watch(modelRequestCoordinatorProvider).watchOperations();
+    });
+
 final autoRunControllerProvider = Provider<AutoRunController>((ref) {
   final controller = AutoRunController(
     database: ref.watch(databaseProvider),
     credentials: ref.watch(credentialStoreProvider),
+    requestCoordinator: ref.watch(modelRequestCoordinatorProvider),
   );
   ref.onDispose(controller.dispose);
   return controller;
@@ -49,6 +63,15 @@ final entitiesProvider = StreamProvider.family<List<WorldEntityRecord>, String>(
     return ref.watch(databaseProvider).watchEntities(projectId);
   },
 );
+
+final entityKnowledgeProvider = FutureProvider.family<
+    List<KnowledgeFact>,
+    ({String projectId, String observerId})>((ref, target) {
+      return ref.watch(databaseProvider).loadKnowledge(
+        projectId: target.projectId,
+        observerId: target.observerId,
+      );
+    });
 
 final relationsProvider = StreamProvider.family<List<RelationRecord>, String>((
   ref,

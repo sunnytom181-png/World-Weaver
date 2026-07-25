@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
+import '../simulation/model_request_coordinator.dart';
 import '../state/providers.dart';
 import '../worldbuilding/worldbuilding_assistant.dart';
 
@@ -23,7 +24,15 @@ class _WorldbuildingAssistantDialogState
   Set<int> _selectedDocuments = {};
   Set<int> _selectedTypes = {};
   bool _running = false;
+  ModelOperationHandle? _operation;
   String? _error;
+
+  @override
+  void dispose() {
+    _operation?.cancel();
+    _brief.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,8 +127,10 @@ class _WorldbuildingAssistantDialogState
           Row(
             children: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                onPressed: _running
+                    ? () => _operation?.cancel()
+                    : () => Navigator.pop(context),
+                child: Text(_running ? '取消生成' : '取消'),
               ),
               const Spacer(),
               FilledButton.icon(
@@ -252,6 +263,10 @@ class _WorldbuildingAssistantDialogState
       _running = true;
       _error = null;
     });
+    final operation = ref
+        .read(modelRequestCoordinatorProvider)
+        .begin('世界观共创助手');
+    _operation = operation;
     try {
       final proposal =
           await WorldbuildingAssistant(
@@ -261,6 +276,7 @@ class _WorldbuildingAssistantDialogState
             projectId: widget.projectId,
             providerProfileId: profileId,
             brief: _brief.text.trim(),
+            cancellation: operation.cancellation,
           );
       if (!mounted) return;
       setState(() {
@@ -275,6 +291,8 @@ class _WorldbuildingAssistantDialogState
     } on Object catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
+      operation.complete();
+      if (identical(_operation, operation)) _operation = null;
       if (mounted) setState(() => _running = false);
     }
   }

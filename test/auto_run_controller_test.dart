@@ -12,6 +12,7 @@ import 'package:world_weaver/src/models/model_provider.dart';
 import 'package:world_weaver/src/models/provider_catalog.dart';
 import 'package:world_weaver/src/models/provider_runtime.dart';
 import 'package:world_weaver/src/simulation/auto_run_controller.dart';
+import 'package:world_weaver/src/simulation/model_request_coordinator.dart';
 import 'package:world_weaver/src/simulation/simulation_coordinator.dart';
 
 void main() {
@@ -268,6 +269,52 @@ void main() {
     controller.dispose();
   });
 
+  test('central cancellation pauses an in-flight automatic run', () async {
+    await _savePrice(database);
+    final runId = await SimulationCoordinator(database).createScene(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+      title: '中央取消场景',
+      participantIds: const ['actor'],
+    );
+    final adapter = _AutoRunAdapter(blockUntilCancelled: true);
+    final requestCoordinator = ModelRequestCoordinator();
+    final controller = AutoRunController(
+      database: database,
+      credentials: credentials,
+      requestCoordinator: requestCoordinator,
+      adapterBuilder: _builderFor(adapter),
+    );
+
+    final autoRunId = await controller.start(
+      projectId: projectId,
+      simulationRunId: runId,
+      policy: const AutoRunPolicy(
+        maxSteps: 1,
+        maxTokens: 10000,
+        maxConcurrent: 1,
+      ),
+    );
+    await adapter.started.future.timeout(const Duration(seconds: 5));
+    expect(requestCoordinator.activeOperations, hasLength(1));
+    expect(requestCoordinator.cancelAll(), 1);
+    final session = await _waitForTerminal(database, projectId, autoRunId);
+
+    expect(session.status, AutoRunStatus.paused.name);
+    expect(session.stopReason, AutoRunStopReason.userPaused.name);
+    expect(adapter.cancelled, isTrue);
+    for (
+      var attempt = 0;
+      attempt < 50 && requestCoordinator.activeOperations.isNotEmpty;
+      attempt++
+    ) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(requestCoordinator.activeOperations, isEmpty);
+    controller.dispose();
+    requestCoordinator.dispose();
+  });
+
   test(
     'authorized fallback reserves and records both model attempts',
     () async {
@@ -421,7 +468,9 @@ class _AutoRunAdapter extends HttpModelProviderBase {
   ProviderProtocol get protocol => ProviderProtocol.openAiCompatible;
 
   @override
-  Future<List<String>> listModels() async => const ['test-model'];
+  Future<List<String>> listModels({String? requestId}) async => const [
+    'test-model',
+  ];
 
   @override
   Stream<ModelDelta> streamText(ModelRequest request) async* {

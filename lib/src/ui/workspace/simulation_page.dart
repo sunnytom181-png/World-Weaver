@@ -1348,11 +1348,25 @@ class SimulationPage extends ConsumerWidget {
     SimulationRun run,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('正在让有资格的 AI 席位分别思考…')));
-    final results = await AgentTurnRunner(
-      database: ref.read(databaseProvider),
-      credentials: ref.read(credentialStoreProvider),
-    ).runEligibleSeats(projectId: projectId, simulationRunId: run.id);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('正在让有资格的 AI 席位分别思考…')),
+    );
+    final operation = ref
+        .read(modelRequestCoordinatorProvider)
+        .begin('手动席位行动：${run.title}');
+    late final List<AgentTurnResult> results;
+    try {
+      results = await AgentTurnRunner(
+        database: ref.read(databaseProvider),
+        credentials: ref.read(credentialStoreProvider),
+      ).runEligibleSeats(
+        projectId: projectId,
+        simulationRunId: run.id,
+        cancellation: operation.cancellation,
+      );
+    } finally {
+      operation.complete();
+    }
     if (!context.mounted) return;
     messenger.hideCurrentSnackBar();
     final succeeded = results.where((result) => result.success).length;

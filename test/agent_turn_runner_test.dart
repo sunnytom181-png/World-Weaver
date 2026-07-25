@@ -8,6 +8,7 @@ import 'package:world_weaver/src/models/model_provider.dart';
 import 'package:world_weaver/src/models/provider_catalog.dart';
 import 'package:world_weaver/src/models/provider_profile_secrets.dart';
 import 'package:world_weaver/src/simulation/agent_turn_runner.dart';
+import 'package:world_weaver/src/simulation/simulation_service.dart';
 
 void main() {
   late AppDatabase database;
@@ -205,6 +206,97 @@ void main() {
       expect(builtProfiles, ['primary']);
     },
   );
+
+  test('released seat resumes from its secret-safe handoff brief', () async {
+    await database.saveEntityType(
+      EntityTypeDefinition(
+        id: 'person',
+        projectId: projectId,
+        name: '人物',
+        icon: 'person',
+        fields: const [],
+      ),
+    );
+    await database.saveProviderProfile(
+      id: 'primary',
+      name: '主模型',
+      providerKind: 'custom_openai',
+      baseUrl: 'https://primary.invalid/v1',
+      defaultModel: 'primary-model',
+      credentialAlias: null,
+      settings: settingsWithCustomHeaders(
+        settings: const {'protocol': 'openAiCompatible'},
+        references: const [],
+      ),
+    );
+    await database.saveEntity(
+      WorldEntity(
+        id: 'handoff-actor',
+        projectId: projectId,
+        typeId: 'person',
+        name: '交接角色',
+        summary: '',
+        values: const {'status': 'ready'},
+        tags: const {},
+        seat: const AgentSeat(
+          mode: ControllerMode.human,
+          providerProfileId: 'primary',
+          model: 'primary-model',
+          goals: ['继续巡逻'],
+        ),
+      ),
+    );
+    await database.appendEvent(
+      SimulationEvent(
+        id: 'handoff-public-event',
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        sequence: 0,
+        type: 'scene.result',
+        truePayload: const {'creatorSecret': 'DO_NOT_SEND'},
+        publicNarrative: '港口的钟声已经响起。',
+        perceptionDeltas: const {},
+        createdAt: DateTime.utc(2026, 4, 1),
+      ),
+    );
+    await SimulationService(database).setSeatMode(
+      record: (await database.findEntity('handoff-actor'))!,
+      mode: ControllerMode.aiAssist,
+    );
+    final adapter = _RecordedModelAdapter(
+      id: 'primary',
+      response:
+          '{"actionType":"patrol","intent":"继续巡逻",'
+          '"arguments":[],"targetIds":[],"requestedResources":{},'
+          '"visibility":"private"}',
+      customHeaders: const {},
+    );
+
+    final result =
+        await AgentTurnRunner(
+          database: database,
+          credentials: credentials,
+          adapterBuilder:
+              ({
+                required preset,
+                required profileId,
+                required displayName,
+                required baseUrl,
+                required apiKey,
+                required customHeaders,
+              }) => adapter,
+        ).runSeat(
+          project: project,
+          record: (await database.findEntity('handoff-actor'))!,
+        );
+
+    expect(result.success, isTrue);
+    expect(adapter.requests, hasLength(1));
+    final sentContext = adapter.requests.single.messages.single.content;
+    expect(sentContext, contains('# 席位交接简报'));
+    expect(sentContext, contains('港口的钟声已经响起'));
+    expect(sentContext, isNot(contains('DO_NOT_SEND')));
+  });
 }
 
 class _RecordedModelAdapter extends HttpModelProviderBase {
@@ -225,7 +317,7 @@ class _RecordedModelAdapter extends HttpModelProviderBase {
   ProviderProtocol get protocol => ProviderProtocol.openAiCompatible;
 
   @override
-  Future<List<String>> listModels() async => const [];
+  Future<List<String>> listModels({String? requestId}) async => const [];
 
   @override
   Stream<ModelDelta> streamText(ModelRequest request) async* {

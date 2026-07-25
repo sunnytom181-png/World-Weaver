@@ -13,6 +13,7 @@ import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
 import 'agent_turn_runner.dart';
 import 'model_call_budget.dart';
+import 'model_request_coordinator.dart';
 import 'simulation_coordinator.dart';
 import 'simulation_service.dart';
 
@@ -62,12 +63,14 @@ class AutoRunController {
   AutoRunController({
     required this.database,
     required this.credentials,
+    this.requestCoordinator,
     this.adapterBuilder = ModelAdapterFactory.create,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase database;
   final CredentialStore credentials;
+  final ModelRequestCoordinator? requestCoordinator;
   final ModelAdapterBuilder adapterBuilder;
   final Uuid _uuid;
   final Map<String, _AutoRunExecution> _active = {};
@@ -193,11 +196,15 @@ class AutoRunController {
     if (_active.containsKey(session.id)) {
       throw StateError('自动运行已经在执行');
     }
-    final cancellation = AgentTurnCancellation();
+    final operation = requestCoordinator?.begin('自动推演：${run.title}');
+    final cancellation = operation?.cancellation ?? AgentTurnCancellation();
     final done = _execute(session, run, cancellation);
     final execution = _AutoRunExecution(cancellation: cancellation, done: done);
     _active[session.id] = execution;
-    done.whenComplete(() => _active.remove(session.id));
+    done.whenComplete(() {
+      _active.remove(session.id);
+      operation?.complete();
+    });
   }
 
   Future<void> _execute(

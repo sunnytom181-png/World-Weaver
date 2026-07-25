@@ -501,6 +501,75 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  Future<int> commitPerspectiveChange({
+    required String projectId,
+    required PerspectiveMode perspective,
+    String? immersiveEntityId,
+  }) {
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null) throw StateError('世界不存在');
+      String? selectedEntityId;
+      if (perspective == PerspectiveMode.immersive) {
+        if (immersiveEntityId == null || immersiveEntityId.trim().isEmpty) {
+          throw ArgumentError('沉浸视角必须绑定一个实体');
+        }
+        final entity = await findEntity(immersiveEntityId);
+        if (entity == null || entity.projectId != projectId) {
+          throw StateError('沉浸视角实体不存在或不属于当前世界');
+        }
+        selectedEntityId = entity.id;
+      }
+
+      final settings = decodeJsonMap(project.settingsJson);
+      final beforePerspective =
+          settings['perspective'] ?? PerspectiveMode.creator.name;
+      final beforeEntityId = settings['immersiveEntityId'];
+      final nextSettings = Map<String, Object?>.from(settings)
+        ..['perspective'] = perspective.name;
+      if (selectedEntityId == null) {
+        nextSettings.remove('immersiveEntityId');
+      } else {
+        nextSettings['immersiveEntityId'] = selectedEntityId;
+      }
+      final now = DateTime.now().toUtc();
+      await (update(
+        projectRecords,
+      )..where((row) => row.id.equals(projectId))).write(
+        ProjectRecordsCompanion(
+          settingsJson: Value(encodeJson(nextSettings)),
+          updatedAt: Value(now),
+        ),
+      );
+      return _appendEvent(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: projectId,
+          branchId: project.currentBranchId,
+          sequence: 0,
+          type: 'control.perspective.changed',
+          truePayload: {
+            'perspective': perspective.name,
+            'immersiveEntityId': ?selectedEntityId,
+            'settingsDiff': {
+              'perspective': {
+                'before': beforePerspective,
+                'after': perspective.name,
+              },
+              'immersiveEntityId': {
+                'before': beforeEntityId,
+                'after': selectedEntityId,
+              },
+            },
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: now,
+        ),
+      );
+    });
+  }
+
   Future<String> createProject({
     required String name,
     String description = '',
@@ -1779,6 +1848,8 @@ class AppDatabase extends _$AppDatabase {
       'snapshotVersion': 1,
       'projectId': projectId,
       'branchSettings': {
+        'perspective': settings['perspective'],
+        'immersiveEntityId': settings['immersiveEntityId'],
         'hostAuthority': settings['hostAuthority'],
         'worldClock': settings['worldClock'],
       },

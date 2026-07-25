@@ -54,13 +54,31 @@ class ContextBuilder {
     }
 
     if (longTermSummaries.isNotEmpty) {
-      buffer
-        ..writeln()
-        ..writeln('# 长期阶段记忆');
-      for (final summary in longTermSummaries) {
+      final handoffs = longTermSummaries.where(
+        (summary) => summary.kind == MemorySummaryKind.handoff,
+      );
+      if (handoffs.isNotEmpty) {
         buffer
-          ..writeln('## ${summary.title}')
-          ..writeln(summary.content);
+          ..writeln()
+          ..writeln('# 席位交接简报');
+        for (final summary in handoffs) {
+          buffer
+            ..writeln('## ${summary.title}')
+            ..writeln(summary.content);
+        }
+      }
+      final stages = longTermSummaries.where(
+        (summary) => summary.kind == MemorySummaryKind.stage,
+      );
+      if (stages.isNotEmpty) {
+        buffer
+          ..writeln()
+          ..writeln('# 长期阶段记忆');
+        for (final summary in stages) {
+          buffer
+            ..writeln('## ${summary.title}')
+            ..writeln(summary.content);
+        }
       }
     }
 

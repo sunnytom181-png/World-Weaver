@@ -318,23 +318,118 @@ class SimulationService {
     required WorldEntityRecord record,
     required ControllerMode mode,
   }) {
-    final entity = entityFromRecord(record);
-    final seat = AgentSeat(
-      mode: mode,
-      providerProfileId: entity.seat.providerProfileId,
-      model: entity.seat.model,
-      systemPrompt: entity.seat.systemPrompt,
-      goals: entity.seat.goals,
-      maxOutputTokens: entity.seat.maxOutputTokens,
-      temperature: entity.seat.temperature,
-      fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
-      fallbackModel: entity.seat.fallbackModel,
-      fallbackEnabled: entity.seat.fallbackEnabled,
+    return database.transaction(() async {
+      final entity = entityFromRecord(record);
+      final project = await database.findProject(entity.projectId);
+      if (project == null) throw StateError('席位所属世界不存在');
+      final resolvedMode = await _resolvedSeatMode(
+        entity: entity,
+        requestedMode: mode,
+        branchId: project.currentBranchId,
+      );
+      final seat = AgentSeat(
+        mode: resolvedMode,
+        providerProfileId: entity.seat.providerProfileId,
+        model: entity.seat.model,
+        systemPrompt: entity.seat.systemPrompt,
+        goals: entity.seat.goals,
+        maxOutputTokens: entity.seat.maxOutputTokens,
+        temperature: entity.seat.temperature,
+        fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
+        fallbackModel: entity.seat.fallbackModel,
+        fallbackEnabled: entity.seat.fallbackEnabled,
+      );
+      final updated = entity.copyWith(seat: seat);
+      final sequence = await database.commitEntityChange(
+        updated,
+        eventType: 'control.seat.changed',
+      );
+      await _createHandoffIfNeeded(
+        before: entity,
+        after: updated,
+        branchId: project.currentBranchId,
+      );
+      return sequence;
+    });
+  }
+
+  Future<int> configureSeat({
+    required WorldEntityRecord record,
+    required AgentSeat seat,
+  }) {
+    return database.transaction(() async {
+      final entity = entityFromRecord(record);
+      final project = await database.findProject(entity.projectId);
+      if (project == null) throw StateError('席位所属世界不存在');
+      final updated = entity.copyWith(seat: seat);
+      final sequence = await database.commitEntityChange(
+        updated,
+        eventType: 'control.seat.configured',
+      );
+      await _createHandoffIfNeeded(
+        before: entity,
+        after: updated,
+        branchId: project.currentBranchId,
+      );
+      return sequence;
+    });
+  }
+
+  Future<void> _createHandoffIfNeeded({
+    required WorldEntity before,
+    required WorldEntity after,
+    required String branchId,
+  }) async {
+    final crossedHumanBoundary =
+        (before.seat.mode == ControllerMode.human) !=
+        (after.seat.mode == ControllerMode.human);
+    if (!crossedHumanBoundary) return;
+    await LongTermMemoryService(database).createHandoffSummary(
+      actor: after,
+      branchId: branchId,
+      returningToAi: after.seat.mode != ControllerMode.human,
     );
-    return database.commitEntityChange(
-      entity.copyWith(seat: seat),
-      eventType: 'control.seat.changed',
-    );
+  }
+
+  Future<ControllerMode> _resolvedSeatMode({
+    required WorldEntity entity,
+    required ControllerMode requestedMode,
+    required String branchId,
+  }) async {
+    if (entity.seat.mode != ControllerMode.human ||
+        requestedMode != ControllerMode.aiAssist) {
+      return requestedMode;
+    }
+    final history = await database.loadBranchHistory(branchId);
+    for (final record in history.reversed) {
+      if (record.eventType != 'control.seat.changed') continue;
+      final payload = decodeJsonMap(record.truePayloadJson);
+      final rawStateDiff = payload['stateDiff'];
+      if (rawStateDiff is! Map<Object?, Object?>) continue;
+      final rawDiff = rawStateDiff[entity.id];
+      if (rawDiff is! Map<Object?, Object?>) continue;
+      final before = rawDiff['before'];
+      final after = rawDiff['after'];
+      if (before is! Map<Object?, Object?> || after is! Map<Object?, Object?>) {
+        continue;
+      }
+      final beforeSeat = before['seat'];
+      final afterSeat = after['seat'];
+      if (beforeSeat is! Map<Object?, Object?> ||
+          afterSeat is! Map<Object?, Object?> ||
+          afterSeat['mode'] != ControllerMode.human.name) {
+        continue;
+      }
+      final previous = enumByName(
+        ControllerMode.values,
+        beforeSeat['mode'],
+        ControllerMode.aiAssist,
+      );
+      return previous == ControllerMode.human
+          ? ControllerMode.aiAssist
+          : previous;
+    }
+    return requestedMode;
   }
 }
 

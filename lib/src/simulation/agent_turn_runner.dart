@@ -169,6 +169,11 @@ class AgentTurnRunner {
           ...actor.seat.goals,
         ].join(' '),
       );
+      final latestHandoff = await LongTermMemoryService(database).latestHandoff(
+        projectId: project.id,
+        branchId: project.currentBranchId,
+        actorId: actor.id,
+      );
       final context = _contextBuilder.build(
         actor: actor,
         perspective: PerspectiveMode.immersive,
@@ -179,7 +184,7 @@ class AgentTurnRunner {
         knowledge: knowledge,
         recentEvents: recentEvents,
         visibleRelations: relations,
-        longTermSummaries: longTermSummaries,
+        longTermSummaries: [?latestHandoff, ...longTermSummaries],
       );
       final request = ModelRequest(
         requestId: _uuid.v4(),
@@ -420,6 +425,7 @@ class AgentTurnRunner {
     );
     try {
       final result = await adapter.generateStructured(request);
+      cancellation?.throwIfCancelled();
       if (permit != null) {
         await budget!.settle(
           permit,
@@ -428,6 +434,7 @@ class AgentTurnRunner {
           outcome: 'completed',
         );
       }
+      cancellation?.throwIfCancelled();
       return result;
     } on Object catch (error) {
       if (permit != null) {

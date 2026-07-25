@@ -32,6 +32,11 @@ class ControlPage extends ConsumerWidget {
       settings['perspective'],
       PerspectiveMode.creator,
     );
+    final entityItems = entities.value ?? const <WorldEntityRecord>[];
+    final immersiveEntityId = settings['immersiveEntityId'] as String?;
+    final immersiveEntity = entityItems
+        .where((record) => record.id == immersiveEntityId)
+        .firstOrNull;
     final authority = HostAuthority.fromJson(
       (settings['hostAuthority'] as Map<Object?, Object?>? ?? const {}).map(
         (key, value) => MapEntry(key.toString(), value),
@@ -48,23 +53,45 @@ class ControlPage extends ConsumerWidget {
         _SectionCard(
           title: '当前视角',
           subtitle: '沉浸视角会隐藏该席位不应知道的事实。',
-          child: SegmentedButton<PerspectiveMode>(
-            segments: const [
-              ButtonSegment(
-                value: PerspectiveMode.creator,
-                icon: Icon(Icons.visibility_outlined),
-                label: Text('创作者'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedButton<PerspectiveMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: PerspectiveMode.creator,
+                    icon: Icon(Icons.visibility_outlined),
+                    label: Text('创作者'),
+                  ),
+                  ButtonSegment(
+                    value: PerspectiveMode.immersive,
+                    icon: Icon(Icons.theater_comedy_outlined),
+                    label: Text('沉浸'),
+                  ),
+                ],
+                selected: {perspective},
+                onSelectionChanged: (value) {
+                  _updatePerspective(
+                    context,
+                    ref,
+                    project,
+                    value.first,
+                    entityItems,
+                  );
+                },
               ),
-              ButtonSegment(
-                value: PerspectiveMode.immersive,
-                icon: Icon(Icons.theater_comedy_outlined),
-                label: Text('沉浸'),
-              ),
+              if (perspective == PerspectiveMode.immersive) ...[
+                const SizedBox(height: 12),
+                Chip(
+                  avatar: const Icon(Icons.person_pin_outlined, size: 18),
+                  label: Text(
+                    immersiveEntity == null
+                        ? '沉浸实体已失效，请重新选择'
+                        : '当前身份：${immersiveEntity.name}',
+                  ),
+                ),
+              ],
             ],
-            selected: {perspective},
-            onSelectionChanged: (value) {
-              _updatePerspective(ref, project, settings, value.first);
-            },
           ),
         ),
         const SizedBox(height: 14),
@@ -119,6 +146,9 @@ class ControlPage extends ConsumerWidget {
                         final next = entity.seat.mode == ControllerMode.human
                             ? ControllerMode.aiAssist
                             : ControllerMode.human;
+                        if (next == ControllerMode.human) {
+                          ref.read(modelRequestCoordinatorProvider).cancelAll();
+                        }
                         await SimulationService(
                           ref.read(databaseProvider),
                         ).setSeatMode(record: record, mode: next);
@@ -263,16 +293,95 @@ class ControlPage extends ConsumerWidget {
   }
 
   Future<void> _updatePerspective(
+    BuildContext context,
     WidgetRef ref,
     ProjectRecord project,
-    Map<String, Object?> settings,
     PerspectiveMode perspective,
-  ) {
-    final updated = Map<String, Object?>.from(settings)
-      ..['perspective'] = perspective.name;
-    return ref
+    List<WorldEntityRecord> entities,
+  ) async {
+    if (perspective == PerspectiveMode.creator) {
+      await ref
+          .read(databaseProvider)
+          .commitPerspectiveChange(
+            projectId: project.id,
+            perspective: perspective,
+          );
+      return;
+    }
+    if (entities.isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('请先创建一个可扮演实体。')));
+      }
+      return;
+    }
+    var selectedId = entities.first.id;
+    final accepted = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('选择沉浸身份'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '进入后，工作台只显示这个身份的正式状态、已知事实、可见关系与公开历史。'
+                  '你在创作者视角已经看过的信息无法从记忆中抹去。',
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedId,
+                  decoration: const InputDecoration(labelText: '扮演实体'),
+                  items: [
+                    for (final entity in entities)
+                      DropdownMenuItem(
+                        value: entity.id,
+                        child: Text(entity.name),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedId = value);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, selectedId),
+              child: const Text('进入沉浸视角'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted == null) return;
+    ref.read(modelRequestCoordinatorProvider).cancelAll();
+    final selectedRecord = entities.firstWhere(
+      (entity) => entity.id == accepted,
+    );
+    if (entityFromRecord(selectedRecord).seat.mode != ControllerMode.human) {
+      await SimulationService(
+        ref.read(databaseProvider),
+      ).setSeatMode(record: selectedRecord, mode: ControllerMode.human);
+    }
+    await ref
         .read(databaseProvider)
-        .updateProjectSettings(projectId: project.id, settings: updated);
+        .commitPerspectiveChange(
+          projectId: project.id,
+          perspective: perspective,
+          immersiveEntityId: accepted,
+        );
   }
 
   Future<void> _updateAuthority(
@@ -282,6 +391,10 @@ class ControlPage extends ConsumerWidget {
     HostAuthorityKind kind,
     AuthorityController controller,
   ) async {
+    if (controller == AuthorityController.human &&
+        current.controllerFor(kind) != AuthorityController.human) {
+      ref.read(modelRequestCoordinatorProvider).cancelAll();
+    }
     final next = HostAuthority(
       flow: kind == HostAuthorityKind.flow ? controller : current.flow,
       adjudication: kind == HostAuthorityKind.adjudication
@@ -920,12 +1033,13 @@ class ControlPage extends ConsumerWidget {
           : fallbackModel.text.trim(),
       fallbackEnabled: fallbackEnabled,
     );
-    await ref
-        .read(databaseProvider)
-        .commitEntityChange(
-          entity.copyWith(seat: updatedSeat),
-          eventType: 'control.seat.configured',
-        );
+    if (updatedSeat.mode == ControllerMode.human &&
+        entity.seat.mode != ControllerMode.human) {
+      ref.read(modelRequestCoordinatorProvider).cancelAll();
+    }
+    await SimulationService(
+      ref.read(databaseProvider),
+    ).configureSeat(record: record, seat: updatedSeat);
   }
 
   Future<void> _testProvider(
@@ -935,18 +1049,28 @@ class ControlPage extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(SnackBar(content: Text('正在测试 ${profile.name}…')));
+    final operation = ref
+        .read(modelRequestCoordinatorProvider)
+        .begin('连接测试：${profile.name}');
     ProviderConnectionResult result;
     try {
       final runtime = await resolveProviderRuntime(
         profile: profile,
         credentials: ref.read(credentialStoreProvider),
       );
-      result = await runtime.adapter.testConnection();
+      operation.cancellation.register(
+        operation.id,
+        () => runtime.adapter.cancel(operation.id),
+      );
+      result = await runtime.adapter.testConnection(requestId: operation.id);
     } on Object catch (error) {
       result = ProviderConnectionResult(
         success: false,
         message: error.toString(),
       );
+    } finally {
+      operation.cancellation.unregister(operation.id);
+      operation.complete();
     }
     if (!context.mounted) return;
     messenger.hideCurrentSnackBar();

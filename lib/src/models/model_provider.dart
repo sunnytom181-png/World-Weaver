@@ -123,9 +123,9 @@ abstract interface class ModelProviderAdapter {
   ProviderProtocol get protocol;
   ProviderCapabilities get capabilities;
 
-  Future<ProviderConnectionResult> testConnection();
+  Future<ProviderConnectionResult> testConnection({String? requestId});
 
-  Future<List<String>> listModels();
+  Future<List<String>> listModels({String? requestId});
 
   Stream<ModelDelta> streamText(ModelRequest request);
 

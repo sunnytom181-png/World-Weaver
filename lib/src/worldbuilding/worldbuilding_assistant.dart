@@ -5,6 +5,7 @@ import '../domain/models.dart';
 import '../models/credential_store.dart';
 import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
+import '../simulation/model_call_budget.dart';
 
 class SuggestedCanonDocument {
   const SuggestedCanonDocument({
@@ -185,7 +186,9 @@ class WorldbuildingAssistant {
     required String projectId,
     required String providerProfileId,
     required String brief,
+    AgentTurnCancellation? cancellation,
   }) async {
+    cancellation?.throwIfCancelled();
     final profile = await database.findProviderProfile(providerProfileId);
     if (profile == null) throw StateError('找不到模型配置');
     if (profile.defaultModel.trim().isEmpty) {
@@ -223,25 +226,34 @@ class WorldbuildingAssistant {
 
     Object? lastError;
     for (var attempt = 0; attempt < 2; attempt++) {
+      cancellation?.throwIfCancelled();
+      final attemptRequest = attempt == 0
+          ? request
+          : ModelRequest(
+              requestId: _uuid.v4(),
+              model: request.model,
+              systemPrompt:
+                  '${request.systemPrompt}\n'
+                  '上一次输出无法解析。务必只输出一个有效 JSON 对象。',
+              messages: request.messages,
+              responseSchema: responseSchema,
+              temperature: 0.4,
+              maxOutputTokens: request.maxOutputTokens,
+            );
       try {
-        final result = await runtime.adapter.generateStructured(
-          attempt == 0
-              ? request
-              : ModelRequest(
-                  requestId: _uuid.v4(),
-                  model: request.model,
-                  systemPrompt:
-                      '${request.systemPrompt}\n'
-                      '上一次输出无法解析。务必只输出一个有效 JSON 对象。',
-                  messages: request.messages,
-                  responseSchema: responseSchema,
-                  temperature: 0.4,
-                  maxOutputTokens: request.maxOutputTokens,
-                ),
+        cancellation?.register(
+          attemptRequest.requestId,
+          () => runtime.adapter.cancel(attemptRequest.requestId),
         );
+        final result = await runtime.adapter.generateStructured(attemptRequest);
+        cancellation?.throwIfCancelled();
         return WorldbuildingProposal.fromJson(result.value);
+      } on AgentTurnCancelled {
+        rethrow;
       } on Object catch (error) {
         lastError = error;
+      } finally {
+        cancellation?.unregister(attemptRequest.requestId);
       }
     }
     throw FormatException('模型两次未返回有效世界观草案：$lastError');

@@ -195,6 +195,7 @@ String _eventTitle(String type) => switch (type) {
   'control.seat.changed' => '席位控制权变更',
   'control.seat.configured' => '席位配置变更',
   'control.host_authority.changed' => '主持权变更',
+  'control.perspective.changed' => '观察视角变更',
   'canon.document.created' => '创建世界文档',
   'canon.document.updated' => '编辑世界文档',
   'entity_type.created' => '创建实体类型',

@@ -43,7 +43,32 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
 
   @override
   void cancel(String requestId) {
-    _cancelTokens.remove(requestId)?.cancel('用户取消');
+    final matchingIds = _cancelTokens.keys
+        .where(
+          (activeId) =>
+              activeId == requestId || activeId.startsWith('$requestId.'),
+        )
+        .toList(growable: false);
+    for (final activeId in matchingIds) {
+      _cancelTokens.remove(activeId)?.cancel('用户取消');
+    }
+  }
+
+  Future<Response<T>> cancellableGet<T>(
+    String url, {
+    required Options options,
+    String? requestId,
+  }) async {
+    final cancelToken = requestId == null ? null : tokenFor(requestId);
+    try {
+      return await dio.get<T>(
+        url,
+        options: options,
+        cancelToken: cancelToken,
+      );
+    } finally {
+      if (requestId != null) finish(requestId);
+    }
   }
 
   Map<String, String> requestHeaders([
@@ -138,9 +163,9 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
   }
 
   @override
-  Future<ProviderConnectionResult> testConnection() async {
+  Future<ProviderConnectionResult> testConnection({String? requestId}) async {
     try {
-      final models = await listModels();
+      final models = await listModels(requestId: requestId);
       return ProviderConnectionResult(
         success: true,
         message: models.isEmpty ? '连接成功' : '连接成功，发现 ${models.length} 个模型',
@@ -233,10 +258,11 @@ class OpenAiCompatibleAdapter extends HttpModelProviderBase {
       const ProviderCapabilities(structuredOutput: true, usageReporting: true);
 
   @override
-  Future<List<String>> listModels() async {
-    final response = await dio.get<Map<String, Object?>>(
+  Future<List<String>> listModels({String? requestId}) async {
+    final response = await cancellableGet<Map<String, Object?>>(
       '$baseUrl/models',
       options: Options(headers: _headers),
+      requestId: requestId,
     );
     final data = response.data?['data'];
     if (data is! List<Object?>) return const [];
@@ -361,10 +387,11 @@ class OpenAiResponsesAdapter extends HttpModelProviderBase {
   });
 
   @override
-  Future<List<String>> listModels() async {
-    final response = await dio.get<Map<String, Object?>>(
+  Future<List<String>> listModels({String? requestId}) async {
+    final response = await cancellableGet<Map<String, Object?>>(
       '$baseUrl/models',
       options: Options(headers: _headers),
+      requestId: requestId,
     );
     final data = response.data?['data'];
     if (data is! List<Object?>) return const [];
@@ -473,10 +500,11 @@ class AnthropicMessagesAdapter extends HttpModelProviderBase {
   });
 
   @override
-  Future<List<String>> listModels() async {
-    final response = await dio.get<Map<String, Object?>>(
+  Future<List<String>> listModels({String? requestId}) async {
+    final response = await cancellableGet<Map<String, Object?>>(
       '$baseUrl/v1/models',
       options: Options(headers: _headers),
+      requestId: requestId,
     );
     final data = response.data?['data'];
     if (data is! List<Object?>) return const [];
@@ -578,10 +606,11 @@ class GeminiAdapter extends HttpModelProviderBase {
   });
 
   @override
-  Future<List<String>> listModels() async {
-    final response = await dio.get<Map<String, Object?>>(
+  Future<List<String>> listModels({String? requestId}) async {
+    final response = await cancellableGet<Map<String, Object?>>(
       '$baseUrl/v1beta/models',
       options: Options(headers: _headers),
+      requestId: requestId,
     );
     final models = response.data?['models'];
     if (models is! List<Object?>) return const [];
@@ -691,10 +720,11 @@ class OllamaAdapter extends HttpModelProviderBase {
       const ProviderCapabilities(structuredOutput: true, usageReporting: true);
 
   @override
-  Future<List<String>> listModels() async {
-    final response = await dio.get<Map<String, Object?>>(
+  Future<List<String>> listModels({String? requestId}) async {
+    final response = await cancellableGet<Map<String, Object?>>(
       '$baseUrl/api/tags',
       options: Options(headers: requestHeaders()),
+      requestId: requestId,
     );
     final models = response.data?['models'];
     if (models is! List<Object?>) return const [];

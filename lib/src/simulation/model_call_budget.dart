@@ -87,7 +87,12 @@ class AgentTurnCancellation {
     final callbacks = _active.values.toList(growable: false);
     _active.clear();
     for (final callback in callbacks) {
-      callback();
+      try {
+        callback();
+      } on Object {
+        // A provider-specific cancellation failure must not prevent the
+        // remaining in-flight requests from receiving cancellation.
+      }
     }
   }
 }

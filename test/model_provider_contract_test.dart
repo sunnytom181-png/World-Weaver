@@ -214,6 +214,39 @@ void main() {
       expect(transportCancelled.isCompleted, isTrue);
     },
   );
+
+  test('connection-test cancellation reaches the transport', () async {
+    final transportCancelled = Completer<void>();
+    final http = _RecordedHttpAdapter((options) async {
+      await options.cancelFuture;
+      transportCancelled.complete();
+      throw DioException(
+        requestOptions: options.request,
+        type: DioExceptionType.cancel,
+      );
+    });
+    final adapter = OpenAiCompatibleAdapter(
+      id: 'connection-cancel',
+      displayName: 'Connection cancel',
+      baseUrl: 'https://cancel.test/v1',
+      apiKey: null,
+      dio: Dio()..httpClientAdapter = http,
+    );
+
+    final resultFuture = adapter.testConnection(
+      requestId: 'connection-request',
+    );
+    while (http.requests.isEmpty) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    adapter.cancel('connection-request');
+    final result = await resultFuture;
+    await transportCancelled.future;
+
+    expect(result.success, isFalse);
+    expect(result.message, '连接已取消');
+    expect(transportCancelled.isCompleted, isTrue);
+  });
 }
 
 const _jsonHeaders = {
