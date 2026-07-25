@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../domain/models.dart';
 import '../../state/providers.dart';
+import '../motion.dart';
 import '../project_transfer.dart';
 import 'control_page.dart';
 import 'entities_page.dart';
@@ -25,11 +26,16 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   var _index = 0;
 
   static const _creatorDestinations = [
-    _Destination('世界', Icons.auto_stories_outlined, Icons.auto_stories),
-    _Destination('实体', Icons.account_tree_outlined, Icons.account_tree),
-    _Destination('推演', Icons.play_circle_outline, Icons.play_circle),
-    _Destination('时间线', Icons.timeline_outlined, Icons.timeline),
-    _Destination('控制', Icons.tune_outlined, Icons.tune),
+    _Destination('世界', '世界志', Icons.language_outlined, Icons.language),
+    _Destination(
+      '实体',
+      '人物与政权',
+      Icons.account_tree_outlined,
+      Icons.account_tree,
+    ),
+    _Destination('推演', '推演', Icons.play_circle_outline, Icons.play_circle),
+    _Destination('时间线', '时间线', Icons.timeline_outlined, Icons.timeline),
+    _Destination('控制', '控制', Icons.tune_outlined, Icons.tune),
   ];
 
   @override
@@ -50,6 +56,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final destinations = immersive
         ? const [
             _Destination(
+              '沉浸身份',
               '沉浸身份',
               Icons.theater_comedy_outlined,
               Icons.theater_comedy,
@@ -73,127 +80,115 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final selectedIndex = _index < pages.length ? _index : 0;
     final activeOperations =
         ref.watch(activeModelOperationsProvider).value ?? const [];
-    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 900;
+    final showSectionTabs = !immersive && width >= 980;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
+
+    void selectDestination(int value) {
+      if (value == selectedIndex) return;
+      setState(() => _index = value);
+    }
+
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 64 + ((textScale - 1).clamp(0, 1.2) * 20),
-        leading: IconButton(
-          tooltip: '返回项目列表',
-          onPressed: () => context.go('/'),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Semantics(
-          header: true,
-          child: project.when(
-            data: (value) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value?.name ?? '世界工作台',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      body: SafeArea(
+        child: Row(
+          children: [
+            if (isWide) ...[
+              NavigationRail(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: selectDestination,
+                leading: Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 12),
+                  child: _AppMark(onPressed: () => context.go('/')),
                 ),
-                Text(
-                  destinations[selectedIndex].label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            loading: () => const Text('正在打开世界…'),
-            error: (error, stackTrace) => const Text('世界工作台'),
-          ),
-        ),
-        actions: [
-          if (!immersive)
-            IconButton(
-              tooltip: '加密导出 .worldsim',
-              onPressed: project.value == null
-                  ? null
-                  : () => ProjectTransfer.exportProject(
-                      context,
-                      ref,
-                      project.value!,
+                destinations: [
+                  for (final destination in destinations)
+                    NavigationRailDestination(
+                      icon: Tooltip(
+                        message: destination.label,
+                        child: Icon(destination.icon),
+                      ),
+                      selectedIcon: Tooltip(
+                        message: destination.label,
+                        child: Icon(destination.selectedIcon),
+                      ),
+                      label: Text(destination.label),
                     ),
-              icon: const Icon(Icons.ios_share_outlined),
-            ),
-          if (immersive)
-            IconButton(
-              tooltip: '返回创作者视角',
-              onPressed: projectRecord == null
-                  ? null
-                  : () => ref
-                        .read(databaseProvider)
-                        .commitPerspectiveChange(
-                          projectId: widget.projectId,
-                          perspective: PerspectiveMode.creator,
-                        ),
-              icon: const Icon(Icons.visibility_outlined),
-            ),
-          IconButton(
-            tooltip: activeOperations.isEmpty
-                ? '当前没有模型请求'
-                : '取消全部模型请求（${activeOperations.length}）',
-            onPressed: activeOperations.isEmpty
-                ? null
-                : () {
-                    final count = ref
-                        .read(modelRequestCoordinatorProvider)
-                        .cancelAll();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('已请求取消 $count 个模型操作。')),
-                    );
-                  },
-            icon: activeOperations.isEmpty
-                ? const Icon(Icons.stop_circle_outlined)
-                : Badge.count(
-                    count: activeOperations.length,
-                    child: const Icon(Icons.stop_circle_outlined),
+                ],
+              ),
+              VerticalDivider(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ],
+            Expanded(
+              child: Column(
+                children: [
+                  _WorkspaceLocationBar(
+                    projectName: project.when(
+                      data: (value) => value?.name ?? '世界工作台',
+                      loading: () => '正在打开世界…',
+                      error: (error, stackTrace) => '世界工作台',
+                    ),
+                    sectionName: destinations[selectedIndex].sectionLabel,
+                    compact: width < 760 || textScale > 1.35,
+                    showSearch: width >= 1120 && textScale <= 1.25,
+                    activeOperationCount: activeOperations.length,
+                    onBack: () => context.go('/'),
+                    onSearch: () => _showCommandPalette(
+                      context,
+                      destinations,
+                      selectedIndex,
+                      selectDestination,
+                    ),
+                    onExport: immersive || projectRecord == null
+                        ? null
+                        : () => ProjectTransfer.exportProject(
+                            context,
+                            ref,
+                            projectRecord,
+                          ),
+                    onCancelOperations: activeOperations.isEmpty
+                        ? null
+                        : () {
+                            final count = ref
+                                .read(modelRequestCoordinatorProvider)
+                                .cancelAll();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('已请求取消 $count 个模型操作。')),
+                            );
+                          },
+                    onLeaveImmersive: !immersive || projectRecord == null
+                        ? null
+                        : () => ref
+                              .read(databaseProvider)
+                              .commitPerspectiveChange(
+                                projectId: widget.projectId,
+                                perspective: PerspectiveMode.creator,
+                              ),
                   ),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Row(
-        children: [
-          if (isWide)
-            NavigationRail(
-              selectedIndex: selectedIndex,
-              onDestinationSelected: (value) {
-                setState(() => _index = value);
-              },
-              leading: const SizedBox(height: 8),
-              destinations: [
-                for (final destination in destinations)
-                  NavigationRailDestination(
-                    icon: Icon(destination.icon),
-                    selectedIcon: Icon(destination.selectedIcon),
-                    label: Text(destination.label),
+                  if (showSectionTabs)
+                    _WorkspaceSectionTabs(
+                      destinations: destinations,
+                      selectedIndex: selectedIndex,
+                      onSelected: selectDestination,
+                    ),
+                  Divider(color: Theme.of(context).colorScheme.outlineVariant),
+                  Expanded(
+                    child: IndexedStack(index: selectedIndex, children: pages),
                   ),
-              ],
+                ],
+              ),
             ),
-          if (isWide)
-            VerticalDivider(
-              width: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          Expanded(
-            child: IndexedStack(index: selectedIndex, children: pages),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
-              height: 80 + ((textScale - 1).clamp(0, 1.2) * 24),
+              height: 72 + ((textScale - 1).clamp(0, 1.2) * 18),
               selectedIndex: selectedIndex,
-              onDestinationSelected: (value) {
-                setState(() => _index = value);
-              },
+              onDestinationSelected: selectDestination,
               destinations: [
                 for (final destination in destinations)
                   NavigationDestination(
@@ -207,10 +202,326 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   }
 }
 
-class _Destination {
-  const _Destination(this.label, this.icon, this.selectedIcon);
+class _WorkspaceLocationBar extends StatelessWidget {
+  const _WorkspaceLocationBar({
+    required this.projectName,
+    required this.sectionName,
+    required this.compact,
+    required this.showSearch,
+    required this.activeOperationCount,
+    required this.onBack,
+    required this.onSearch,
+    required this.onExport,
+    required this.onCancelOperations,
+    required this.onLeaveImmersive,
+  });
+
+  final String projectName;
+  final String sectionName;
+  final bool compact;
+  final bool showSearch;
+  final int activeOperationCount;
+  final VoidCallback onBack;
+  final VoidCallback onSearch;
+  final VoidCallback? onExport;
+  final VoidCallback? onCancelOperations;
+  final VoidCallback? onLeaveImmersive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final title = Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            projectName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 1),
+          Text(
+            sectionName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      constraints: BoxConstraints(minHeight: compact ? 64 : 56),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14, vertical: 6),
+      color: colors.surfaceContainerLowest,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: '返回项目列表',
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back),
+          ),
+          const SizedBox(width: 4),
+          title,
+          if (showSearch) ...[
+            const SizedBox(width: 16),
+            ConstrainedBox(
+              constraints: const BoxConstraints.tightFor(
+                width: 300,
+                height: 38,
+              ),
+              child: PressableScale(
+                child: OutlinedButton(
+                  onPressed: onSearch,
+                  style: OutlinedButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    foregroundColor: colors.onSurfaceVariant,
+                    backgroundColor: colors.surface,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search, size: 18),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('搜索或运行命令…')),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          child: Text(
+                            'Ctrl K',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (onLeaveImmersive != null)
+            IconButton(
+              tooltip: '返回创作者视角',
+              onPressed: onLeaveImmersive,
+              icon: const Icon(Icons.visibility_outlined),
+            ),
+          if (onExport != null)
+            IconButton(
+              tooltip: '加密导出 .worldsim',
+              onPressed: onExport,
+              icon: const Icon(Icons.ios_share_outlined),
+            ),
+          IconButton(
+            tooltip: activeOperationCount == 0
+                ? '当前没有模型请求'
+                : '取消全部模型请求（$activeOperationCount）',
+            onPressed: onCancelOperations,
+            icon: activeOperationCount == 0
+                ? const Icon(Icons.stop_circle_outlined)
+                : Badge.count(
+                    count: activeOperationCount,
+                    child: const Icon(Icons.stop_circle_outlined),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkspaceSectionTabs extends StatelessWidget {
+  const _WorkspaceSectionTabs({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final List<_Destination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      height: 46,
+      color: colors.surfaceContainerLowest,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (
+              var index = 0;
+              index < destinations.length && index < 4;
+              index++
+            )
+              _SectionTab(
+                label: destinations[index].sectionLabel,
+                selected: index == selectedIndex,
+                onPressed: () => onSelected(index),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTab extends StatelessWidget {
+  const _SectionTab({
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
 
   final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(7),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: SizedBox(
+          height: 46,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Center(
+                  child: AnimatedDefaultTextStyle(
+                    duration: AppMotion.fast,
+                    curve: AppMotion.easeOut,
+                    style:
+                        Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: selected
+                              ? colors.onSurface
+                              : colors.onSurfaceVariant,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                        ) ??
+                        const TextStyle(),
+                    child: Text(label),
+                  ),
+                ),
+              ),
+              AnimatedContainer(
+                duration: AppMotion.fast,
+                curve: AppMotion.easeOut,
+                width: selected ? 34 : 0,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppMark extends StatelessWidget {
+  const _AppMark({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: '世界织机 · 返回项目列表',
+      child: PressableScale(
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(10),
+          child: Ink(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(Icons.hub_outlined, color: colors.onPrimary, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _showCommandPalette(
+  BuildContext context,
+  List<_Destination> destinations,
+  int selectedIndex,
+  ValueChanged<int> onSelected,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('快速前往'),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const TextField(
+              autofocus: true,
+              decoration: InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: '搜索世界、实体或命令…',
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var index = 0; index < destinations.length; index++)
+              ListTile(
+                selected: index == selectedIndex,
+                leading: Icon(destinations[index].icon),
+                title: Text(destinations[index].sectionLabel),
+                trailing: index == selectedIndex
+                    ? const Icon(Icons.check, size: 18)
+                    : null,
+                onTap: () {
+                  Navigator.pop(dialogContext);
+                  onSelected(index);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Destination {
+  const _Destination(
+    this.label,
+    this.sectionLabel,
+    this.icon,
+    this.selectedIcon,
+  );
+
+  final String label;
+  final String sectionLabel;
   final IconData icon;
   final IconData selectedIcon;
 }

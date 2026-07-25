@@ -8,6 +8,7 @@ import '../../domain/models.dart';
 import '../../state/providers.dart';
 import '../../worldbuilding/worldbuilding_assistant.dart';
 import '../entity_relation_graph.dart';
+import '../motion.dart';
 import '../relation_editor_dialog.dart';
 import '../worldbuilding_assistant_dialog.dart';
 
@@ -21,6 +22,45 @@ class EntitiesPage extends ConsumerWidget {
     final types = ref.watch(entityTypesProvider(projectId));
     final entities = ref.watch(entitiesProvider(projectId));
     final relations = ref.watch(relationsProvider(projectId));
+    final premiumLayout =
+        MediaQuery.sizeOf(context).width >= 1050 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.4;
+    if (premiumLayout) {
+      return entities.when(
+        data: (items) {
+          final typeItems = types.value ?? const <EntityTypeRecord>[];
+          final relationItems = relations.value ?? const <RelationRecord>[];
+          final typeMap = {for (final type in typeItems) type.id: type};
+          final entityModels = items
+              .map(entityFromRecord)
+              .toList(growable: false);
+          return _PremiumEntitiesStudio(
+            entities: items,
+            typeMap: typeMap,
+            relations: relationItems,
+            onCreateType: () => _createType(context, ref),
+            onCreateEntity: () => _createEntity(context, ref, typeItems),
+            onCreateRelation: items.length < 2
+                ? null
+                : () => _editRelation(context, entityModels),
+            onAssist: (brief) => showDialog<void>(
+              context: context,
+              builder: (context) => WorldbuildingAssistantDialog(
+                projectId: projectId,
+                initialFocus: WorldbuildingFocus.governments,
+                initialBrief: brief,
+              ),
+            ),
+            onOpenEntity: (record) =>
+                _showEntity(context, ref, record, typeMap[record.typeId]),
+            onOpenRelation: (relation) =>
+                _editRelation(context, entityModels, relation: relation),
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(child: Text(error.toString())),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -798,6 +838,954 @@ class EntitiesPage extends ConsumerWidget {
           eventType: 'entity.updated',
         );
   }
+}
+
+class _PremiumEntitiesStudio extends StatefulWidget {
+  const _PremiumEntitiesStudio({
+    required this.entities,
+    required this.typeMap,
+    required this.relations,
+    required this.onCreateType,
+    required this.onCreateEntity,
+    required this.onCreateRelation,
+    required this.onAssist,
+    required this.onOpenEntity,
+    required this.onOpenRelation,
+  });
+
+  final List<WorldEntityRecord> entities;
+  final Map<String, EntityTypeRecord> typeMap;
+  final List<RelationRecord> relations;
+  final VoidCallback onCreateType;
+  final VoidCallback onCreateEntity;
+  final VoidCallback? onCreateRelation;
+  final ValueChanged<String> onAssist;
+  final ValueChanged<WorldEntityRecord> onOpenEntity;
+  final ValueChanged<RelationEdge> onOpenRelation;
+
+  @override
+  State<_PremiumEntitiesStudio> createState() => _PremiumEntitiesStudioState();
+}
+
+class _PremiumEntitiesStudioState extends State<_PremiumEntitiesStudio> {
+  var _viewIndex = 0;
+  String? _selectedId;
+
+  WorldEntityRecord? get _selected {
+    final preferred = _selectedId;
+    if (preferred != null) {
+      for (final entity in widget.entities) {
+        if (entity.id == preferred) return entity;
+      }
+    }
+    return widget.entities.firstOrNull;
+  }
+
+  @override
+  void didUpdateWidget(covariant _PremiumEntitiesStudio oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedId != null &&
+        !widget.entities.any((entity) => entity.id == _selectedId)) {
+      _selectedId = widget.entities.firstOrNull?.id;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final entityModels = widget.entities
+        .map(entityFromRecord)
+        .toList(growable: false);
+    final relationModels = widget.relations
+        .map(relationFromRecord)
+        .toList(growable: false);
+    final selected = _selected;
+
+    return ColoredBox(
+      color: colors.surface,
+      child: Column(
+        children: [
+          _EntityStudioToolbar(
+            selectedIndex: _viewIndex,
+            onSelected: (value) => setState(() => _viewIndex = value),
+            onCreateType: widget.onCreateType,
+            onCreateEntity: widget.onCreateEntity,
+            onCreateRelation: widget.onCreateRelation,
+            onAssist: () => widget.onAssist(
+              selected == null
+                  ? ''
+                  : '请围绕“${selected.name}”生成政权或角色设定，'
+                        '补充其背景、目标、关系与关键矛盾。',
+            ),
+          ),
+          Divider(color: colors.outlineVariant),
+          Expanded(
+            child: SoftSwap(
+              child: switch (_viewIndex) {
+                1 => _PremiumEntityList(
+                  key: const ValueKey('entity-list'),
+                  entities: widget.entities,
+                  typeMap: widget.typeMap,
+                  relations: relationModels,
+                  onOpen: widget.onOpenEntity,
+                ),
+                2 => Padding(
+                  key: const ValueKey('entity-graph'),
+                  padding: const EdgeInsets.all(16),
+                  child: EntityRelationGraph(
+                    entities: entityModels,
+                    relations: relationModels,
+                    onEntityTap: (entity) {
+                      final record = widget.entities.firstWhere(
+                        (item) => item.id == entity.id,
+                      );
+                      setState(() => _selectedId = record.id);
+                      widget.onOpenEntity(record);
+                    },
+                    onRelationTap: widget.onOpenRelation,
+                  ),
+                ),
+                _ =>
+                  selected == null
+                      ? _PremiumEntityEmpty(
+                          key: const ValueKey('entity-empty'),
+                          hasTypes: widget.typeMap.isNotEmpty,
+                          onCreateType: widget.onCreateType,
+                          onCreateEntity: widget.onCreateEntity,
+                        )
+                      : _EntityAuthoringSurface(
+                          key: const ValueKey('entity-authoring'),
+                          entities: widget.entities,
+                          typeMap: widget.typeMap,
+                          relations: relationModels,
+                          selected: selected,
+                          onSelected: (id) => setState(() => _selectedId = id),
+                          onEdit: () => widget.onOpenEntity(selected),
+                          onEditRelation: widget.onOpenRelation,
+                          onAssist: widget.onAssist,
+                        ),
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EntityStudioToolbar extends StatelessWidget {
+  const _EntityStudioToolbar({
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.onCreateType,
+    required this.onCreateEntity,
+    required this.onCreateRelation,
+    required this.onAssist,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final VoidCallback onCreateType;
+  final VoidCallback onCreateEntity;
+  final VoidCallback? onCreateRelation;
+  final VoidCallback onAssist;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      color: colors.surfaceContainerLowest,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('人物与政权', style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  '在同一张世界档案中组织角色、势力与关系。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _ModeButton(
+            label: '卡片',
+            icon: Icons.dashboard_outlined,
+            selected: selectedIndex == 0,
+            onPressed: () => onSelected(0),
+          ),
+          _ModeButton(
+            label: '列表',
+            icon: Icons.view_list_outlined,
+            selected: selectedIndex == 1,
+            onPressed: () => onSelected(1),
+          ),
+          _ModeButton(
+            label: '关系图',
+            icon: Icons.hub_outlined,
+            selected: selectedIndex == 2,
+            onPressed: () => onSelected(2),
+          ),
+          const SizedBox(width: 10),
+          PopupMenuButton<String>(
+            tooltip: '更多实体操作',
+            onSelected: (value) {
+              switch (value) {
+                case 'type':
+                  onCreateType();
+                case 'relation':
+                  onCreateRelation?.call();
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'type', child: Text('管理实体类型')),
+              PopupMenuItem(
+                value: 'relation',
+                enabled: onCreateRelation != null,
+                child: const Text('新建关系'),
+              ),
+            ],
+            icon: const Icon(Icons.more_horiz),
+          ),
+          const SizedBox(width: 4),
+          PressableScale(
+            child: FilledButton.tonalIcon(
+              onPressed: onAssist,
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: const Text('AI 生成政权 / 角色'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PressableScale(
+            child: FilledButton.icon(
+              onPressed: onCreateEntity,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('新建实体'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 38),
+        foregroundColor: selected ? colors.primary : colors.onSurfaceVariant,
+        backgroundColor: selected
+            ? colors.primaryContainer
+            : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      icon: Icon(icon, size: 17),
+      label: Text(label),
+    );
+  }
+}
+
+class _EntityAuthoringSurface extends StatelessWidget {
+  const _EntityAuthoringSurface({
+    super.key,
+    required this.entities,
+    required this.typeMap,
+    required this.relations,
+    required this.selected,
+    required this.onSelected,
+    required this.onEdit,
+    required this.onEditRelation,
+    required this.onAssist,
+  });
+
+  final List<WorldEntityRecord> entities;
+  final Map<String, EntityTypeRecord> typeMap;
+  final List<RelationEdge> relations;
+  final WorldEntityRecord selected;
+  final ValueChanged<String> onSelected;
+  final VoidCallback onEdit;
+  final ValueChanged<RelationEdge> onEditRelation;
+  final ValueChanged<String> onAssist;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final selectedModel = entityFromRecord(selected);
+    final selectedType = typeMap[selected.typeId];
+    final selectedRelations = relations
+        .where(
+          (relation) =>
+              relation.sourceId == selected.id ||
+              relation.targetId == selected.id,
+        )
+        .toList(growable: false);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 240,
+          child: _EntityIndexPane(
+            entities: entities,
+            typeMap: typeMap,
+            selectedId: selected.id,
+            onSelected: onSelected,
+          ),
+        ),
+        VerticalDivider(color: colors.outlineVariant),
+        Expanded(
+          child: _EntityDocumentPane(
+            entity: selectedModel,
+            typeRecord: selectedType,
+            onEdit: onEdit,
+          ),
+        ),
+        VerticalDivider(color: colors.outlineVariant),
+        SizedBox(
+          width: 296,
+          child: _EntityContextPane(
+            entity: selectedModel,
+            entities: entities,
+            relations: selectedRelations,
+            onEditRelation: onEditRelation,
+            onAssist: onAssist,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EntityIndexPane extends StatelessWidget {
+  const _EntityIndexPane({
+    required this.entities,
+    required this.typeMap,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final List<WorldEntityRecord> entities;
+  final Map<String, EntityTypeRecord> typeMap;
+  final String selectedId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final grouped = <String, List<WorldEntityRecord>>{};
+    for (final entity in entities) {
+      final typeName = typeMap[entity.typeId]?.name ?? '未分类';
+      grouped.putIfAbsent(typeName, () => []).add(entity);
+    }
+    return ColoredBox(
+      color: colors.surfaceContainerLowest,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
+        children: [
+          for (final entry in grouped.entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      entry.key,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '${entry.value.length}',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final entity in entry.value)
+              _EntityIndexRow(
+                entity: entity,
+                selected: entity.id == selectedId,
+                onTap: () => onSelected(entity.id),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EntityIndexRow extends StatelessWidget {
+  const _EntityIndexRow({
+    required this.entity,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final WorldEntityRecord entity;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(7),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.easeOut,
+          constraints: const BoxConstraints(minHeight: 46),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? colors.primaryContainer : Colors.transparent,
+            border: Border(
+              left: BorderSide(
+                color: selected ? colors.primary : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  entity.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: selected
+                        ? colors.onPrimaryContainer
+                        : colors.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (selected)
+                Icon(Icons.hub_outlined, size: 15, color: colors.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EntityDocumentPane extends StatelessWidget {
+  const _EntityDocumentPane({
+    required this.entity,
+    required this.typeRecord,
+    required this.onEdit,
+  });
+
+  final WorldEntity entity;
+  final EntityTypeRecord? typeRecord;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final definition = typeRecord == null
+        ? null
+        : entityTypeFromRecord(typeRecord!);
+    final fieldLabels = {
+      for (final field in definition?.fields ?? const <EntityFieldDefinition>[])
+        field.key: field.label,
+    };
+    final valueEntries = entity.values.entries.toList(growable: false);
+    return ColoredBox(
+      color: colors.surface,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(38, 28, 38, 56),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      entity.name,
+                      style: Theme.of(context).textTheme.headlineLarge,
+                    ),
+                  ),
+                  Chip(
+                    avatar: const Icon(Icons.verified_outlined, size: 15),
+                    label: const Text('正式'),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: '编辑实体',
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.more_vert),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              _OpenDocumentSection(
+                title: '背景',
+                child: SelectableText(
+                  entity.summary.isEmpty
+                      ? '还没有背景描述。你可以亲自补充，或让 AI 生成一份待审核草稿。'
+                      : entity.summary,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: entity.summary.isEmpty
+                        ? colors.onSurfaceVariant
+                        : colors.onSurface,
+                  ),
+                ),
+              ),
+              if (entity.seat.goals.isNotEmpty)
+                _OpenDocumentSection(
+                  title: '目标',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final goal in entity.seat.goals)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 9),
+                                child: Container(
+                                  width: 4,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: colors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(goal)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              for (final entry in valueEntries)
+                _OpenDocumentSection(
+                  title: fieldLabels[entry.key] ?? entry.key,
+                  child: SelectableText(_formatEntityValue(entry.value)),
+                ),
+              if (entity.tags.isNotEmpty)
+                _OpenDocumentSection(
+                  title: '标签',
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in entity.tags) Chip(label: Text(tag)),
+                    ],
+                  ),
+                ),
+              if (valueEntries.isEmpty &&
+                  entity.seat.goals.isEmpty &&
+                  entity.tags.isEmpty)
+                _OpenDocumentSection(
+                  title: '档案状态',
+                  child: Text(
+                    '结构化字段尚未填写。编辑实体后，这里会按类型展示目标、立场、成员与其他资料。',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpenDocumentSection extends StatelessWidget {
+  const _OpenDocumentSection({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(bottom: 26),
+      margin: const EdgeInsets.only(bottom: 26),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _EntityContextPane extends StatefulWidget {
+  const _EntityContextPane({
+    required this.entity,
+    required this.entities,
+    required this.relations,
+    required this.onEditRelation,
+    required this.onAssist,
+  });
+
+  final WorldEntity entity;
+  final List<WorldEntityRecord> entities;
+  final List<RelationEdge> relations;
+  final ValueChanged<RelationEdge> onEditRelation;
+  final ValueChanged<String> onAssist;
+
+  @override
+  State<_EntityContextPane> createState() => _EntityContextPaneState();
+}
+
+class _EntityContextPaneState extends State<_EntityContextPane> {
+  late final TextEditingController _prompt;
+
+  @override
+  void initState() {
+    super.initState();
+    _prompt = TextEditingController(text: '补充成立背景与关键矛盾，保持与现有设定一致。');
+  }
+
+  @override
+  void didUpdateWidget(covariant _EntityContextPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entity.id != widget.entity.id) {
+      _prompt.text = '补充${widget.entity.name}的成立背景与关键矛盾，保持与现有设定一致。';
+    }
+  }
+
+  @override
+  void dispose() {
+    _prompt.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final entityNames = {
+      for (final entity in widget.entities) entity.id: entity.name,
+    };
+    return ColoredBox(
+      color: colors.surfaceContainerLowest,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '重要关系 ${widget.relations.length}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: '查看全部关系',
+                onPressed: () {},
+                icon: const Icon(Icons.arrow_outward, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (widget.relations.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                '还没有与这个实体相关的关系。',
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final relation in widget.relations.take(3))
+              _RelationContextRow(
+                relation: relation,
+                currentEntityId: widget.entity.id,
+                entityNames: entityNames,
+                onTap: () => widget.onEditRelation(relation),
+              ),
+          const SizedBox(height: 18),
+          Divider(color: colors.outlineVariant),
+          const SizedBox(height: 18),
+          Text('AI 助手 · 背景', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 2),
+          Text(
+            '仅参考当前世界设定',
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _prompt,
+            minLines: 4,
+            maxLines: 6,
+            maxLength: 240,
+            decoration: const InputDecoration(
+              hintText: '告诉 AI 想补充哪一部分…',
+              alignLabelWithHint: true,
+            ),
+          ),
+          const SizedBox(height: 8),
+          PressableScale(
+            child: FilledButton.icon(
+              onPressed: () => widget.onAssist(_prompt.text.trim()),
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: const Text('补写这一节'),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.shield_outlined,
+                size: 16,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'AI 不会直接修改正式内容',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RelationContextRow extends StatelessWidget {
+  const _RelationContextRow({
+    required this.relation,
+    required this.currentEntityId,
+    required this.entityNames,
+    required this.onTap,
+  });
+
+  final RelationEdge relation;
+  final String currentEntityId;
+  final Map<String, String> entityNames;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final otherId = relation.sourceId == currentEntityId
+        ? relation.targetId
+        : relation.sourceId;
+    final otherName = entityNames[otherId] ?? '未知实体';
+    final arrow = relation.sourceId == currentEntityId ? '→' : '←';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${widgetEntityName(currentEntityId, entityNames)} $arrow $otherName',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    relation.type,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Chip(
+              visualDensity: VisualDensity.compact,
+              label: Text(relation.type),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String widgetEntityName(String id, Map<String, String> names) =>
+    names[id] ?? '当前实体';
+
+class _PremiumEntityList extends StatelessWidget {
+  const _PremiumEntityList({
+    super.key,
+    required this.entities,
+    required this.typeMap,
+    required this.relations,
+    required this.onOpen,
+  });
+
+  final List<WorldEntityRecord> entities;
+  final Map<String, EntityTypeRecord> typeMap;
+  final List<RelationEdge> relations;
+  final ValueChanged<WorldEntityRecord> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      itemCount: entities.length,
+      separatorBuilder: (context, index) =>
+          Divider(color: colors.outlineVariant),
+      itemBuilder: (context, index) {
+        final record = entities[index];
+        final entity = entityFromRecord(record);
+        final relationCount = relations
+            .where(
+              (relation) =>
+                  relation.sourceId == record.id ||
+                  relation.targetId == record.id,
+            )
+            .length;
+        return ListTile(
+          minTileHeight: 68,
+          leading: CircleAvatar(
+            backgroundColor: colors.primaryContainer,
+            foregroundColor: colors.onPrimaryContainer,
+            child: Text(entity.name.characters.first),
+          ),
+          title: Text(entity.name),
+          subtitle: Text(
+            '${typeMap[record.typeId]?.name ?? '未知类型'} · $relationCount 条关系'
+            '${entity.summary.isEmpty ? '' : '\n${entity.summary}'}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => onOpen(record),
+        );
+      },
+    );
+  }
+}
+
+class _PremiumEntityEmpty extends StatelessWidget {
+  const _PremiumEntityEmpty({
+    super.key,
+    required this.hasTypes,
+    required this.onCreateType,
+    required this.onCreateEntity,
+  });
+
+  final bool hasTypes;
+  final VoidCallback onCreateType;
+  final VoidCallback onCreateEntity;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: FadeSlideIn(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.account_tree_outlined,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  hasTypes ? '创建第一个实体' : '先定义一种实体类型',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  hasTypes
+                      ? '实体可以是人物、组织、政权、国家，或任何由你定义的行动者。'
+                      : '类型决定实体拥有哪些字段；世界织机不会预设题材。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 22),
+                PressableScale(
+                  child: FilledButton.icon(
+                    onPressed: hasTypes ? onCreateEntity : onCreateType,
+                    icon: const Icon(Icons.add),
+                    label: Text(hasTypes ? '新建实体' : '创建实体类型'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _formatEntityValue(Object? value) {
+  if (value is Iterable<Object?>) return value.join('、');
+  if (value is bool) return value ? '是' : '否';
+  if (value == null) return '尚未填写';
+  return value.toString();
 }
 
 class _DraftField {

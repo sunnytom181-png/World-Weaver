@@ -5,16 +5,19 @@ import '../data/app_database.dart';
 import '../simulation/model_request_coordinator.dart';
 import '../state/providers.dart';
 import '../worldbuilding/worldbuilding_assistant.dart';
+import 'motion.dart';
 
 class WorldbuildingAssistantDialog extends ConsumerStatefulWidget {
   const WorldbuildingAssistantDialog({
     super.key,
     required this.projectId,
     this.initialFocus = WorldbuildingFocus.mixed,
+    this.initialBrief = '',
   });
 
   final String projectId;
   final WorldbuildingFocus initialFocus;
+  final String initialBrief;
 
   @override
   ConsumerState<WorldbuildingAssistantDialog> createState() =>
@@ -23,7 +26,7 @@ class WorldbuildingAssistantDialog extends ConsumerStatefulWidget {
 
 class _WorldbuildingAssistantDialogState
     extends ConsumerState<WorldbuildingAssistantDialog> {
-  final _brief = TextEditingController();
+  late final TextEditingController _brief;
   String? _profileId;
   late WorldbuildingFocus _focus;
   WorldbuildingProposal? _proposal;
@@ -39,6 +42,7 @@ class _WorldbuildingAssistantDialogState
   void initState() {
     super.initState();
     _focus = widget.initialFocus;
+    _brief = TextEditingController(text: widget.initialBrief);
   }
 
   @override
@@ -57,7 +61,12 @@ class _WorldbuildingAssistantDialogState
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: profiles.when(
-            data: (items) => _buildContent(context, items),
+            data: (items) => SoftSwap(
+              child: KeyedSubtree(
+                key: ValueKey(_proposal == null ? 'brief' : 'proposal'),
+                child: _buildContent(context, items),
+              ),
+            ),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stackTrace) => Center(child: Text(error.toString())),
           ),

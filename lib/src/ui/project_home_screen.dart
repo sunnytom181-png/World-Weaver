@@ -198,6 +198,9 @@ class _Hero extends StatelessWidget {
                     order: const NumericFocusOrder(3),
                     child: FilledButton.tonalIcon(
                       onPressed: onSettings,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
                       icon: const Icon(Icons.settings_outlined),
                       label: const Text('设置'),
                     ),
@@ -227,6 +230,9 @@ class _Hero extends StatelessWidget {
                     order: const NumericFocusOrder(1),
                     child: FilledButton.icon(
                       onPressed: onCreate,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
                       icon: const Icon(Icons.add),
                       label: const Text('新建空白世界'),
                     ),
@@ -235,6 +241,9 @@ class _Hero extends StatelessWidget {
                     order: const NumericFocusOrder(2),
                     child: OutlinedButton.icon(
                       onPressed: onImport,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
                       icon: const Icon(Icons.file_open_outlined),
                       label: const Text('导入 .worldsim'),
                     ),
@@ -388,6 +397,7 @@ class _EmptyState extends StatelessWidget {
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: onCreate,
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   icon: const Icon(Icons.add),
                   label: const Text('创建第一个世界'),
                 ),
