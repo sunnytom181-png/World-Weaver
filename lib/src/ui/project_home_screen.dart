@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../state/providers.dart';
+import 'model_provider_settings_dialog.dart';
 import 'project_transfer.dart';
 
 class ProjectHomeScreen extends ConsumerWidget {
@@ -21,6 +22,10 @@ class ProjectHomeScreen extends ConsumerWidget {
               child: _Hero(
                 onCreate: () => _create(context, ref),
                 onImport: () => _import(context, ref),
+                onSettings: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => const ModelProviderSettingsDialog(),
+                ),
               ),
             ),
             SliverPadding(
@@ -153,10 +158,15 @@ class ProjectHomeScreen extends ConsumerWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.onCreate, required this.onImport});
+  const _Hero({
+    required this.onCreate,
+    required this.onImport,
+    required this.onSettings,
+  });
 
   final VoidCallback onCreate;
   final VoidCallback onImport;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -165,56 +175,74 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    borderRadius: BorderRadius.circular(13),
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(Icons.hub_outlined, color: colors.onPrimary),
                   ),
-                  child: Icon(Icons.hub_outlined, color: colors.onPrimary),
-                ),
-                const SizedBox(width: 12),
-                Text('世界织机', style: Theme.of(context).textTheme.titleLarge),
-              ],
-            ),
-            const SizedBox(height: 46),
-            Text(
-              '创造一个世界，\n让其中的意志开始行动。',
-              style: Theme.of(context).textTheme.displaySmall,
-              semanticsLabel: '创造一个世界，让其中的意志开始行动。',
-            ),
-            const SizedBox(height: 18),
-            Text(
-              '从空白设定开始，把人物、组织或国家交给不同 AI。'
-              '你可以观察、裁定，也可以随时亲自接管。',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
-            ),
-            const SizedBox(height: 26),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                FilledButton.icon(
-                  onPressed: onCreate,
-                  icon: const Icon(Icons.add),
-                  label: const Text('新建空白世界'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onImport,
-                  icon: const Icon(Icons.file_open_outlined),
-                  label: const Text('导入 .worldsim'),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 12),
+                  Text('世界织机', style: Theme.of(context).textTheme.titleLarge),
+                  const Spacer(),
+                  FocusTraversalOrder(
+                    order: const NumericFocusOrder(3),
+                    child: FilledButton.tonalIcon(
+                      onPressed: onSettings,
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('设置'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 46),
+              Text(
+                '创造一个世界，\n让其中的意志开始行动。',
+                style: Theme.of(context).textTheme.displaySmall,
+                semanticsLabel: '创造一个世界，让其中的意志开始行动。',
+              ),
+              const SizedBox(height: 18),
+              Text(
+                '从空白设定开始，把人物、组织或国家交给不同 AI。'
+                '你可以观察、裁定，也可以随时亲自接管。',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 26),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FocusTraversalOrder(
+                    order: const NumericFocusOrder(1),
+                    child: FilledButton.icon(
+                      onPressed: onCreate,
+                      icon: const Icon(Icons.add),
+                      label: const Text('新建空白世界'),
+                    ),
+                  ),
+                  FocusTraversalOrder(
+                    order: const NumericFocusOrder(2),
+                    child: OutlinedButton.icon(
+                      onPressed: onImport,
+                      icon: const Icon(Icons.file_open_outlined),
+                      label: const Text('导入 .worldsim'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

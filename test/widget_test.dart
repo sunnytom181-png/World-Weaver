@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/app.dart';
 import 'package:world_weaver/src/data/app_database.dart';
+import 'package:world_weaver/src/models/credential_store.dart';
 import 'package:world_weaver/src/state/providers.dart';
 import 'package:world_weaver/src/ui/app_theme.dart';
 import 'package:world_weaver/src/ui/project_home_screen.dart';
@@ -24,6 +25,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('世界织机'), findsOneWidget);
+    expect(find.text('设置'), findsOneWidget);
     expect(find.text('新建空白世界'), findsOneWidget);
     expect(find.text('三步开始'), findsOneWidget);
     expect(find.text('创建第一个世界'), findsOneWidget);
@@ -35,7 +37,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    for (final label in const ['新建空白世界', '导入 .worldsim', '创建第一个世界']) {
+    for (final label in const ['设置', '新建空白世界', '导入 .worldsim', '创建第一个世界']) {
       final target = find.ancestor(
         of: find.text(label),
         matching: find.byWidgetPredicate(
@@ -45,6 +47,67 @@ void main() {
       expect(target, findsOneWidget);
       expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
     }
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('全局设置'), findsOneWidget);
+    expect(find.text('模型服务'), findsOneWidget);
+    expect(find.textContaining('尚未添加模型服务'), findsOneWidget);
+    expect(find.textContaining('密钥不会进入世界数据库'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('home settings stores provider secrets outside the database', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final credentials = MemoryCredentialStore();
+    addTearDown(database.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          credentialStoreProvider.overrideWithValue(credentials),
+        ],
+        child: const WorldWeaverApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加模型服务'));
+    await tester.pumpAndSettle();
+
+    Finder field(String label) => find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
+    );
+    await tester.enterText(field('默认模型或接入点 ID'), 'test-model');
+    await tester.enterText(field('API 密钥'), 'test-api-key');
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 5),
+    );
+
+    final profiles = (await tester.runAsync(
+      () => database.watchProviderProfiles().first,
+    ))!;
+    expect(profiles, hasLength(1));
+    expect(profiles.single.defaultModel, 'test-model');
+    expect(profiles.single.credentialAlias, isNotNull);
+    expect(profiles.single.settingsJson, isNot(contains('test-api-key')));
+    expect(
+      await credentials.read(profiles.single.credentialAlias!),
+      'test-api-key',
+    );
+    expect(find.textContaining('OpenAI · test-model'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

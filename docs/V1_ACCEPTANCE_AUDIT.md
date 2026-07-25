@@ -14,7 +14,7 @@ flutter analyze
 flutter test
 ```
 
-最近一次完整门禁结果：格式检查零差异、静态分析零问题、98 项测试全部通过，并成功生成 Windows Release 应用。
+最近一次完整门禁结果：格式检查零差异、静态分析零问题、99 项测试全部通过，并成功生成 Windows Release 应用。
 
 ## 端到端剧本证据
 

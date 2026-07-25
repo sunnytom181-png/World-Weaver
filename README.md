@@ -42,7 +42,7 @@ flutter run -d macos
 
 ## 应用内接入模型 API
 
-进入世界后打开“控制”页，在“模型服务”中选择“添加”，然后选择 OpenAI、Anthropic、Gemini、DeepSeek、通义千问、豆包、智谱、Moonshot、OpenRouter、Ollama 或自定义 OpenAI 兼容服务。填写服务商要求的默认模型和 API 密钥，保存后使用“测试连接”验证。
+可直接在首页右上角打开“设置”，也可进入世界后在“控制”页找到“模型服务”。选择“添加模型服务”，然后选择 OpenAI、Anthropic、Gemini、DeepSeek、通义千问、豆包、智谱、Moonshot、OpenRouter、Ollama 或自定义 OpenAI 兼容服务。填写服务商要求的默认模型和 API 密钥，保存后使用“测试连接”验证。
 
 API 密钥和自定义请求头值只保存在系统安全存储中。配置成功后，可从“世界”页选择“AI 协助”生成背景，也可从“实体”页选择“AI 生成政权 / 角色”。AI 输出必须经用户逐项勾选才会写入；新生成的政权和角色带有 `AI草稿` 标签并默认暂停，不会自行参与推演。
 
