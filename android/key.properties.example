@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties and replace every placeholder.
+# android/key.properties and *.jks files are ignored by Git.
+storeFile=../keystore/world-weaver-upload.jks
+storePassword=replace-with-upload-keystore-password
+keyAlias=upload
+keyPassword=replace-with-upload-key-password

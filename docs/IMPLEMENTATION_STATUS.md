@@ -6,7 +6,7 @@
 
 ## M0 工程和工具链：部分完成
 
-已完成 Flutter 多平台骨架、静态分析、自动测试与 CI 配置。当前开发机可使用 Flutter 3.44.8，但没有完整 Xcode、CocoaPods、JDK 17 与 Android SDK cmdline-tools，Windows 也尚未启用插件构建所需的 Developer Mode 符号链接，因此本机原生包尚不能构建。
+已完成 Flutter 多平台骨架、静态分析、自动测试与 CI 配置。当前开发机可使用 Flutter 3.44.8，但没有完整 Xcode、CocoaPods、JDK 17 与 Android SDK cmdline-tools；Windows 也缺少 Visual Studio 的 Desktop development with C++ 工具链，并尚未启用插件构建所需的 Developer Mode 符号链接，因此本机原生包尚不能构建。
 
 ## M1 领域模型与本地存储：完成
 
@@ -46,10 +46,12 @@
 
 新手引导现从空项目首页给出“创建世界、补充设定与实体、开始推演”三步路线，新建世界进入工作台后继续提示下一项具体任务；无需先配置模型。创建表单具有明确校验和键盘入口，项目读取失败可重新尝试。界面已统一 48px 主要触控目标、纯图标说明、系统字体、屏幕阅读器合并标签和可增长的应用栏/底部导航；首页与世界工作台均通过 390×844、200% 字号无溢出测试，浅色和深色主题关键文字达到 4.5:1 对比度。自动证据与原生人工检查表见 `docs/ACCESSIBILITY_QA.md`。
 
-尚未完成真实安装包上的 TalkBack、VoiceOver、Narrator、逐屏截图和全流程焦点审计，也未完成签名、TestFlight、APK/AAB、macOS 和 Windows 发布包；这些工作受当前原生工具链缺失阻塞。
+Beta 构建边界现已固化：Android release 缺少完整上传证书时会明确失败，不再使用调试签名；手动 GitHub Actions 工作流先执行格式、分析和完整测试，再生成真实上传证书签名的 APK/AAB、iOS 无签名编译检查，以及未签名的 macOS/Windows 内部测试产物。证书和密码只从 `beta` environment secrets 或被 Git 忽略的本机配置读取。平台产物的能力边界、凭据名称和人工门禁见 `docs/BETA_RELEASE.md`。
+
+尚未完成真实候选安装包上的 TalkBack、VoiceOver、Narrator、逐屏截图和全流程焦点审计；也尚未在具备外部签名凭据的环境中实际运行产物工作流，完成 TestFlight 上传、Android 真机验收、macOS 签名/公证和 Windows 签名/安装器验收。这些工作受当前原生工具链和发布方凭据缺失阻塞。
 
 ## 下一实现顺序
 
-1. 完成无障碍、动态字体与新手引导。
-2. 补齐原生工具链，输出并验证 Beta 安装包。
+1. 在真实候选安装包上完成读屏、逐屏截图和全流程焦点审计。
+2. 配置受保护的发布凭据，运行产物工作流并验证各平台 Beta 安装包。
 3. 按端到端验收剧本完成跨里程碑终审。

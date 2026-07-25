@@ -18,10 +18,12 @@
 - 可检索、可回放、可迁移的公开阶段摘要，以及进入席位上下文的长期记忆
 - 宏观回合推进、人物场景锚定且不重复推进的逻辑世界时间
 - 真实状态、公开叙事、席位认知三层信息边界
-- 不可变事件历史、嵌套分支，以及实体、世界文档、类型、关系、规则、席位与主持权的分支状态回放
+- 不可变事件历史、嵌套分支、分支状态回放与双分支可视化比较
+- 可审计、可搜索、可随存档迁移的资源附件
 - Argon2id + AES-256-GCM 加密的 `.worldsim` 导入导出
+- 空世界三步引导、键盘操作、200% 动态字号布局与无障碍自动检查
 
-详细完成度与下一步见 [实施状态](docs/IMPLEMENTATION_STATUS.md)。
+详细完成度与下一步见 [实施状态](docs/IMPLEMENTATION_STATUS.md)。构建候选安装包前请先阅读 [Beta 发布清单](docs/BETA_RELEASE.md) 与 [无障碍验收清单](docs/ACCESSIBILITY_QA.md)。
 
 ## 本地开发
 
@@ -46,8 +48,10 @@ flutter run -d macos
 - 模型价格由用户按实际服务合同维护，只保存在本机；费用是估算值，最终以服务商账单为准。
 - 自动运行在请求前保守预留预算；暂停会取消尚未完成的流式草稿，未完成输出不会提交。
 - `.worldsim` 会加密完整项目快照；导入总是创建新项目，不覆盖或自动合并现有项目。
+- 附件二进制内容随 `.worldsim` 加密迁移，并在导入时校验大小、哈希和对象引用。
 - 导出前会清除模型配置中的凭据别名和备用凭据引用。
 - 错误口令、密文篡改、危险压缩路径、超限 KDF 参数和过大项目会被拒绝。
+- Android release 缺少真实上传证书时会明确失败，不会回退到调试签名。
 
 ## 代码结构
 
@@ -63,4 +67,4 @@ test/                 数据、分支、规则、隔离、网关与归档测试
 
 ## 当前机器的构建限制
 
-`flutter analyze` 与 `flutter test` 可运行。原生 macOS/iOS 构建仍需安装完整 Xcode；Android 构建仍需 JDK 17、Android SDK cmdline-tools/Android Studio。CI 会在具备工具链的托管环境中执行分析与测试。
+`flutter analyze` 与 `flutter test` 可运行。原生 macOS/iOS 构建仍需完整 Xcode；Android 构建仍需 JDK 17、Android SDK cmdline-tools/Android Studio；本机 Windows 构建还缺 Visual Studio 的 Desktop development with C++ 工具链，且插件符号链接需要 Developer Mode。CI 会在具备工具链的托管环境中执行分析、测试和手动触发的 Beta 产物构建。

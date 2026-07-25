@@ -61,11 +61,7 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
   }) async {
     final cancelToken = requestId == null ? null : tokenFor(requestId);
     try {
-      return await dio.get<T>(
-        url,
-        options: options,
-        cancelToken: cancelToken,
-      );
+      return await dio.get<T>(url, options: options, cancelToken: cancelToken);
     } finally {
       if (requestId != null) finish(requestId);
     }

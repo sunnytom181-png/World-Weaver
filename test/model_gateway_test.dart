@@ -129,8 +129,9 @@ class _FakeAdapter extends HttpModelProviderBase {
   ProviderProtocol get protocol => ProviderProtocol.openAiCompatible;
 
   @override
-  Future<List<String>> listModels({String? requestId}) async =>
-      const ['fake-model'];
+  Future<List<String>> listModels({String? requestId}) async => const [
+    'fake-model',
+  ];
 
   @override
   Stream<ModelDelta> streamText(ModelRequest request) async* {
