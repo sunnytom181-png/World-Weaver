@@ -319,6 +319,7 @@ class EntitiesPage extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
+                            tooltip: '移除字段',
                             onPressed: fields.length == 1
                                 ? null
                                 : () {

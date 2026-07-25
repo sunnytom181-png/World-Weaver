@@ -485,6 +485,7 @@ class ControlPage extends ConsumerWidget {
                       decoration: InputDecoration(
                         labelText: 'API 密钥',
                         suffixIcon: IconButton(
+                          tooltip: obscure ? '显示 API 密钥' : '隐藏 API 密钥',
                           onPressed: () {
                             setDialogState(() => obscure = !obscure);
                           },

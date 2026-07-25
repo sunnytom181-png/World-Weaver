@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 abstract final class AppTheme {
   static const _ink = Color(0xFF1C2331);
   static const _paper = Color(0xFFF7F3EB);
-  static const _copper = Color(0xFFB8663B);
+  static const _copper = Color(0xFF9D4C27);
   static const _sage = Color(0xFF5B7465);
 
   static ThemeData light() {
@@ -44,7 +44,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
-      fontFamily: 'SF Pro Text',
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       textTheme: const TextTheme(
         displaySmall: TextStyle(
           fontSize: 34,
@@ -95,6 +95,19 @@ abstract final class AppTheme {
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      tooltipTheme: const TooltipThemeData(
+        waitDuration: Duration(milliseconds: 350),
+        showDuration: Duration(seconds: 4),
       ),
       dialogTheme: DialogThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

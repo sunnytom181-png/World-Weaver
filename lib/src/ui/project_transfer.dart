@@ -165,6 +165,7 @@ abstract final class ProjectTransfer {
                     errorText: errorText,
                     helperText: confirmPassword ? '至少 8 个字符；请妥善保存。' : null,
                     suffixIcon: IconButton(
+                      tooltip: obscure ? '显示口令' : '隐藏口令',
                       onPressed: () {
                         setDialogState(() => obscure = !obscure);
                       },

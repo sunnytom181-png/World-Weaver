@@ -73,6 +73,7 @@ class _WorldbuildingAssistantDialogState
               ),
             ),
             IconButton(
+              tooltip: '关闭',
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
@@ -166,6 +167,7 @@ class _WorldbuildingAssistantDialogState
               ),
             ),
             IconButton(
+              tooltip: '关闭',
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),

@@ -74,28 +74,39 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final activeOperations =
         ref.watch(activeModelOperationsProvider).value ?? const [];
     final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64 + ((textScale - 1).clamp(0, 1.2) * 20),
         leading: IconButton(
           tooltip: '返回项目列表',
           onPressed: () => context.go('/'),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: project.when(
-          data: (value) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value?.name ?? '世界工作台'),
-              Text(
-                destinations[selectedIndex].label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+        title: Semantics(
+          header: true,
+          child: project.when(
+            data: (value) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value?.name ?? '世界工作台',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+                Text(
+                  destinations[selectedIndex].label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            loading: () => const Text('正在打开世界…'),
+            error: (error, stackTrace) => const Text('世界工作台'),
           ),
-          loading: () => const Text('正在打开世界…'),
-          error: (error, stackTrace) => const Text('世界工作台'),
         ),
         actions: [
           if (!immersive)
@@ -178,6 +189,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
+              height: 80 + ((textScale - 1).clamp(0, 1.2) * 24),
               selectedIndex: selectedIndex,
               onDestinationSelected: (value) {
                 setState(() => _index = value);

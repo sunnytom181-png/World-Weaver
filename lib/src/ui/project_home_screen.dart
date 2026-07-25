@@ -12,6 +12,7 @@ class ProjectHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(projectsProvider);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
@@ -32,13 +33,12 @@ class ProjectHomeScreen extends ConsumerWidget {
                     );
                   }
                   return SliverGrid.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 420,
-                          mainAxisExtent: 220,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 420,
+                      mainAxisExtent: 220 + ((textScale - 1).clamp(0, 2) * 72),
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                    ),
                     itemCount: items.length,
                     itemBuilder: (context, index) {
                       final project = items[index];
@@ -51,16 +51,22 @@ class ProjectHomeScreen extends ConsumerWidget {
                     },
                   );
                 },
-                loading: () => const SliverToBoxAdapter(
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(48),
-                      child: CircularProgressIndicator(),
+                loading: () => SliverToBoxAdapter(
+                  child: Semantics(
+                    liveRegion: true,
+                    label: '正在读取本地世界',
+                    child: const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(48),
+                        child: CircularProgressIndicator(),
+                      ),
                     ),
                   ),
                 ),
                 error: (error, stackTrace) => SliverToBoxAdapter(
-                  child: _ErrorCard(message: error.toString()),
+                  child: _ErrorCard(
+                    onRetry: () => ref.invalidate(projectsProvider),
+                  ),
                 ),
               ),
             ),
@@ -73,34 +79,42 @@ class ProjectHomeScreen extends ConsumerWidget {
   Future<void> _create(BuildContext context, WidgetRef ref) async {
     final nameController = TextEditingController();
     final descriptionController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('创建空白世界'),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: '世界名称',
-                  hintText: '例如：群星坠落之后',
+        scrollable: true,
+        content: Form(
+          key: formKey,
+          child: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameController,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: '世界名称',
+                    hintText: '例如：群星坠落之后',
+                  ),
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? '请输入世界名称' : null,
                 ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: descriptionController,
-                minLines: 3,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: '一句话构想（可留空）',
-                  hintText: '这里只是起点，之后可让 AI 辅助展开。',
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: descriptionController,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: '一句话构想（可留空）',
+                    hintText: '这里只是起点，之后可让 AI 辅助展开。',
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         actions: [
@@ -110,7 +124,7 @@ class ProjectHomeScreen extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () {
-              if (nameController.text.trim().isNotEmpty) {
+              if (formKey.currentState?.validate() ?? false) {
                 Navigator.pop(dialogContext, true);
               }
             },
@@ -119,13 +133,14 @@ class ProjectHomeScreen extends ConsumerWidget {
         ],
       ),
     );
+    final name = nameController.text.trim();
+    final description = descriptionController.text.trim();
+    nameController.dispose();
+    descriptionController.dispose();
     if (result != true || !context.mounted) return;
     final projectId = await ref
         .read(databaseProvider)
-        .createProject(
-          name: nameController.text.trim(),
-          description: descriptionController.text.trim(),
-        );
+        .createProject(name: name, description: description);
     if (context.mounted) context.go('/world/$projectId');
   }
 
@@ -172,6 +187,7 @@ class _Hero extends StatelessWidget {
             Text(
               '创造一个世界，\n让其中的意志开始行动。',
               style: Theme.of(context).textTheme.displaySmall,
+              semanticsLabel: '创造一个世界，让其中的意志开始行动。',
             ),
             const SizedBox(height: 18),
             Text(
@@ -221,44 +237,54 @@ class _ProjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final descriptionLabel = description.isEmpty ? '一个尚待书写的世界。' : description;
+    final updatedLabel =
+        '更新于 ${DateFormat('MM月dd日 HH:mm').format(updatedAt.toLocal())}';
+    return Semantics(
+      button: true,
+      label: '打开世界：$name。$descriptionLabel。$updatedLabel',
+      hint: '按回车键打开世界工作台',
+      child: ExcludeSemantics(
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.public, color: colors.primary),
+                  Row(
+                    children: [
+                      Icon(Icons.public, color: colors.primary),
+                      const Spacer(),
+                      Icon(Icons.arrow_outward, color: colors.onSurfaceVariant),
+                    ],
+                  ),
                   const Spacer(),
-                  Icon(Icons.arrow_outward, color: colors.onSurfaceVariant),
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    descriptionLabel,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    updatedLabel,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
-              const Spacer(),
-              Text(
-                name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                description.isEmpty ? '一个尚待书写的世界。' : description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: colors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                '更新于 ${DateFormat('MM月dd日 HH:mm').format(updatedAt.toLocal())}',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -273,27 +299,116 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(28),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked =
+                constraints.maxWidth < 760 ||
+                MediaQuery.textScalerOf(context).scale(1) > 1.35;
+            const steps = [
+              _GuideStep(
+                number: 1,
+                title: '写下一句话',
+                body: '先创建空白世界；题材、时代和尺度都不受限制。',
+              ),
+              _GuideStep(
+                number: 2,
+                title: '补充设定与实体',
+                body: '建立人物、组织、国家和规则，再决定哪些交给 AI。',
+              ),
+              _GuideStep(
+                number: 3,
+                title: '开始推演',
+                body: '运行场景或回合；需要时可随时暂停、裁定或亲自接管。',
+              ),
+            ];
+            final guide = stacked
+                ? Column(
+                    children: [
+                      for (final step in steps) ...[step, SizedBox(height: 16)],
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var index = 0; index < steps.length; index++) ...[
+                        Expanded(child: steps[index]),
+                        if (index < steps.length - 1) SizedBox(width: 20),
+                      ],
+                    ],
+                  );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    '三步开始',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '不用先配置模型。先把世界骨架搭起来，之后再逐个启用 AI 席位。',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 24),
+                guide,
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: onCreate,
+                  icon: const Icon(Icons.add),
+                  label: const Text('创建第一个世界'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideStep extends StatelessWidget {
+  const _GuideStep({
+    required this.number,
+    required this.title,
+    required this.body,
+  });
+
+  final int number;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '第 $number 步，$title。$body',
+      child: ExcludeSemantics(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.auto_stories_outlined, size: 38),
-            const SizedBox(width: 20),
-            const Expanded(
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.primaryContainer,
+              foregroundColor: colors.onPrimaryContainer,
+              child: Text('$number'),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '还没有世界',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: 4),
-                  Text('创建一个空白项目；所有主题、实体和规则都由你决定。'),
+                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(body, style: TextStyle(color: colors.onSurfaceVariant)),
                 ],
               ),
             ),
-            TextButton(onPressed: onCreate, child: const Text('开始')),
           ],
         ),
       ),
@@ -302,16 +417,32 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.message});
+  const _ErrorCard({required this.onRetry});
 
-  final String message;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text('无法读取本地项目：$message'),
+    return Semantics(
+      liveRegion: true,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Icon(Icons.error_outline),
+              const Text('暂时无法读取本地项目。数据没有被删除，请重试。'),
+              FilledButton.tonalIcon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: const Text('重新读取'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

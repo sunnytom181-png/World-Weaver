@@ -24,6 +24,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
   @override
   Widget build(BuildContext context) {
     final documents = ref.watch(canonDocumentsProvider(widget.projectId));
+    final entities = ref.watch(entitiesProvider(widget.projectId));
     return documents.when(
       data: (items) {
         final selectedId = items.any((item) => item.id == _selectedId)
@@ -33,25 +34,65 @@ class _WorldPageState extends ConsumerState<WorldPage> {
             .where((item) => item.id == selectedId)
             .firstOrNull;
         final isWide = MediaQuery.sizeOf(context).width >= 760;
+        final largeTextMobile =
+            !isWide && MediaQuery.textScalerOf(context).scale(1) > 1.5;
+        void selectDocument(String id) {
+          setState(() => _selectedId = id);
+        }
+
+        final header = _PageHeader(
+          onAdd: () => _editDocument(context, null),
+          onAssist: () => _showAssistant(context),
+          onAttachments: () => showDialog<void>(
+            context: context,
+            builder: (context) =>
+                AttachmentLibraryDialog(projectId: widget.projectId),
+          ),
+          onRules: () => showDialog<void>(
+            context: context,
+            builder: (context) => RuleStudioDialog(projectId: widget.projectId),
+          ),
+        );
+        final viewer = _DocumentViewer(
+          document: selected,
+          onEdit: selected == null
+              ? null
+              : () => _editDocument(context, selected),
+        );
+        final showGuide = entities.value?.isEmpty ?? false;
+        if (largeTextMobile) {
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              header,
+              if (showGuide) ...[
+                const SizedBox(height: 12),
+                const _WorldGettingStartedCard(),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 88,
+                child: _DocumentChips(
+                  documents: items,
+                  selectedId: selectedId,
+                  onSelected: selectDocument,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(height: 420, child: viewer),
+            ],
+          );
+        }
         return Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _PageHeader(
-                onAdd: () => _editDocument(context, null),
-                onAssist: () => _showAssistant(context),
-                onAttachments: () => showDialog<void>(
-                  context: context,
-                  builder: (context) =>
-                      AttachmentLibraryDialog(projectId: widget.projectId),
-                ),
-                onRules: () => showDialog<void>(
-                  context: context,
-                  builder: (context) =>
-                      RuleStudioDialog(projectId: widget.projectId),
-                ),
-              ),
+              header,
+              if (showGuide) ...[
+                const SizedBox(height: 12),
+                const _WorldGettingStartedCard(),
+              ],
               const SizedBox(height: 18),
               Expanded(
                 child: isWide
@@ -62,20 +103,11 @@ class _WorldPageState extends ConsumerState<WorldPage> {
                             child: _DocumentList(
                               documents: items,
                               selectedId: selectedId,
-                              onSelected: (id) {
-                                setState(() => _selectedId = id);
-                              },
+                              onSelected: selectDocument,
                             ),
                           ),
                           const SizedBox(width: 16),
-                          Expanded(
-                            child: _DocumentViewer(
-                              document: selected,
-                              onEdit: selected == null
-                                  ? null
-                                  : () => _editDocument(context, selected),
-                            ),
-                          ),
+                          Expanded(child: viewer),
                         ],
                       )
                     : Column(
@@ -85,20 +117,11 @@ class _WorldPageState extends ConsumerState<WorldPage> {
                             child: _DocumentChips(
                               documents: items,
                               selectedId: selectedId,
-                              onSelected: (id) {
-                                setState(() => _selectedId = id);
-                              },
+                              onSelected: selectDocument,
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Expanded(
-                            child: _DocumentViewer(
-                              document: selected,
-                              onEdit: selected == null
-                                  ? null
-                                  : () => _editDocument(context, selected),
-                            ),
-                          ),
+                          Expanded(child: viewer),
                         ],
                       ),
               ),
@@ -217,6 +240,55 @@ class _WorldPageState extends ConsumerState<WorldPage> {
   }
 }
 
+class _WorldGettingStartedCard extends StatelessWidget {
+  const _WorldGettingStartedCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      label: '新手下一步。先编辑世界概览，再到实体页建立第一个行动者，最后从推演页开始场景或宏观回合。',
+      child: ExcludeSemantics(
+        child: Card(
+          color: colors.secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.route_outlined, color: colors.onSecondaryContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '下一步：建立第一个行动者',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: colors.onSecondaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '先编辑默认的“世界概览”，再到“实体”页建立人物、组织或国家；'
+                        '准备好后从“推演”页开始场景或宏观回合。',
+                        style: TextStyle(color: colors.onSecondaryContainer),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PageHeader extends StatelessWidget {
   const _PageHeader({
     required this.onAdd,
@@ -232,48 +304,80 @@ class _PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: MediaQuery.sizeOf(context).width >= 650 ? 420 : 260,
-          child: Column(
+        Semantics(
+          header: true,
+          child: Text(
+            '世界设定',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '只有标记为“正式”的内容会进入 AI 的世界上下文。',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final actions = <Widget>[
+      FilledButton.tonalIcon(
+        onPressed: onAssist,
+        icon: const Icon(Icons.auto_awesome),
+        label: const Text('AI 协助'),
+      ),
+      FilledButton.tonalIcon(
+        onPressed: onRules,
+        icon: const Icon(Icons.rule_outlined),
+        label: const Text('规则工作室'),
+      ),
+      FilledButton.tonalIcon(
+        onPressed: onAttachments,
+        icon: const Icon(Icons.attach_file),
+        label: const Text('资源附件'),
+      ),
+      FilledButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.note_add_outlined),
+        label: const Text('新建文档'),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 650;
+        if (compact) {
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('世界设定', style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 4),
-              Text(
-                '只有标记为“正式”的内容会进入 AI 的世界上下文。',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              title,
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var index = 0; index < actions.length; index++) ...[
+                      actions[index],
+                      if (index < actions.length - 1) const SizedBox(width: 8),
+                    ],
+                  ],
                 ),
               ),
             ],
-          ),
-        ),
-        FilledButton.tonalIcon(
-          onPressed: onAssist,
-          icon: const Icon(Icons.auto_awesome),
-          label: const Text('AI 协助'),
-        ),
-        FilledButton.tonalIcon(
-          onPressed: onRules,
-          icon: const Icon(Icons.rule_outlined),
-          label: const Text('规则工作室'),
-        ),
-        FilledButton.tonalIcon(
-          onPressed: onAttachments,
-          icon: const Icon(Icons.attach_file),
-          label: const Text('资源附件'),
-        ),
-        FilledButton.icon(
-          onPressed: onAdd,
-          icon: const Icon(Icons.note_add_outlined),
-          label: const Text('新建文档'),
-        ),
-      ],
+          );
+        }
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(width: 420, child: title),
+            ...actions,
+          ],
+        );
+      },
     );
   }
 }
