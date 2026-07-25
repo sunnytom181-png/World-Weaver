@@ -7084,6 +7084,2714 @@ class CheckpointRecordsCompanion extends UpdateCompanion<CheckpointRecord> {
   }
 }
 
+class $ModelPriceRecordsTable extends ModelPriceRecords
+    with TableInfo<$ModelPriceRecordsTable, ModelPriceRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ModelPriceRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerProfileIdMeta = const VerificationMeta(
+    'providerProfileId',
+  );
+  @override
+  late final GeneratedColumn<String> providerProfileId =
+      GeneratedColumn<String>(
+        'provider_profile_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _inputUsdPerMillionMeta =
+      const VerificationMeta('inputUsdPerMillion');
+  @override
+  late final GeneratedColumn<double> inputUsdPerMillion =
+      GeneratedColumn<double>(
+        'input_usd_per_million',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _outputUsdPerMillionMeta =
+      const VerificationMeta('outputUsdPerMillion');
+  @override
+  late final GeneratedColumn<double> outputUsdPerMillion =
+      GeneratedColumn<double>(
+        'output_usd_per_million',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _sourceLabelMeta = const VerificationMeta(
+    'sourceLabel',
+  );
+  @override
+  late final GeneratedColumn<String> sourceLabel = GeneratedColumn<String>(
+    'source_label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    providerProfileId,
+    model,
+    inputUsdPerMillion,
+    outputUsdPerMillion,
+    sourceLabel,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'model_price_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ModelPriceRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('provider_profile_id')) {
+      context.handle(
+        _providerProfileIdMeta,
+        providerProfileId.isAcceptableOrUnknown(
+          data['provider_profile_id']!,
+          _providerProfileIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_providerProfileIdMeta);
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelMeta);
+    }
+    if (data.containsKey('input_usd_per_million')) {
+      context.handle(
+        _inputUsdPerMillionMeta,
+        inputUsdPerMillion.isAcceptableOrUnknown(
+          data['input_usd_per_million']!,
+          _inputUsdPerMillionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_inputUsdPerMillionMeta);
+    }
+    if (data.containsKey('output_usd_per_million')) {
+      context.handle(
+        _outputUsdPerMillionMeta,
+        outputUsdPerMillion.isAcceptableOrUnknown(
+          data['output_usd_per_million']!,
+          _outputUsdPerMillionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_outputUsdPerMillionMeta);
+    }
+    if (data.containsKey('source_label')) {
+      context.handle(
+        _sourceLabelMeta,
+        sourceLabel.isAcceptableOrUnknown(
+          data['source_label']!,
+          _sourceLabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {providerProfileId, model},
+  ];
+  @override
+  ModelPriceRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ModelPriceRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      providerProfileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_profile_id'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      )!,
+      inputUsdPerMillion: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}input_usd_per_million'],
+      )!,
+      outputUsdPerMillion: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}output_usd_per_million'],
+      )!,
+      sourceLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_label'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ModelPriceRecordsTable createAlias(String alias) {
+    return $ModelPriceRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ModelPriceRecord extends DataClass
+    implements Insertable<ModelPriceRecord> {
+  final String id;
+  final String providerProfileId;
+  final String model;
+  final double inputUsdPerMillion;
+  final double outputUsdPerMillion;
+  final String sourceLabel;
+  final DateTime updatedAt;
+  const ModelPriceRecord({
+    required this.id,
+    required this.providerProfileId,
+    required this.model,
+    required this.inputUsdPerMillion,
+    required this.outputUsdPerMillion,
+    required this.sourceLabel,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['provider_profile_id'] = Variable<String>(providerProfileId);
+    map['model'] = Variable<String>(model);
+    map['input_usd_per_million'] = Variable<double>(inputUsdPerMillion);
+    map['output_usd_per_million'] = Variable<double>(outputUsdPerMillion);
+    map['source_label'] = Variable<String>(sourceLabel);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ModelPriceRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ModelPriceRecordsCompanion(
+      id: Value(id),
+      providerProfileId: Value(providerProfileId),
+      model: Value(model),
+      inputUsdPerMillion: Value(inputUsdPerMillion),
+      outputUsdPerMillion: Value(outputUsdPerMillion),
+      sourceLabel: Value(sourceLabel),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ModelPriceRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ModelPriceRecord(
+      id: serializer.fromJson<String>(json['id']),
+      providerProfileId: serializer.fromJson<String>(json['providerProfileId']),
+      model: serializer.fromJson<String>(json['model']),
+      inputUsdPerMillion: serializer.fromJson<double>(
+        json['inputUsdPerMillion'],
+      ),
+      outputUsdPerMillion: serializer.fromJson<double>(
+        json['outputUsdPerMillion'],
+      ),
+      sourceLabel: serializer.fromJson<String>(json['sourceLabel']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'providerProfileId': serializer.toJson<String>(providerProfileId),
+      'model': serializer.toJson<String>(model),
+      'inputUsdPerMillion': serializer.toJson<double>(inputUsdPerMillion),
+      'outputUsdPerMillion': serializer.toJson<double>(outputUsdPerMillion),
+      'sourceLabel': serializer.toJson<String>(sourceLabel),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ModelPriceRecord copyWith({
+    String? id,
+    String? providerProfileId,
+    String? model,
+    double? inputUsdPerMillion,
+    double? outputUsdPerMillion,
+    String? sourceLabel,
+    DateTime? updatedAt,
+  }) => ModelPriceRecord(
+    id: id ?? this.id,
+    providerProfileId: providerProfileId ?? this.providerProfileId,
+    model: model ?? this.model,
+    inputUsdPerMillion: inputUsdPerMillion ?? this.inputUsdPerMillion,
+    outputUsdPerMillion: outputUsdPerMillion ?? this.outputUsdPerMillion,
+    sourceLabel: sourceLabel ?? this.sourceLabel,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ModelPriceRecord copyWithCompanion(ModelPriceRecordsCompanion data) {
+    return ModelPriceRecord(
+      id: data.id.present ? data.id.value : this.id,
+      providerProfileId: data.providerProfileId.present
+          ? data.providerProfileId.value
+          : this.providerProfileId,
+      model: data.model.present ? data.model.value : this.model,
+      inputUsdPerMillion: data.inputUsdPerMillion.present
+          ? data.inputUsdPerMillion.value
+          : this.inputUsdPerMillion,
+      outputUsdPerMillion: data.outputUsdPerMillion.present
+          ? data.outputUsdPerMillion.value
+          : this.outputUsdPerMillion,
+      sourceLabel: data.sourceLabel.present
+          ? data.sourceLabel.value
+          : this.sourceLabel,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ModelPriceRecord(')
+          ..write('id: $id, ')
+          ..write('providerProfileId: $providerProfileId, ')
+          ..write('model: $model, ')
+          ..write('inputUsdPerMillion: $inputUsdPerMillion, ')
+          ..write('outputUsdPerMillion: $outputUsdPerMillion, ')
+          ..write('sourceLabel: $sourceLabel, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    providerProfileId,
+    model,
+    inputUsdPerMillion,
+    outputUsdPerMillion,
+    sourceLabel,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ModelPriceRecord &&
+          other.id == this.id &&
+          other.providerProfileId == this.providerProfileId &&
+          other.model == this.model &&
+          other.inputUsdPerMillion == this.inputUsdPerMillion &&
+          other.outputUsdPerMillion == this.outputUsdPerMillion &&
+          other.sourceLabel == this.sourceLabel &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ModelPriceRecordsCompanion extends UpdateCompanion<ModelPriceRecord> {
+  final Value<String> id;
+  final Value<String> providerProfileId;
+  final Value<String> model;
+  final Value<double> inputUsdPerMillion;
+  final Value<double> outputUsdPerMillion;
+  final Value<String> sourceLabel;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ModelPriceRecordsCompanion({
+    this.id = const Value.absent(),
+    this.providerProfileId = const Value.absent(),
+    this.model = const Value.absent(),
+    this.inputUsdPerMillion = const Value.absent(),
+    this.outputUsdPerMillion = const Value.absent(),
+    this.sourceLabel = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ModelPriceRecordsCompanion.insert({
+    required String id,
+    required String providerProfileId,
+    required String model,
+    required double inputUsdPerMillion,
+    required double outputUsdPerMillion,
+    this.sourceLabel = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       providerProfileId = Value(providerProfileId),
+       model = Value(model),
+       inputUsdPerMillion = Value(inputUsdPerMillion),
+       outputUsdPerMillion = Value(outputUsdPerMillion),
+       updatedAt = Value(updatedAt);
+  static Insertable<ModelPriceRecord> custom({
+    Expression<String>? id,
+    Expression<String>? providerProfileId,
+    Expression<String>? model,
+    Expression<double>? inputUsdPerMillion,
+    Expression<double>? outputUsdPerMillion,
+    Expression<String>? sourceLabel,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (providerProfileId != null) 'provider_profile_id': providerProfileId,
+      if (model != null) 'model': model,
+      if (inputUsdPerMillion != null)
+        'input_usd_per_million': inputUsdPerMillion,
+      if (outputUsdPerMillion != null)
+        'output_usd_per_million': outputUsdPerMillion,
+      if (sourceLabel != null) 'source_label': sourceLabel,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ModelPriceRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? providerProfileId,
+    Value<String>? model,
+    Value<double>? inputUsdPerMillion,
+    Value<double>? outputUsdPerMillion,
+    Value<String>? sourceLabel,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ModelPriceRecordsCompanion(
+      id: id ?? this.id,
+      providerProfileId: providerProfileId ?? this.providerProfileId,
+      model: model ?? this.model,
+      inputUsdPerMillion: inputUsdPerMillion ?? this.inputUsdPerMillion,
+      outputUsdPerMillion: outputUsdPerMillion ?? this.outputUsdPerMillion,
+      sourceLabel: sourceLabel ?? this.sourceLabel,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (providerProfileId.present) {
+      map['provider_profile_id'] = Variable<String>(providerProfileId.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (inputUsdPerMillion.present) {
+      map['input_usd_per_million'] = Variable<double>(inputUsdPerMillion.value);
+    }
+    if (outputUsdPerMillion.present) {
+      map['output_usd_per_million'] = Variable<double>(
+        outputUsdPerMillion.value,
+      );
+    }
+    if (sourceLabel.present) {
+      map['source_label'] = Variable<String>(sourceLabel.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ModelPriceRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('providerProfileId: $providerProfileId, ')
+          ..write('model: $model, ')
+          ..write('inputUsdPerMillion: $inputUsdPerMillion, ')
+          ..write('outputUsdPerMillion: $outputUsdPerMillion, ')
+          ..write('sourceLabel: $sourceLabel, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AutoRunRecordsTable extends AutoRunRecords
+    with TableInfo<$AutoRunRecordsTable, AutoRunRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AutoRunRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _simulationRunIdMeta = const VerificationMeta(
+    'simulationRunId',
+  );
+  @override
+  late final GeneratedColumn<String> simulationRunId = GeneratedColumn<String>(
+    'simulation_run_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scaleMeta = const VerificationMeta('scale');
+  @override
+  late final GeneratedColumn<String> scale = GeneratedColumn<String>(
+    'scale',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stopReasonMeta = const VerificationMeta(
+    'stopReason',
+  );
+  @override
+  late final GeneratedColumn<String> stopReason = GeneratedColumn<String>(
+    'stop_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _detailMeta = const VerificationMeta('detail');
+  @override
+  late final GeneratedColumn<String> detail = GeneratedColumn<String>(
+    'detail',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _maxStepsMeta = const VerificationMeta(
+    'maxSteps',
+  );
+  @override
+  late final GeneratedColumn<int> maxSteps = GeneratedColumn<int>(
+    'max_steps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _maxTokensMeta = const VerificationMeta(
+    'maxTokens',
+  );
+  @override
+  late final GeneratedColumn<int> maxTokens = GeneratedColumn<int>(
+    'max_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _maxCostMicrousdMeta = const VerificationMeta(
+    'maxCostMicrousd',
+  );
+  @override
+  late final GeneratedColumn<int> maxCostMicrousd = GeneratedColumn<int>(
+    'max_cost_microusd',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxConcurrentMeta = const VerificationMeta(
+    'maxConcurrent',
+  );
+  @override
+  late final GeneratedColumn<int> maxConcurrent = GeneratedColumn<int>(
+    'max_concurrent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedStepsMeta = const VerificationMeta(
+    'completedSteps',
+  );
+  @override
+  late final GeneratedColumn<int> completedSteps = GeneratedColumn<int>(
+    'completed_steps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _inputTokensMeta = const VerificationMeta(
+    'inputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> inputTokens = GeneratedColumn<int>(
+    'input_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _outputTokensMeta = const VerificationMeta(
+    'outputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> outputTokens = GeneratedColumn<int>(
+    'output_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalTokensMeta = const VerificationMeta(
+    'totalTokens',
+  );
+  @override
+  late final GeneratedColumn<int> totalTokens = GeneratedColumn<int>(
+    'total_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _costMicrousdMeta = const VerificationMeta(
+    'costMicrousd',
+  );
+  @override
+  late final GeneratedColumn<int> costMicrousd = GeneratedColumn<int>(
+    'cost_microusd',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _unknownCostCountMeta = const VerificationMeta(
+    'unknownCostCount',
+  );
+  @override
+  late final GeneratedColumn<int> unknownCostCount = GeneratedColumn<int>(
+    'unknown_cost_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    simulationRunId,
+    scale,
+    status,
+    stopReason,
+    detail,
+    maxSteps,
+    maxTokens,
+    maxCostMicrousd,
+    maxConcurrent,
+    completedSteps,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    costMicrousd,
+    unknownCostCount,
+    createdAt,
+    updatedAt,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'auto_run_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AutoRunRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('simulation_run_id')) {
+      context.handle(
+        _simulationRunIdMeta,
+        simulationRunId.isAcceptableOrUnknown(
+          data['simulation_run_id']!,
+          _simulationRunIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scale')) {
+      context.handle(
+        _scaleMeta,
+        scale.isAcceptableOrUnknown(data['scale']!, _scaleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scaleMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('stop_reason')) {
+      context.handle(
+        _stopReasonMeta,
+        stopReason.isAcceptableOrUnknown(data['stop_reason']!, _stopReasonMeta),
+      );
+    }
+    if (data.containsKey('detail')) {
+      context.handle(
+        _detailMeta,
+        detail.isAcceptableOrUnknown(data['detail']!, _detailMeta),
+      );
+    }
+    if (data.containsKey('max_steps')) {
+      context.handle(
+        _maxStepsMeta,
+        maxSteps.isAcceptableOrUnknown(data['max_steps']!, _maxStepsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_maxStepsMeta);
+    }
+    if (data.containsKey('max_tokens')) {
+      context.handle(
+        _maxTokensMeta,
+        maxTokens.isAcceptableOrUnknown(data['max_tokens']!, _maxTokensMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_maxTokensMeta);
+    }
+    if (data.containsKey('max_cost_microusd')) {
+      context.handle(
+        _maxCostMicrousdMeta,
+        maxCostMicrousd.isAcceptableOrUnknown(
+          data['max_cost_microusd']!,
+          _maxCostMicrousdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('max_concurrent')) {
+      context.handle(
+        _maxConcurrentMeta,
+        maxConcurrent.isAcceptableOrUnknown(
+          data['max_concurrent']!,
+          _maxConcurrentMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_maxConcurrentMeta);
+    }
+    if (data.containsKey('completed_steps')) {
+      context.handle(
+        _completedStepsMeta,
+        completedSteps.isAcceptableOrUnknown(
+          data['completed_steps']!,
+          _completedStepsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('input_tokens')) {
+      context.handle(
+        _inputTokensMeta,
+        inputTokens.isAcceptableOrUnknown(
+          data['input_tokens']!,
+          _inputTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('output_tokens')) {
+      context.handle(
+        _outputTokensMeta,
+        outputTokens.isAcceptableOrUnknown(
+          data['output_tokens']!,
+          _outputTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('total_tokens')) {
+      context.handle(
+        _totalTokensMeta,
+        totalTokens.isAcceptableOrUnknown(
+          data['total_tokens']!,
+          _totalTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cost_microusd')) {
+      context.handle(
+        _costMicrousdMeta,
+        costMicrousd.isAcceptableOrUnknown(
+          data['cost_microusd']!,
+          _costMicrousdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('unknown_cost_count')) {
+      context.handle(
+        _unknownCostCountMeta,
+        unknownCostCount.isAcceptableOrUnknown(
+          data['unknown_cost_count']!,
+          _unknownCostCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AutoRunRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AutoRunRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      simulationRunId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}simulation_run_id'],
+      ),
+      scale: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scale'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      stopReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stop_reason'],
+      ),
+      detail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detail'],
+      )!,
+      maxSteps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_steps'],
+      )!,
+      maxTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_tokens'],
+      )!,
+      maxCostMicrousd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_cost_microusd'],
+      ),
+      maxConcurrent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_concurrent'],
+      )!,
+      completedSteps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}completed_steps'],
+      )!,
+      inputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}input_tokens'],
+      )!,
+      outputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}output_tokens'],
+      )!,
+      totalTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_tokens'],
+      )!,
+      costMicrousd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cost_microusd'],
+      )!,
+      unknownCostCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unknown_cost_count'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $AutoRunRecordsTable createAlias(String alias) {
+    return $AutoRunRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class AutoRunRecord extends DataClass implements Insertable<AutoRunRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String? simulationRunId;
+  final String scale;
+  final String status;
+  final String? stopReason;
+  final String detail;
+  final int maxSteps;
+  final int maxTokens;
+  final int? maxCostMicrousd;
+  final int maxConcurrent;
+  final int completedSteps;
+  final int inputTokens;
+  final int outputTokens;
+  final int totalTokens;
+  final int costMicrousd;
+  final int unknownCostCount;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? completedAt;
+  const AutoRunRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    this.simulationRunId,
+    required this.scale,
+    required this.status,
+    this.stopReason,
+    required this.detail,
+    required this.maxSteps,
+    required this.maxTokens,
+    this.maxCostMicrousd,
+    required this.maxConcurrent,
+    required this.completedSteps,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.totalTokens,
+    required this.costMicrousd,
+    required this.unknownCostCount,
+    required this.createdAt,
+    required this.updatedAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    if (!nullToAbsent || simulationRunId != null) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId);
+    }
+    map['scale'] = Variable<String>(scale);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || stopReason != null) {
+      map['stop_reason'] = Variable<String>(stopReason);
+    }
+    map['detail'] = Variable<String>(detail);
+    map['max_steps'] = Variable<int>(maxSteps);
+    map['max_tokens'] = Variable<int>(maxTokens);
+    if (!nullToAbsent || maxCostMicrousd != null) {
+      map['max_cost_microusd'] = Variable<int>(maxCostMicrousd);
+    }
+    map['max_concurrent'] = Variable<int>(maxConcurrent);
+    map['completed_steps'] = Variable<int>(completedSteps);
+    map['input_tokens'] = Variable<int>(inputTokens);
+    map['output_tokens'] = Variable<int>(outputTokens);
+    map['total_tokens'] = Variable<int>(totalTokens);
+    map['cost_microusd'] = Variable<int>(costMicrousd);
+    map['unknown_cost_count'] = Variable<int>(unknownCostCount);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  AutoRunRecordsCompanion toCompanion(bool nullToAbsent) {
+    return AutoRunRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      simulationRunId: simulationRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(simulationRunId),
+      scale: Value(scale),
+      status: Value(status),
+      stopReason: stopReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stopReason),
+      detail: Value(detail),
+      maxSteps: Value(maxSteps),
+      maxTokens: Value(maxTokens),
+      maxCostMicrousd: maxCostMicrousd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxCostMicrousd),
+      maxConcurrent: Value(maxConcurrent),
+      completedSteps: Value(completedSteps),
+      inputTokens: Value(inputTokens),
+      outputTokens: Value(outputTokens),
+      totalTokens: Value(totalTokens),
+      costMicrousd: Value(costMicrousd),
+      unknownCostCount: Value(unknownCostCount),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory AutoRunRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AutoRunRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      simulationRunId: serializer.fromJson<String?>(json['simulationRunId']),
+      scale: serializer.fromJson<String>(json['scale']),
+      status: serializer.fromJson<String>(json['status']),
+      stopReason: serializer.fromJson<String?>(json['stopReason']),
+      detail: serializer.fromJson<String>(json['detail']),
+      maxSteps: serializer.fromJson<int>(json['maxSteps']),
+      maxTokens: serializer.fromJson<int>(json['maxTokens']),
+      maxCostMicrousd: serializer.fromJson<int?>(json['maxCostMicrousd']),
+      maxConcurrent: serializer.fromJson<int>(json['maxConcurrent']),
+      completedSteps: serializer.fromJson<int>(json['completedSteps']),
+      inputTokens: serializer.fromJson<int>(json['inputTokens']),
+      outputTokens: serializer.fromJson<int>(json['outputTokens']),
+      totalTokens: serializer.fromJson<int>(json['totalTokens']),
+      costMicrousd: serializer.fromJson<int>(json['costMicrousd']),
+      unknownCostCount: serializer.fromJson<int>(json['unknownCostCount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'simulationRunId': serializer.toJson<String?>(simulationRunId),
+      'scale': serializer.toJson<String>(scale),
+      'status': serializer.toJson<String>(status),
+      'stopReason': serializer.toJson<String?>(stopReason),
+      'detail': serializer.toJson<String>(detail),
+      'maxSteps': serializer.toJson<int>(maxSteps),
+      'maxTokens': serializer.toJson<int>(maxTokens),
+      'maxCostMicrousd': serializer.toJson<int?>(maxCostMicrousd),
+      'maxConcurrent': serializer.toJson<int>(maxConcurrent),
+      'completedSteps': serializer.toJson<int>(completedSteps),
+      'inputTokens': serializer.toJson<int>(inputTokens),
+      'outputTokens': serializer.toJson<int>(outputTokens),
+      'totalTokens': serializer.toJson<int>(totalTokens),
+      'costMicrousd': serializer.toJson<int>(costMicrousd),
+      'unknownCostCount': serializer.toJson<int>(unknownCostCount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  AutoRunRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    Value<String?> simulationRunId = const Value.absent(),
+    String? scale,
+    String? status,
+    Value<String?> stopReason = const Value.absent(),
+    String? detail,
+    int? maxSteps,
+    int? maxTokens,
+    Value<int?> maxCostMicrousd = const Value.absent(),
+    int? maxConcurrent,
+    int? completedSteps,
+    int? inputTokens,
+    int? outputTokens,
+    int? totalTokens,
+    int? costMicrousd,
+    int? unknownCostCount,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => AutoRunRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    simulationRunId: simulationRunId.present
+        ? simulationRunId.value
+        : this.simulationRunId,
+    scale: scale ?? this.scale,
+    status: status ?? this.status,
+    stopReason: stopReason.present ? stopReason.value : this.stopReason,
+    detail: detail ?? this.detail,
+    maxSteps: maxSteps ?? this.maxSteps,
+    maxTokens: maxTokens ?? this.maxTokens,
+    maxCostMicrousd: maxCostMicrousd.present
+        ? maxCostMicrousd.value
+        : this.maxCostMicrousd,
+    maxConcurrent: maxConcurrent ?? this.maxConcurrent,
+    completedSteps: completedSteps ?? this.completedSteps,
+    inputTokens: inputTokens ?? this.inputTokens,
+    outputTokens: outputTokens ?? this.outputTokens,
+    totalTokens: totalTokens ?? this.totalTokens,
+    costMicrousd: costMicrousd ?? this.costMicrousd,
+    unknownCostCount: unknownCostCount ?? this.unknownCostCount,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  AutoRunRecord copyWithCompanion(AutoRunRecordsCompanion data) {
+    return AutoRunRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      simulationRunId: data.simulationRunId.present
+          ? data.simulationRunId.value
+          : this.simulationRunId,
+      scale: data.scale.present ? data.scale.value : this.scale,
+      status: data.status.present ? data.status.value : this.status,
+      stopReason: data.stopReason.present
+          ? data.stopReason.value
+          : this.stopReason,
+      detail: data.detail.present ? data.detail.value : this.detail,
+      maxSteps: data.maxSteps.present ? data.maxSteps.value : this.maxSteps,
+      maxTokens: data.maxTokens.present ? data.maxTokens.value : this.maxTokens,
+      maxCostMicrousd: data.maxCostMicrousd.present
+          ? data.maxCostMicrousd.value
+          : this.maxCostMicrousd,
+      maxConcurrent: data.maxConcurrent.present
+          ? data.maxConcurrent.value
+          : this.maxConcurrent,
+      completedSteps: data.completedSteps.present
+          ? data.completedSteps.value
+          : this.completedSteps,
+      inputTokens: data.inputTokens.present
+          ? data.inputTokens.value
+          : this.inputTokens,
+      outputTokens: data.outputTokens.present
+          ? data.outputTokens.value
+          : this.outputTokens,
+      totalTokens: data.totalTokens.present
+          ? data.totalTokens.value
+          : this.totalTokens,
+      costMicrousd: data.costMicrousd.present
+          ? data.costMicrousd.value
+          : this.costMicrousd,
+      unknownCostCount: data.unknownCostCount.present
+          ? data.unknownCostCount.value
+          : this.unknownCostCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AutoRunRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('scale: $scale, ')
+          ..write('status: $status, ')
+          ..write('stopReason: $stopReason, ')
+          ..write('detail: $detail, ')
+          ..write('maxSteps: $maxSteps, ')
+          ..write('maxTokens: $maxTokens, ')
+          ..write('maxCostMicrousd: $maxCostMicrousd, ')
+          ..write('maxConcurrent: $maxConcurrent, ')
+          ..write('completedSteps: $completedSteps, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('totalTokens: $totalTokens, ')
+          ..write('costMicrousd: $costMicrousd, ')
+          ..write('unknownCostCount: $unknownCostCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    projectId,
+    branchId,
+    simulationRunId,
+    scale,
+    status,
+    stopReason,
+    detail,
+    maxSteps,
+    maxTokens,
+    maxCostMicrousd,
+    maxConcurrent,
+    completedSteps,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    costMicrousd,
+    unknownCostCount,
+    createdAt,
+    updatedAt,
+    completedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AutoRunRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.simulationRunId == this.simulationRunId &&
+          other.scale == this.scale &&
+          other.status == this.status &&
+          other.stopReason == this.stopReason &&
+          other.detail == this.detail &&
+          other.maxSteps == this.maxSteps &&
+          other.maxTokens == this.maxTokens &&
+          other.maxCostMicrousd == this.maxCostMicrousd &&
+          other.maxConcurrent == this.maxConcurrent &&
+          other.completedSteps == this.completedSteps &&
+          other.inputTokens == this.inputTokens &&
+          other.outputTokens == this.outputTokens &&
+          other.totalTokens == this.totalTokens &&
+          other.costMicrousd == this.costMicrousd &&
+          other.unknownCostCount == this.unknownCostCount &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.completedAt == this.completedAt);
+}
+
+class AutoRunRecordsCompanion extends UpdateCompanion<AutoRunRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String?> simulationRunId;
+  final Value<String> scale;
+  final Value<String> status;
+  final Value<String?> stopReason;
+  final Value<String> detail;
+  final Value<int> maxSteps;
+  final Value<int> maxTokens;
+  final Value<int?> maxCostMicrousd;
+  final Value<int> maxConcurrent;
+  final Value<int> completedSteps;
+  final Value<int> inputTokens;
+  final Value<int> outputTokens;
+  final Value<int> totalTokens;
+  final Value<int> costMicrousd;
+  final Value<int> unknownCostCount;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> completedAt;
+  final Value<int> rowid;
+  const AutoRunRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.simulationRunId = const Value.absent(),
+    this.scale = const Value.absent(),
+    this.status = const Value.absent(),
+    this.stopReason = const Value.absent(),
+    this.detail = const Value.absent(),
+    this.maxSteps = const Value.absent(),
+    this.maxTokens = const Value.absent(),
+    this.maxCostMicrousd = const Value.absent(),
+    this.maxConcurrent = const Value.absent(),
+    this.completedSteps = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.totalTokens = const Value.absent(),
+    this.costMicrousd = const Value.absent(),
+    this.unknownCostCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AutoRunRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    this.simulationRunId = const Value.absent(),
+    required String scale,
+    required String status,
+    this.stopReason = const Value.absent(),
+    this.detail = const Value.absent(),
+    required int maxSteps,
+    required int maxTokens,
+    this.maxCostMicrousd = const Value.absent(),
+    required int maxConcurrent,
+    this.completedSteps = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.totalTokens = const Value.absent(),
+    this.costMicrousd = const Value.absent(),
+    this.unknownCostCount = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       scale = Value(scale),
+       status = Value(status),
+       maxSteps = Value(maxSteps),
+       maxTokens = Value(maxTokens),
+       maxConcurrent = Value(maxConcurrent),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<AutoRunRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? simulationRunId,
+    Expression<String>? scale,
+    Expression<String>? status,
+    Expression<String>? stopReason,
+    Expression<String>? detail,
+    Expression<int>? maxSteps,
+    Expression<int>? maxTokens,
+    Expression<int>? maxCostMicrousd,
+    Expression<int>? maxConcurrent,
+    Expression<int>? completedSteps,
+    Expression<int>? inputTokens,
+    Expression<int>? outputTokens,
+    Expression<int>? totalTokens,
+    Expression<int>? costMicrousd,
+    Expression<int>? unknownCostCount,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (simulationRunId != null) 'simulation_run_id': simulationRunId,
+      if (scale != null) 'scale': scale,
+      if (status != null) 'status': status,
+      if (stopReason != null) 'stop_reason': stopReason,
+      if (detail != null) 'detail': detail,
+      if (maxSteps != null) 'max_steps': maxSteps,
+      if (maxTokens != null) 'max_tokens': maxTokens,
+      if (maxCostMicrousd != null) 'max_cost_microusd': maxCostMicrousd,
+      if (maxConcurrent != null) 'max_concurrent': maxConcurrent,
+      if (completedSteps != null) 'completed_steps': completedSteps,
+      if (inputTokens != null) 'input_tokens': inputTokens,
+      if (outputTokens != null) 'output_tokens': outputTokens,
+      if (totalTokens != null) 'total_tokens': totalTokens,
+      if (costMicrousd != null) 'cost_microusd': costMicrousd,
+      if (unknownCostCount != null) 'unknown_cost_count': unknownCostCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AutoRunRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String?>? simulationRunId,
+    Value<String>? scale,
+    Value<String>? status,
+    Value<String?>? stopReason,
+    Value<String>? detail,
+    Value<int>? maxSteps,
+    Value<int>? maxTokens,
+    Value<int?>? maxCostMicrousd,
+    Value<int>? maxConcurrent,
+    Value<int>? completedSteps,
+    Value<int>? inputTokens,
+    Value<int>? outputTokens,
+    Value<int>? totalTokens,
+    Value<int>? costMicrousd,
+    Value<int>? unknownCostCount,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return AutoRunRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      simulationRunId: simulationRunId ?? this.simulationRunId,
+      scale: scale ?? this.scale,
+      status: status ?? this.status,
+      stopReason: stopReason ?? this.stopReason,
+      detail: detail ?? this.detail,
+      maxSteps: maxSteps ?? this.maxSteps,
+      maxTokens: maxTokens ?? this.maxTokens,
+      maxCostMicrousd: maxCostMicrousd ?? this.maxCostMicrousd,
+      maxConcurrent: maxConcurrent ?? this.maxConcurrent,
+      completedSteps: completedSteps ?? this.completedSteps,
+      inputTokens: inputTokens ?? this.inputTokens,
+      outputTokens: outputTokens ?? this.outputTokens,
+      totalTokens: totalTokens ?? this.totalTokens,
+      costMicrousd: costMicrousd ?? this.costMicrousd,
+      unknownCostCount: unknownCostCount ?? this.unknownCostCount,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (simulationRunId.present) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId.value);
+    }
+    if (scale.present) {
+      map['scale'] = Variable<String>(scale.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (stopReason.present) {
+      map['stop_reason'] = Variable<String>(stopReason.value);
+    }
+    if (detail.present) {
+      map['detail'] = Variable<String>(detail.value);
+    }
+    if (maxSteps.present) {
+      map['max_steps'] = Variable<int>(maxSteps.value);
+    }
+    if (maxTokens.present) {
+      map['max_tokens'] = Variable<int>(maxTokens.value);
+    }
+    if (maxCostMicrousd.present) {
+      map['max_cost_microusd'] = Variable<int>(maxCostMicrousd.value);
+    }
+    if (maxConcurrent.present) {
+      map['max_concurrent'] = Variable<int>(maxConcurrent.value);
+    }
+    if (completedSteps.present) {
+      map['completed_steps'] = Variable<int>(completedSteps.value);
+    }
+    if (inputTokens.present) {
+      map['input_tokens'] = Variable<int>(inputTokens.value);
+    }
+    if (outputTokens.present) {
+      map['output_tokens'] = Variable<int>(outputTokens.value);
+    }
+    if (totalTokens.present) {
+      map['total_tokens'] = Variable<int>(totalTokens.value);
+    }
+    if (costMicrousd.present) {
+      map['cost_microusd'] = Variable<int>(costMicrousd.value);
+    }
+    if (unknownCostCount.present) {
+      map['unknown_cost_count'] = Variable<int>(unknownCostCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AutoRunRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('scale: $scale, ')
+          ..write('status: $status, ')
+          ..write('stopReason: $stopReason, ')
+          ..write('detail: $detail, ')
+          ..write('maxSteps: $maxSteps, ')
+          ..write('maxTokens: $maxTokens, ')
+          ..write('maxCostMicrousd: $maxCostMicrousd, ')
+          ..write('maxConcurrent: $maxConcurrent, ')
+          ..write('completedSteps: $completedSteps, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('totalTokens: $totalTokens, ')
+          ..write('costMicrousd: $costMicrousd, ')
+          ..write('unknownCostCount: $unknownCostCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ModelUsageRecordsTable extends ModelUsageRecords
+    with TableInfo<$ModelUsageRecordsTable, ModelUsageRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ModelUsageRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _autoRunIdMeta = const VerificationMeta(
+    'autoRunId',
+  );
+  @override
+  late final GeneratedColumn<String> autoRunId = GeneratedColumn<String>(
+    'auto_run_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _simulationRunIdMeta = const VerificationMeta(
+    'simulationRunId',
+  );
+  @override
+  late final GeneratedColumn<String> simulationRunId = GeneratedColumn<String>(
+    'simulation_run_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _providerProfileIdMeta = const VerificationMeta(
+    'providerProfileId',
+  );
+  @override
+  late final GeneratedColumn<String> providerProfileId =
+      GeneratedColumn<String>(
+        'provider_profile_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _providerKindMeta = const VerificationMeta(
+    'providerKind',
+  );
+  @override
+  late final GeneratedColumn<String> providerKind = GeneratedColumn<String>(
+    'provider_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requestIdMeta = const VerificationMeta(
+    'requestId',
+  );
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+    'request_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _inputTokensMeta = const VerificationMeta(
+    'inputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> inputTokens = GeneratedColumn<int>(
+    'input_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outputTokensMeta = const VerificationMeta(
+    'outputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> outputTokens = GeneratedColumn<int>(
+    'output_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalTokensMeta = const VerificationMeta(
+    'totalTokens',
+  );
+  @override
+  late final GeneratedColumn<int> totalTokens = GeneratedColumn<int>(
+    'total_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _costMicrousdMeta = const VerificationMeta(
+    'costMicrousd',
+  );
+  @override
+  late final GeneratedColumn<int> costMicrousd = GeneratedColumn<int>(
+    'cost_microusd',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _estimatedMeta = const VerificationMeta(
+    'estimated',
+  );
+  @override
+  late final GeneratedColumn<bool> estimated = GeneratedColumn<bool>(
+    'estimated',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("estimated" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _fallbackMeta = const VerificationMeta(
+    'fallback',
+  );
+  @override
+  late final GeneratedColumn<bool> fallback = GeneratedColumn<bool>(
+    'fallback',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("fallback" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _succeededMeta = const VerificationMeta(
+    'succeeded',
+  );
+  @override
+  late final GeneratedColumn<bool> succeeded = GeneratedColumn<bool>(
+    'succeeded',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("succeeded" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _outcomeMeta = const VerificationMeta(
+    'outcome',
+  );
+  @override
+  late final GeneratedColumn<String> outcome = GeneratedColumn<String>(
+    'outcome',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    autoRunId,
+    projectId,
+    branchId,
+    simulationRunId,
+    providerProfileId,
+    providerKind,
+    model,
+    requestId,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    costMicrousd,
+    estimated,
+    fallback,
+    succeeded,
+    outcome,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'model_usage_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ModelUsageRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('auto_run_id')) {
+      context.handle(
+        _autoRunIdMeta,
+        autoRunId.isAcceptableOrUnknown(data['auto_run_id']!, _autoRunIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_autoRunIdMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('simulation_run_id')) {
+      context.handle(
+        _simulationRunIdMeta,
+        simulationRunId.isAcceptableOrUnknown(
+          data['simulation_run_id']!,
+          _simulationRunIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('provider_profile_id')) {
+      context.handle(
+        _providerProfileIdMeta,
+        providerProfileId.isAcceptableOrUnknown(
+          data['provider_profile_id']!,
+          _providerProfileIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_providerProfileIdMeta);
+    }
+    if (data.containsKey('provider_kind')) {
+      context.handle(
+        _providerKindMeta,
+        providerKind.isAcceptableOrUnknown(
+          data['provider_kind']!,
+          _providerKindMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_providerKindMeta);
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelMeta);
+    }
+    if (data.containsKey('request_id')) {
+      context.handle(
+        _requestIdMeta,
+        requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('input_tokens')) {
+      context.handle(
+        _inputTokensMeta,
+        inputTokens.isAcceptableOrUnknown(
+          data['input_tokens']!,
+          _inputTokensMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_inputTokensMeta);
+    }
+    if (data.containsKey('output_tokens')) {
+      context.handle(
+        _outputTokensMeta,
+        outputTokens.isAcceptableOrUnknown(
+          data['output_tokens']!,
+          _outputTokensMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_outputTokensMeta);
+    }
+    if (data.containsKey('total_tokens')) {
+      context.handle(
+        _totalTokensMeta,
+        totalTokens.isAcceptableOrUnknown(
+          data['total_tokens']!,
+          _totalTokensMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_totalTokensMeta);
+    }
+    if (data.containsKey('cost_microusd')) {
+      context.handle(
+        _costMicrousdMeta,
+        costMicrousd.isAcceptableOrUnknown(
+          data['cost_microusd']!,
+          _costMicrousdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('estimated')) {
+      context.handle(
+        _estimatedMeta,
+        estimated.isAcceptableOrUnknown(data['estimated']!, _estimatedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_estimatedMeta);
+    }
+    if (data.containsKey('fallback')) {
+      context.handle(
+        _fallbackMeta,
+        fallback.isAcceptableOrUnknown(data['fallback']!, _fallbackMeta),
+      );
+    }
+    if (data.containsKey('succeeded')) {
+      context.handle(
+        _succeededMeta,
+        succeeded.isAcceptableOrUnknown(data['succeeded']!, _succeededMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_succeededMeta);
+    }
+    if (data.containsKey('outcome')) {
+      context.handle(
+        _outcomeMeta,
+        outcome.isAcceptableOrUnknown(data['outcome']!, _outcomeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_outcomeMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ModelUsageRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ModelUsageRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      autoRunId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}auto_run_id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      simulationRunId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}simulation_run_id'],
+      ),
+      providerProfileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_profile_id'],
+      )!,
+      providerKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_kind'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      )!,
+      requestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_id'],
+      )!,
+      inputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}input_tokens'],
+      )!,
+      outputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}output_tokens'],
+      )!,
+      totalTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_tokens'],
+      )!,
+      costMicrousd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cost_microusd'],
+      ),
+      estimated: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}estimated'],
+      )!,
+      fallback: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}fallback'],
+      )!,
+      succeeded: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}succeeded'],
+      )!,
+      outcome: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outcome'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ModelUsageRecordsTable createAlias(String alias) {
+    return $ModelUsageRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ModelUsageRecord extends DataClass
+    implements Insertable<ModelUsageRecord> {
+  final String id;
+  final String autoRunId;
+  final String projectId;
+  final String branchId;
+  final String? simulationRunId;
+  final String providerProfileId;
+  final String providerKind;
+  final String model;
+  final String requestId;
+  final int inputTokens;
+  final int outputTokens;
+  final int totalTokens;
+  final int? costMicrousd;
+  final bool estimated;
+  final bool fallback;
+  final bool succeeded;
+  final String outcome;
+  final DateTime createdAt;
+  const ModelUsageRecord({
+    required this.id,
+    required this.autoRunId,
+    required this.projectId,
+    required this.branchId,
+    this.simulationRunId,
+    required this.providerProfileId,
+    required this.providerKind,
+    required this.model,
+    required this.requestId,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.totalTokens,
+    this.costMicrousd,
+    required this.estimated,
+    required this.fallback,
+    required this.succeeded,
+    required this.outcome,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['auto_run_id'] = Variable<String>(autoRunId);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    if (!nullToAbsent || simulationRunId != null) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId);
+    }
+    map['provider_profile_id'] = Variable<String>(providerProfileId);
+    map['provider_kind'] = Variable<String>(providerKind);
+    map['model'] = Variable<String>(model);
+    map['request_id'] = Variable<String>(requestId);
+    map['input_tokens'] = Variable<int>(inputTokens);
+    map['output_tokens'] = Variable<int>(outputTokens);
+    map['total_tokens'] = Variable<int>(totalTokens);
+    if (!nullToAbsent || costMicrousd != null) {
+      map['cost_microusd'] = Variable<int>(costMicrousd);
+    }
+    map['estimated'] = Variable<bool>(estimated);
+    map['fallback'] = Variable<bool>(fallback);
+    map['succeeded'] = Variable<bool>(succeeded);
+    map['outcome'] = Variable<String>(outcome);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ModelUsageRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ModelUsageRecordsCompanion(
+      id: Value(id),
+      autoRunId: Value(autoRunId),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      simulationRunId: simulationRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(simulationRunId),
+      providerProfileId: Value(providerProfileId),
+      providerKind: Value(providerKind),
+      model: Value(model),
+      requestId: Value(requestId),
+      inputTokens: Value(inputTokens),
+      outputTokens: Value(outputTokens),
+      totalTokens: Value(totalTokens),
+      costMicrousd: costMicrousd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(costMicrousd),
+      estimated: Value(estimated),
+      fallback: Value(fallback),
+      succeeded: Value(succeeded),
+      outcome: Value(outcome),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ModelUsageRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ModelUsageRecord(
+      id: serializer.fromJson<String>(json['id']),
+      autoRunId: serializer.fromJson<String>(json['autoRunId']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      simulationRunId: serializer.fromJson<String?>(json['simulationRunId']),
+      providerProfileId: serializer.fromJson<String>(json['providerProfileId']),
+      providerKind: serializer.fromJson<String>(json['providerKind']),
+      model: serializer.fromJson<String>(json['model']),
+      requestId: serializer.fromJson<String>(json['requestId']),
+      inputTokens: serializer.fromJson<int>(json['inputTokens']),
+      outputTokens: serializer.fromJson<int>(json['outputTokens']),
+      totalTokens: serializer.fromJson<int>(json['totalTokens']),
+      costMicrousd: serializer.fromJson<int?>(json['costMicrousd']),
+      estimated: serializer.fromJson<bool>(json['estimated']),
+      fallback: serializer.fromJson<bool>(json['fallback']),
+      succeeded: serializer.fromJson<bool>(json['succeeded']),
+      outcome: serializer.fromJson<String>(json['outcome']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'autoRunId': serializer.toJson<String>(autoRunId),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'simulationRunId': serializer.toJson<String?>(simulationRunId),
+      'providerProfileId': serializer.toJson<String>(providerProfileId),
+      'providerKind': serializer.toJson<String>(providerKind),
+      'model': serializer.toJson<String>(model),
+      'requestId': serializer.toJson<String>(requestId),
+      'inputTokens': serializer.toJson<int>(inputTokens),
+      'outputTokens': serializer.toJson<int>(outputTokens),
+      'totalTokens': serializer.toJson<int>(totalTokens),
+      'costMicrousd': serializer.toJson<int?>(costMicrousd),
+      'estimated': serializer.toJson<bool>(estimated),
+      'fallback': serializer.toJson<bool>(fallback),
+      'succeeded': serializer.toJson<bool>(succeeded),
+      'outcome': serializer.toJson<String>(outcome),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ModelUsageRecord copyWith({
+    String? id,
+    String? autoRunId,
+    String? projectId,
+    String? branchId,
+    Value<String?> simulationRunId = const Value.absent(),
+    String? providerProfileId,
+    String? providerKind,
+    String? model,
+    String? requestId,
+    int? inputTokens,
+    int? outputTokens,
+    int? totalTokens,
+    Value<int?> costMicrousd = const Value.absent(),
+    bool? estimated,
+    bool? fallback,
+    bool? succeeded,
+    String? outcome,
+    DateTime? createdAt,
+  }) => ModelUsageRecord(
+    id: id ?? this.id,
+    autoRunId: autoRunId ?? this.autoRunId,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    simulationRunId: simulationRunId.present
+        ? simulationRunId.value
+        : this.simulationRunId,
+    providerProfileId: providerProfileId ?? this.providerProfileId,
+    providerKind: providerKind ?? this.providerKind,
+    model: model ?? this.model,
+    requestId: requestId ?? this.requestId,
+    inputTokens: inputTokens ?? this.inputTokens,
+    outputTokens: outputTokens ?? this.outputTokens,
+    totalTokens: totalTokens ?? this.totalTokens,
+    costMicrousd: costMicrousd.present ? costMicrousd.value : this.costMicrousd,
+    estimated: estimated ?? this.estimated,
+    fallback: fallback ?? this.fallback,
+    succeeded: succeeded ?? this.succeeded,
+    outcome: outcome ?? this.outcome,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ModelUsageRecord copyWithCompanion(ModelUsageRecordsCompanion data) {
+    return ModelUsageRecord(
+      id: data.id.present ? data.id.value : this.id,
+      autoRunId: data.autoRunId.present ? data.autoRunId.value : this.autoRunId,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      simulationRunId: data.simulationRunId.present
+          ? data.simulationRunId.value
+          : this.simulationRunId,
+      providerProfileId: data.providerProfileId.present
+          ? data.providerProfileId.value
+          : this.providerProfileId,
+      providerKind: data.providerKind.present
+          ? data.providerKind.value
+          : this.providerKind,
+      model: data.model.present ? data.model.value : this.model,
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      inputTokens: data.inputTokens.present
+          ? data.inputTokens.value
+          : this.inputTokens,
+      outputTokens: data.outputTokens.present
+          ? data.outputTokens.value
+          : this.outputTokens,
+      totalTokens: data.totalTokens.present
+          ? data.totalTokens.value
+          : this.totalTokens,
+      costMicrousd: data.costMicrousd.present
+          ? data.costMicrousd.value
+          : this.costMicrousd,
+      estimated: data.estimated.present ? data.estimated.value : this.estimated,
+      fallback: data.fallback.present ? data.fallback.value : this.fallback,
+      succeeded: data.succeeded.present ? data.succeeded.value : this.succeeded,
+      outcome: data.outcome.present ? data.outcome.value : this.outcome,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ModelUsageRecord(')
+          ..write('id: $id, ')
+          ..write('autoRunId: $autoRunId, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('providerProfileId: $providerProfileId, ')
+          ..write('providerKind: $providerKind, ')
+          ..write('model: $model, ')
+          ..write('requestId: $requestId, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('totalTokens: $totalTokens, ')
+          ..write('costMicrousd: $costMicrousd, ')
+          ..write('estimated: $estimated, ')
+          ..write('fallback: $fallback, ')
+          ..write('succeeded: $succeeded, ')
+          ..write('outcome: $outcome, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    autoRunId,
+    projectId,
+    branchId,
+    simulationRunId,
+    providerProfileId,
+    providerKind,
+    model,
+    requestId,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    costMicrousd,
+    estimated,
+    fallback,
+    succeeded,
+    outcome,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ModelUsageRecord &&
+          other.id == this.id &&
+          other.autoRunId == this.autoRunId &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.simulationRunId == this.simulationRunId &&
+          other.providerProfileId == this.providerProfileId &&
+          other.providerKind == this.providerKind &&
+          other.model == this.model &&
+          other.requestId == this.requestId &&
+          other.inputTokens == this.inputTokens &&
+          other.outputTokens == this.outputTokens &&
+          other.totalTokens == this.totalTokens &&
+          other.costMicrousd == this.costMicrousd &&
+          other.estimated == this.estimated &&
+          other.fallback == this.fallback &&
+          other.succeeded == this.succeeded &&
+          other.outcome == this.outcome &&
+          other.createdAt == this.createdAt);
+}
+
+class ModelUsageRecordsCompanion extends UpdateCompanion<ModelUsageRecord> {
+  final Value<String> id;
+  final Value<String> autoRunId;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String?> simulationRunId;
+  final Value<String> providerProfileId;
+  final Value<String> providerKind;
+  final Value<String> model;
+  final Value<String> requestId;
+  final Value<int> inputTokens;
+  final Value<int> outputTokens;
+  final Value<int> totalTokens;
+  final Value<int?> costMicrousd;
+  final Value<bool> estimated;
+  final Value<bool> fallback;
+  final Value<bool> succeeded;
+  final Value<String> outcome;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ModelUsageRecordsCompanion({
+    this.id = const Value.absent(),
+    this.autoRunId = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.simulationRunId = const Value.absent(),
+    this.providerProfileId = const Value.absent(),
+    this.providerKind = const Value.absent(),
+    this.model = const Value.absent(),
+    this.requestId = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.totalTokens = const Value.absent(),
+    this.costMicrousd = const Value.absent(),
+    this.estimated = const Value.absent(),
+    this.fallback = const Value.absent(),
+    this.succeeded = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ModelUsageRecordsCompanion.insert({
+    required String id,
+    required String autoRunId,
+    required String projectId,
+    required String branchId,
+    this.simulationRunId = const Value.absent(),
+    required String providerProfileId,
+    required String providerKind,
+    required String model,
+    required String requestId,
+    required int inputTokens,
+    required int outputTokens,
+    required int totalTokens,
+    this.costMicrousd = const Value.absent(),
+    required bool estimated,
+    this.fallback = const Value.absent(),
+    required bool succeeded,
+    required String outcome,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       autoRunId = Value(autoRunId),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       providerProfileId = Value(providerProfileId),
+       providerKind = Value(providerKind),
+       model = Value(model),
+       requestId = Value(requestId),
+       inputTokens = Value(inputTokens),
+       outputTokens = Value(outputTokens),
+       totalTokens = Value(totalTokens),
+       estimated = Value(estimated),
+       succeeded = Value(succeeded),
+       outcome = Value(outcome),
+       createdAt = Value(createdAt);
+  static Insertable<ModelUsageRecord> custom({
+    Expression<String>? id,
+    Expression<String>? autoRunId,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? simulationRunId,
+    Expression<String>? providerProfileId,
+    Expression<String>? providerKind,
+    Expression<String>? model,
+    Expression<String>? requestId,
+    Expression<int>? inputTokens,
+    Expression<int>? outputTokens,
+    Expression<int>? totalTokens,
+    Expression<int>? costMicrousd,
+    Expression<bool>? estimated,
+    Expression<bool>? fallback,
+    Expression<bool>? succeeded,
+    Expression<String>? outcome,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (autoRunId != null) 'auto_run_id': autoRunId,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (simulationRunId != null) 'simulation_run_id': simulationRunId,
+      if (providerProfileId != null) 'provider_profile_id': providerProfileId,
+      if (providerKind != null) 'provider_kind': providerKind,
+      if (model != null) 'model': model,
+      if (requestId != null) 'request_id': requestId,
+      if (inputTokens != null) 'input_tokens': inputTokens,
+      if (outputTokens != null) 'output_tokens': outputTokens,
+      if (totalTokens != null) 'total_tokens': totalTokens,
+      if (costMicrousd != null) 'cost_microusd': costMicrousd,
+      if (estimated != null) 'estimated': estimated,
+      if (fallback != null) 'fallback': fallback,
+      if (succeeded != null) 'succeeded': succeeded,
+      if (outcome != null) 'outcome': outcome,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ModelUsageRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? autoRunId,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String?>? simulationRunId,
+    Value<String>? providerProfileId,
+    Value<String>? providerKind,
+    Value<String>? model,
+    Value<String>? requestId,
+    Value<int>? inputTokens,
+    Value<int>? outputTokens,
+    Value<int>? totalTokens,
+    Value<int?>? costMicrousd,
+    Value<bool>? estimated,
+    Value<bool>? fallback,
+    Value<bool>? succeeded,
+    Value<String>? outcome,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return ModelUsageRecordsCompanion(
+      id: id ?? this.id,
+      autoRunId: autoRunId ?? this.autoRunId,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      simulationRunId: simulationRunId ?? this.simulationRunId,
+      providerProfileId: providerProfileId ?? this.providerProfileId,
+      providerKind: providerKind ?? this.providerKind,
+      model: model ?? this.model,
+      requestId: requestId ?? this.requestId,
+      inputTokens: inputTokens ?? this.inputTokens,
+      outputTokens: outputTokens ?? this.outputTokens,
+      totalTokens: totalTokens ?? this.totalTokens,
+      costMicrousd: costMicrousd ?? this.costMicrousd,
+      estimated: estimated ?? this.estimated,
+      fallback: fallback ?? this.fallback,
+      succeeded: succeeded ?? this.succeeded,
+      outcome: outcome ?? this.outcome,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (autoRunId.present) {
+      map['auto_run_id'] = Variable<String>(autoRunId.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (simulationRunId.present) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId.value);
+    }
+    if (providerProfileId.present) {
+      map['provider_profile_id'] = Variable<String>(providerProfileId.value);
+    }
+    if (providerKind.present) {
+      map['provider_kind'] = Variable<String>(providerKind.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (inputTokens.present) {
+      map['input_tokens'] = Variable<int>(inputTokens.value);
+    }
+    if (outputTokens.present) {
+      map['output_tokens'] = Variable<int>(outputTokens.value);
+    }
+    if (totalTokens.present) {
+      map['total_tokens'] = Variable<int>(totalTokens.value);
+    }
+    if (costMicrousd.present) {
+      map['cost_microusd'] = Variable<int>(costMicrousd.value);
+    }
+    if (estimated.present) {
+      map['estimated'] = Variable<bool>(estimated.value);
+    }
+    if (fallback.present) {
+      map['fallback'] = Variable<bool>(fallback.value);
+    }
+    if (succeeded.present) {
+      map['succeeded'] = Variable<bool>(succeeded.value);
+    }
+    if (outcome.present) {
+      map['outcome'] = Variable<String>(outcome.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ModelUsageRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('autoRunId: $autoRunId, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('providerProfileId: $providerProfileId, ')
+          ..write('providerKind: $providerKind, ')
+          ..write('model: $model, ')
+          ..write('requestId: $requestId, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('totalTokens: $totalTokens, ')
+          ..write('costMicrousd: $costMicrousd, ')
+          ..write('estimated: $estimated, ')
+          ..write('fallback: $fallback, ')
+          ..write('succeeded: $succeeded, ')
+          ..write('outcome: $outcome, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7112,6 +9820,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ProviderProfileRecordsTable(this);
   late final $CheckpointRecordsTable checkpointRecords =
       $CheckpointRecordsTable(this);
+  late final $ModelPriceRecordsTable modelPriceRecords =
+      $ModelPriceRecordsTable(this);
+  late final $AutoRunRecordsTable autoRunRecords = $AutoRunRecordsTable(this);
+  late final $ModelUsageRecordsTable modelUsageRecords =
+      $ModelUsageRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7130,6 +9843,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     knowledgeRecords,
     providerProfileRecords,
     checkpointRecords,
+    modelPriceRecords,
+    autoRunRecords,
+    modelUsageRecords,
   ];
 }
 
@@ -10794,6 +13510,1267 @@ typedef $$CheckpointRecordsTableProcessedTableManager =
       CheckpointRecord,
       PrefetchHooks Function()
     >;
+typedef $$ModelPriceRecordsTableCreateCompanionBuilder =
+    ModelPriceRecordsCompanion Function({
+      required String id,
+      required String providerProfileId,
+      required String model,
+      required double inputUsdPerMillion,
+      required double outputUsdPerMillion,
+      Value<String> sourceLabel,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ModelPriceRecordsTableUpdateCompanionBuilder =
+    ModelPriceRecordsCompanion Function({
+      Value<String> id,
+      Value<String> providerProfileId,
+      Value<String> model,
+      Value<double> inputUsdPerMillion,
+      Value<double> outputUsdPerMillion,
+      Value<String> sourceLabel,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ModelPriceRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ModelPriceRecordsTable> {
+  $$ModelPriceRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerProfileId => $composableBuilder(
+    column: $table.providerProfileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get inputUsdPerMillion => $composableBuilder(
+    column: $table.inputUsdPerMillion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get outputUsdPerMillion => $composableBuilder(
+    column: $table.outputUsdPerMillion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceLabel => $composableBuilder(
+    column: $table.sourceLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ModelPriceRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ModelPriceRecordsTable> {
+  $$ModelPriceRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerProfileId => $composableBuilder(
+    column: $table.providerProfileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get inputUsdPerMillion => $composableBuilder(
+    column: $table.inputUsdPerMillion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get outputUsdPerMillion => $composableBuilder(
+    column: $table.outputUsdPerMillion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceLabel => $composableBuilder(
+    column: $table.sourceLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ModelPriceRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ModelPriceRecordsTable> {
+  $$ModelPriceRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get providerProfileId => $composableBuilder(
+    column: $table.providerProfileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<double> get inputUsdPerMillion => $composableBuilder(
+    column: $table.inputUsdPerMillion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get outputUsdPerMillion => $composableBuilder(
+    column: $table.outputUsdPerMillion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceLabel => $composableBuilder(
+    column: $table.sourceLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ModelPriceRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ModelPriceRecordsTable,
+          ModelPriceRecord,
+          $$ModelPriceRecordsTableFilterComposer,
+          $$ModelPriceRecordsTableOrderingComposer,
+          $$ModelPriceRecordsTableAnnotationComposer,
+          $$ModelPriceRecordsTableCreateCompanionBuilder,
+          $$ModelPriceRecordsTableUpdateCompanionBuilder,
+          (
+            ModelPriceRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ModelPriceRecordsTable,
+              ModelPriceRecord
+            >,
+          ),
+          ModelPriceRecord,
+          PrefetchHooks Function()
+        > {
+  $$ModelPriceRecordsTableTableManager(
+    _$AppDatabase db,
+    $ModelPriceRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ModelPriceRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ModelPriceRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ModelPriceRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> providerProfileId = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<double> inputUsdPerMillion = const Value.absent(),
+                Value<double> outputUsdPerMillion = const Value.absent(),
+                Value<String> sourceLabel = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ModelPriceRecordsCompanion(
+                id: id,
+                providerProfileId: providerProfileId,
+                model: model,
+                inputUsdPerMillion: inputUsdPerMillion,
+                outputUsdPerMillion: outputUsdPerMillion,
+                sourceLabel: sourceLabel,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String providerProfileId,
+                required String model,
+                required double inputUsdPerMillion,
+                required double outputUsdPerMillion,
+                Value<String> sourceLabel = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ModelPriceRecordsCompanion.insert(
+                id: id,
+                providerProfileId: providerProfileId,
+                model: model,
+                inputUsdPerMillion: inputUsdPerMillion,
+                outputUsdPerMillion: outputUsdPerMillion,
+                sourceLabel: sourceLabel,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ModelPriceRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ModelPriceRecordsTable,
+      ModelPriceRecord,
+      $$ModelPriceRecordsTableFilterComposer,
+      $$ModelPriceRecordsTableOrderingComposer,
+      $$ModelPriceRecordsTableAnnotationComposer,
+      $$ModelPriceRecordsTableCreateCompanionBuilder,
+      $$ModelPriceRecordsTableUpdateCompanionBuilder,
+      (
+        ModelPriceRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ModelPriceRecordsTable,
+          ModelPriceRecord
+        >,
+      ),
+      ModelPriceRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$AutoRunRecordsTableCreateCompanionBuilder =
+    AutoRunRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      Value<String?> simulationRunId,
+      required String scale,
+      required String status,
+      Value<String?> stopReason,
+      Value<String> detail,
+      required int maxSteps,
+      required int maxTokens,
+      Value<int?> maxCostMicrousd,
+      required int maxConcurrent,
+      Value<int> completedSteps,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> totalTokens,
+      Value<int> costMicrousd,
+      Value<int> unknownCostCount,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+typedef $$AutoRunRecordsTableUpdateCompanionBuilder =
+    AutoRunRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String?> simulationRunId,
+      Value<String> scale,
+      Value<String> status,
+      Value<String?> stopReason,
+      Value<String> detail,
+      Value<int> maxSteps,
+      Value<int> maxTokens,
+      Value<int?> maxCostMicrousd,
+      Value<int> maxConcurrent,
+      Value<int> completedSteps,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> totalTokens,
+      Value<int> costMicrousd,
+      Value<int> unknownCostCount,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+
+class $$AutoRunRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $AutoRunRecordsTable> {
+  $$AutoRunRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scale => $composableBuilder(
+    column: $table.scale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stopReason => $composableBuilder(
+    column: $table.stopReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detail => $composableBuilder(
+    column: $table.detail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxSteps => $composableBuilder(
+    column: $table.maxSteps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxTokens => $composableBuilder(
+    column: $table.maxTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxCostMicrousd => $composableBuilder(
+    column: $table.maxCostMicrousd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxConcurrent => $composableBuilder(
+    column: $table.maxConcurrent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get completedSteps => $composableBuilder(
+    column: $table.completedSteps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalTokens => $composableBuilder(
+    column: $table.totalTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get costMicrousd => $composableBuilder(
+    column: $table.costMicrousd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unknownCostCount => $composableBuilder(
+    column: $table.unknownCostCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AutoRunRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AutoRunRecordsTable> {
+  $$AutoRunRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scale => $composableBuilder(
+    column: $table.scale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stopReason => $composableBuilder(
+    column: $table.stopReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detail => $composableBuilder(
+    column: $table.detail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxSteps => $composableBuilder(
+    column: $table.maxSteps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxTokens => $composableBuilder(
+    column: $table.maxTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxCostMicrousd => $composableBuilder(
+    column: $table.maxCostMicrousd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxConcurrent => $composableBuilder(
+    column: $table.maxConcurrent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get completedSteps => $composableBuilder(
+    column: $table.completedSteps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalTokens => $composableBuilder(
+    column: $table.totalTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get costMicrousd => $composableBuilder(
+    column: $table.costMicrousd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unknownCostCount => $composableBuilder(
+    column: $table.unknownCostCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AutoRunRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AutoRunRecordsTable> {
+  $$AutoRunRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get scale =>
+      $composableBuilder(column: $table.scale, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get stopReason => $composableBuilder(
+    column: $table.stopReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get detail =>
+      $composableBuilder(column: $table.detail, builder: (column) => column);
+
+  GeneratedColumn<int> get maxSteps =>
+      $composableBuilder(column: $table.maxSteps, builder: (column) => column);
+
+  GeneratedColumn<int> get maxTokens =>
+      $composableBuilder(column: $table.maxTokens, builder: (column) => column);
+
+  GeneratedColumn<int> get maxCostMicrousd => $composableBuilder(
+    column: $table.maxCostMicrousd,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get maxConcurrent => $composableBuilder(
+    column: $table.maxConcurrent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get completedSteps => $composableBuilder(
+    column: $table.completedSteps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalTokens => $composableBuilder(
+    column: $table.totalTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get costMicrousd => $composableBuilder(
+    column: $table.costMicrousd,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get unknownCostCount => $composableBuilder(
+    column: $table.unknownCostCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$AutoRunRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AutoRunRecordsTable,
+          AutoRunRecord,
+          $$AutoRunRecordsTableFilterComposer,
+          $$AutoRunRecordsTableOrderingComposer,
+          $$AutoRunRecordsTableAnnotationComposer,
+          $$AutoRunRecordsTableCreateCompanionBuilder,
+          $$AutoRunRecordsTableUpdateCompanionBuilder,
+          (
+            AutoRunRecord,
+            BaseReferences<_$AppDatabase, $AutoRunRecordsTable, AutoRunRecord>,
+          ),
+          AutoRunRecord,
+          PrefetchHooks Function()
+        > {
+  $$AutoRunRecordsTableTableManager(
+    _$AppDatabase db,
+    $AutoRunRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AutoRunRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AutoRunRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AutoRunRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String?> simulationRunId = const Value.absent(),
+                Value<String> scale = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> stopReason = const Value.absent(),
+                Value<String> detail = const Value.absent(),
+                Value<int> maxSteps = const Value.absent(),
+                Value<int> maxTokens = const Value.absent(),
+                Value<int?> maxCostMicrousd = const Value.absent(),
+                Value<int> maxConcurrent = const Value.absent(),
+                Value<int> completedSteps = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> totalTokens = const Value.absent(),
+                Value<int> costMicrousd = const Value.absent(),
+                Value<int> unknownCostCount = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AutoRunRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                scale: scale,
+                status: status,
+                stopReason: stopReason,
+                detail: detail,
+                maxSteps: maxSteps,
+                maxTokens: maxTokens,
+                maxCostMicrousd: maxCostMicrousd,
+                maxConcurrent: maxConcurrent,
+                completedSteps: completedSteps,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                totalTokens: totalTokens,
+                costMicrousd: costMicrousd,
+                unknownCostCount: unknownCostCount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                Value<String?> simulationRunId = const Value.absent(),
+                required String scale,
+                required String status,
+                Value<String?> stopReason = const Value.absent(),
+                Value<String> detail = const Value.absent(),
+                required int maxSteps,
+                required int maxTokens,
+                Value<int?> maxCostMicrousd = const Value.absent(),
+                required int maxConcurrent,
+                Value<int> completedSteps = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> totalTokens = const Value.absent(),
+                Value<int> costMicrousd = const Value.absent(),
+                Value<int> unknownCostCount = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AutoRunRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                scale: scale,
+                status: status,
+                stopReason: stopReason,
+                detail: detail,
+                maxSteps: maxSteps,
+                maxTokens: maxTokens,
+                maxCostMicrousd: maxCostMicrousd,
+                maxConcurrent: maxConcurrent,
+                completedSteps: completedSteps,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                totalTokens: totalTokens,
+                costMicrousd: costMicrousd,
+                unknownCostCount: unknownCostCount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AutoRunRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AutoRunRecordsTable,
+      AutoRunRecord,
+      $$AutoRunRecordsTableFilterComposer,
+      $$AutoRunRecordsTableOrderingComposer,
+      $$AutoRunRecordsTableAnnotationComposer,
+      $$AutoRunRecordsTableCreateCompanionBuilder,
+      $$AutoRunRecordsTableUpdateCompanionBuilder,
+      (
+        AutoRunRecord,
+        BaseReferences<_$AppDatabase, $AutoRunRecordsTable, AutoRunRecord>,
+      ),
+      AutoRunRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$ModelUsageRecordsTableCreateCompanionBuilder =
+    ModelUsageRecordsCompanion Function({
+      required String id,
+      required String autoRunId,
+      required String projectId,
+      required String branchId,
+      Value<String?> simulationRunId,
+      required String providerProfileId,
+      required String providerKind,
+      required String model,
+      required String requestId,
+      required int inputTokens,
+      required int outputTokens,
+      required int totalTokens,
+      Value<int?> costMicrousd,
+      required bool estimated,
+      Value<bool> fallback,
+      required bool succeeded,
+      required String outcome,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$ModelUsageRecordsTableUpdateCompanionBuilder =
+    ModelUsageRecordsCompanion Function({
+      Value<String> id,
+      Value<String> autoRunId,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String?> simulationRunId,
+      Value<String> providerProfileId,
+      Value<String> providerKind,
+      Value<String> model,
+      Value<String> requestId,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> totalTokens,
+      Value<int?> costMicrousd,
+      Value<bool> estimated,
+      Value<bool> fallback,
+      Value<bool> succeeded,
+      Value<String> outcome,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$ModelUsageRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ModelUsageRecordsTable> {
+  $$ModelUsageRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get autoRunId => $composableBuilder(
+    column: $table.autoRunId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerProfileId => $composableBuilder(
+    column: $table.providerProfileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerKind => $composableBuilder(
+    column: $table.providerKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestId => $composableBuilder(
+    column: $table.requestId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalTokens => $composableBuilder(
+    column: $table.totalTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get costMicrousd => $composableBuilder(
+    column: $table.costMicrousd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get estimated => $composableBuilder(
+    column: $table.estimated,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get fallback => $composableBuilder(
+    column: $table.fallback,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get succeeded => $composableBuilder(
+    column: $table.succeeded,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ModelUsageRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ModelUsageRecordsTable> {
+  $$ModelUsageRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get autoRunId => $composableBuilder(
+    column: $table.autoRunId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerProfileId => $composableBuilder(
+    column: $table.providerProfileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerKind => $composableBuilder(
+    column: $table.providerKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestId => $composableBuilder(
+    column: $table.requestId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalTokens => $composableBuilder(
+    column: $table.totalTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get costMicrousd => $composableBuilder(
+    column: $table.costMicrousd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get estimated => $composableBuilder(
+    column: $table.estimated,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get fallback => $composableBuilder(
+    column: $table.fallback,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get succeeded => $composableBuilder(
+    column: $table.succeeded,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ModelUsageRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ModelUsageRecordsTable> {
+  $$ModelUsageRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get autoRunId =>
+      $composableBuilder(column: $table.autoRunId, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get providerProfileId => $composableBuilder(
+    column: $table.providerProfileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get providerKind => $composableBuilder(
+    column: $table.providerKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => column);
+
+  GeneratedColumn<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalTokens => $composableBuilder(
+    column: $table.totalTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get costMicrousd => $composableBuilder(
+    column: $table.costMicrousd,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get estimated =>
+      $composableBuilder(column: $table.estimated, builder: (column) => column);
+
+  GeneratedColumn<bool> get fallback =>
+      $composableBuilder(column: $table.fallback, builder: (column) => column);
+
+  GeneratedColumn<bool> get succeeded =>
+      $composableBuilder(column: $table.succeeded, builder: (column) => column);
+
+  GeneratedColumn<String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$ModelUsageRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ModelUsageRecordsTable,
+          ModelUsageRecord,
+          $$ModelUsageRecordsTableFilterComposer,
+          $$ModelUsageRecordsTableOrderingComposer,
+          $$ModelUsageRecordsTableAnnotationComposer,
+          $$ModelUsageRecordsTableCreateCompanionBuilder,
+          $$ModelUsageRecordsTableUpdateCompanionBuilder,
+          (
+            ModelUsageRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ModelUsageRecordsTable,
+              ModelUsageRecord
+            >,
+          ),
+          ModelUsageRecord,
+          PrefetchHooks Function()
+        > {
+  $$ModelUsageRecordsTableTableManager(
+    _$AppDatabase db,
+    $ModelUsageRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ModelUsageRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ModelUsageRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ModelUsageRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> autoRunId = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String?> simulationRunId = const Value.absent(),
+                Value<String> providerProfileId = const Value.absent(),
+                Value<String> providerKind = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> requestId = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> totalTokens = const Value.absent(),
+                Value<int?> costMicrousd = const Value.absent(),
+                Value<bool> estimated = const Value.absent(),
+                Value<bool> fallback = const Value.absent(),
+                Value<bool> succeeded = const Value.absent(),
+                Value<String> outcome = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ModelUsageRecordsCompanion(
+                id: id,
+                autoRunId: autoRunId,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                providerProfileId: providerProfileId,
+                providerKind: providerKind,
+                model: model,
+                requestId: requestId,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                totalTokens: totalTokens,
+                costMicrousd: costMicrousd,
+                estimated: estimated,
+                fallback: fallback,
+                succeeded: succeeded,
+                outcome: outcome,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String autoRunId,
+                required String projectId,
+                required String branchId,
+                Value<String?> simulationRunId = const Value.absent(),
+                required String providerProfileId,
+                required String providerKind,
+                required String model,
+                required String requestId,
+                required int inputTokens,
+                required int outputTokens,
+                required int totalTokens,
+                Value<int?> costMicrousd = const Value.absent(),
+                required bool estimated,
+                Value<bool> fallback = const Value.absent(),
+                required bool succeeded,
+                required String outcome,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ModelUsageRecordsCompanion.insert(
+                id: id,
+                autoRunId: autoRunId,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                providerProfileId: providerProfileId,
+                providerKind: providerKind,
+                model: model,
+                requestId: requestId,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                totalTokens: totalTokens,
+                costMicrousd: costMicrousd,
+                estimated: estimated,
+                fallback: fallback,
+                succeeded: succeeded,
+                outcome: outcome,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ModelUsageRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ModelUsageRecordsTable,
+      ModelUsageRecord,
+      $$ModelUsageRecordsTableFilterComposer,
+      $$ModelUsageRecordsTableOrderingComposer,
+      $$ModelUsageRecordsTableAnnotationComposer,
+      $$ModelUsageRecordsTableCreateCompanionBuilder,
+      $$ModelUsageRecordsTableUpdateCompanionBuilder,
+      (
+        ModelUsageRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ModelUsageRecordsTable,
+          ModelUsageRecord
+        >,
+      ),
+      ModelUsageRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10827,4 +14804,10 @@ class $AppDatabaseManager {
       );
   $$CheckpointRecordsTableTableManager get checkpointRecords =>
       $$CheckpointRecordsTableTableManager(_db, _db.checkpointRecords);
+  $$ModelPriceRecordsTableTableManager get modelPriceRecords =>
+      $$ModelPriceRecordsTableTableManager(_db, _db.modelPriceRecords);
+  $$AutoRunRecordsTableTableManager get autoRunRecords =>
+      $$AutoRunRecordsTableTableManager(_db, _db.autoRunRecords);
+  $$ModelUsageRecordsTableTableManager get modelUsageRecords =>
+      $$ModelUsageRecordsTableTableManager(_db, _db.modelUsageRecords);
 }

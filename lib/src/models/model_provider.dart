@@ -63,6 +63,18 @@ class ModelUsage {
   final int inputTokens;
   final int outputTokens;
   final int totalTokens;
+
+  ModelUsage operator +(ModelUsage other) => ModelUsage(
+    inputTokens: inputTokens + other.inputTokens,
+    outputTokens: outputTokens + other.outputTokens,
+    totalTokens: totalTokens + other.totalTokens,
+  );
+
+  ModelUsage scaled(int factor) => ModelUsage(
+    inputTokens: inputTokens * factor,
+    outputTokens: outputTokens * factor,
+    totalTokens: totalTokens * factor,
+  );
 }
 
 class ModelDelta {
@@ -96,11 +108,13 @@ class StructuredModelResult {
     required this.value,
     required this.rawText,
     required this.repairAttempts,
+    this.usage,
   });
 
   final Map<String, Object?> value;
   final String rawText;
   final int repairAttempts;
+  final ModelUsage? usage;
 }
 
 abstract interface class ModelProviderAdapter {

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
 import '../models/credential_store.dart';
+import '../simulation/auto_run_controller.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
@@ -11,6 +12,15 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final credentialStoreProvider = Provider<CredentialStore>((ref) {
   return SecureCredentialStore();
+});
+
+final autoRunControllerProvider = Provider<AutoRunController>((ref) {
+  final controller = AutoRunController(
+    database: ref.watch(databaseProvider),
+    credentials: ref.watch(credentialStoreProvider),
+  );
+  ref.onDispose(controller.dispose);
+  return controller;
 });
 
 final projectsProvider = StreamProvider<List<ProjectRecord>>((ref) {
@@ -103,4 +113,15 @@ final providerProfilesProvider = StreamProvider<List<ProviderProfileRecord>>((
   ref,
 ) {
   return ref.watch(databaseProvider).watchProviderProfiles();
+});
+
+final modelPricesProvider = StreamProvider<List<ModelPriceRecord>>((ref) {
+  return ref.watch(databaseProvider).watchModelPrices();
+});
+
+final autoRunsProvider = StreamProvider.family<List<AutoRunRecord>, String>((
+  ref,
+  projectId,
+) {
+  return ref.watch(databaseProvider).watchAutoRuns(projectId);
 });

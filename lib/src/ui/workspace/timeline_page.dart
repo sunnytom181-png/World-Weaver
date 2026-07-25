@@ -203,6 +203,10 @@ String _eventTitle(String type) => switch (type) {
   'relation.updated' => '编辑关系',
   'rule.created' => '创建规则',
   'rule.updated' => '编辑规则',
+  'automation.run.started' => '启动有限自动运行',
+  'automation.run.resumed' => '恢复有限自动运行',
+  'automation.run.paused' => '暂停有限自动运行',
+  'automation.run.stopped' => '结束有限自动运行',
   _ => type,
 };
 
@@ -227,6 +231,17 @@ String _auditSummary(SimulationEvent event) {
       AuthorityController.ai,
     );
     return '${_authorityLabel(kind)} → ${controller == AuthorityController.human ? '人类' : 'AI'}';
+  }
+  if (event.type.startsWith('automation.run.')) {
+    final detail = event.truePayload['detail'];
+    final completedSteps = event.truePayload['completedSteps'];
+    final totalTokens = event.truePayload['totalTokens'];
+    if (detail is String && detail.isNotEmpty) {
+      return '$detail'
+          '${completedSteps is num ? ' · ${completedSteps.toInt()} 步' : ''}'
+          '${totalTokens is num ? ' · ${totalTokens.toInt()} Token' : ''}';
+    }
+    return '受预算保护的自动运行审计事件';
   }
   return '未公开事件';
 }

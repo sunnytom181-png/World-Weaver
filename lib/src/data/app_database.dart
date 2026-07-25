@@ -214,6 +214,75 @@ class CheckpointRecords extends Table {
   ];
 }
 
+class ModelPriceRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get providerProfileId => text()();
+  TextColumn get model => text()();
+  RealColumn get inputUsdPerMillion => real()();
+  RealColumn get outputUsdPerMillion => real()();
+  TextColumn get sourceLabel => text().withDefault(const Constant(''))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {providerProfileId, model},
+  ];
+}
+
+class AutoRunRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get simulationRunId => text().nullable()();
+  TextColumn get scale => text()();
+  TextColumn get status => text()();
+  TextColumn get stopReason => text().nullable()();
+  TextColumn get detail => text().withDefault(const Constant(''))();
+  IntColumn get maxSteps => integer()();
+  IntColumn get maxTokens => integer()();
+  IntColumn get maxCostMicrousd => integer().nullable()();
+  IntColumn get maxConcurrent => integer()();
+  IntColumn get completedSteps => integer().withDefault(const Constant(0))();
+  IntColumn get inputTokens => integer().withDefault(const Constant(0))();
+  IntColumn get outputTokens => integer().withDefault(const Constant(0))();
+  IntColumn get totalTokens => integer().withDefault(const Constant(0))();
+  IntColumn get costMicrousd => integer().withDefault(const Constant(0))();
+  IntColumn get unknownCostCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ModelUsageRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get autoRunId => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get simulationRunId => text().nullable()();
+  TextColumn get providerProfileId => text()();
+  TextColumn get providerKind => text()();
+  TextColumn get model => text()();
+  TextColumn get requestId => text()();
+  IntColumn get inputTokens => integer()();
+  IntColumn get outputTokens => integer()();
+  IntColumn get totalTokens => integer()();
+  IntColumn get costMicrousd => integer().nullable()();
+  BoolColumn get estimated => boolean()();
+  BoolColumn get fallback => boolean().withDefault(const Constant(false))();
+  BoolColumn get succeeded => boolean()();
+  TextColumn get outcome => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class WorldSearchResult {
   const WorldSearchResult({
     required this.kind,
@@ -245,6 +314,9 @@ class WorldSearchResult {
     KnowledgeRecords,
     ProviderProfileRecords,
     CheckpointRecords,
+    ModelPriceRecords,
+    AutoRunRecords,
+    ModelUsageRecords,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -255,7 +327,7 @@ class AppDatabase extends _$AppDatabase {
   static const checkpointInterval = 250;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -275,9 +347,24 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(checkpointRecords);
         await _createSearchIndex();
       }
+      if (from < 4) {
+        await migrator.createTable(modelPriceRecords);
+        await migrator.createTable(autoRunRecords);
+        await migrator.createTable(modelUsageRecords);
+      }
     },
     beforeOpen: (details) async {
       await _createSearchIndex();
+      await (update(
+        autoRunRecords,
+      )..where((row) => row.status.equals(AutoRunStatus.running.name))).write(
+        AutoRunRecordsCompanion(
+          status: Value(AutoRunStatus.paused.name),
+          stopReason: Value(AutoRunStopReason.appRestarted.name),
+          detail: const Value('应用重新启动，自动运行已安全暂停'),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
       if (details.hadUpgrade) {
         final projects = await select(projectRecords).get();
         for (final project in projects) {
@@ -2399,6 +2486,294 @@ class AppDatabase extends _$AppDatabase {
         updatedAt: DateTime.now().toUtc(),
       ),
     );
+  }
+
+  Stream<List<ModelPriceRecord>> watchModelPrices() {
+    return (select(modelPriceRecords)..orderBy([
+          (row) => OrderingTerm.asc(row.providerProfileId),
+          (row) => OrderingTerm.asc(row.model),
+        ]))
+        .watch();
+  }
+
+  Future<List<ModelPriceRecord>> loadModelPrices() {
+    return (select(modelPriceRecords)..orderBy([
+          (row) => OrderingTerm.asc(row.providerProfileId),
+          (row) => OrderingTerm.asc(row.model),
+        ]))
+        .get();
+  }
+
+  Future<ModelPriceRecord?> findModelPrice({
+    required String providerProfileId,
+    required String model,
+  }) {
+    return (select(modelPriceRecords)..where(
+          (row) =>
+              row.providerProfileId.equals(providerProfileId) &
+              row.model.equals(model),
+        ))
+        .getSingleOrNull();
+  }
+
+  Future<void> saveModelPrice({
+    String? id,
+    required String providerProfileId,
+    required String model,
+    required double inputUsdPerMillion,
+    required double outputUsdPerMillion,
+    String sourceLabel = '',
+  }) async {
+    final normalizedProfileId = providerProfileId.trim();
+    final normalizedModel = model.trim();
+    if (normalizedProfileId.isEmpty || normalizedModel.isEmpty) {
+      throw ArgumentError('模型服务和模型名称不能为空');
+    }
+    if (!inputUsdPerMillion.isFinite ||
+        inputUsdPerMillion < 0 ||
+        !outputUsdPerMillion.isFinite ||
+        outputUsdPerMillion < 0) {
+      throw ArgumentError('模型价格必须是非负有限数值');
+    }
+    final existing = await findModelPrice(
+      providerProfileId: normalizedProfileId,
+      model: normalizedModel,
+    );
+    await into(modelPriceRecords).insertOnConflictUpdate(
+      ModelPriceRecordsCompanion.insert(
+        id: existing?.id ?? id ?? _uuid.v4(),
+        providerProfileId: normalizedProfileId,
+        model: normalizedModel,
+        inputUsdPerMillion: inputUsdPerMillion,
+        outputUsdPerMillion: outputUsdPerMillion,
+        sourceLabel: Value(sourceLabel.trim()),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<void> deleteModelPrice(String id) {
+    return (delete(modelPriceRecords)..where((row) => row.id.equals(id))).go();
+  }
+
+  Future<String> createAutoRun({
+    required String projectId,
+    required String branchId,
+    required String simulationRunId,
+    required SimulationScale scale,
+    required int maxSteps,
+    required int maxTokens,
+    required int? maxCostMicrousd,
+    required int maxConcurrent,
+  }) {
+    if (maxSteps < 1 || maxTokens < 1) {
+      throw ArgumentError('自动运行的步骤和 Token 上限必须大于零');
+    }
+    if (maxConcurrent < 1 || maxConcurrent > 5) {
+      throw ArgumentError.value(
+        maxConcurrent,
+        'maxConcurrent',
+        '并发上限必须在 1–5 之间',
+      );
+    }
+    if (maxCostMicrousd != null && maxCostMicrousd < 1) {
+      throw ArgumentError.value(
+        maxCostMicrousd,
+        'maxCostMicrousd',
+        '费用上限必须大于零',
+      );
+    }
+    return transaction(() async {
+      final project = await findProject(projectId);
+      final run = await findSimulationRun(simulationRunId);
+      if (project == null ||
+          project.currentBranchId != branchId ||
+          run == null ||
+          run.projectId != projectId ||
+          run.branchId != branchId ||
+          run.scale != scale.name) {
+        throw StateError('自动运行目标已不存在或不在当前历史分支');
+      }
+      final running =
+          await (select(autoRunRecords)..where(
+                (row) =>
+                    row.projectId.equals(projectId) &
+                    row.status.equals(AutoRunStatus.running.name),
+              ))
+              .getSingleOrNull();
+      if (running != null) throw StateError('这个世界已有自动运行任务');
+      final id = _uuid.v4();
+      final now = DateTime.now().toUtc();
+      await into(autoRunRecords).insert(
+        AutoRunRecordsCompanion.insert(
+          id: id,
+          projectId: projectId,
+          branchId: branchId,
+          simulationRunId: Value(simulationRunId),
+          scale: scale.name,
+          status: AutoRunStatus.running.name,
+          maxSteps: maxSteps,
+          maxTokens: maxTokens,
+          maxCostMicrousd: Value(maxCostMicrousd),
+          maxConcurrent: maxConcurrent,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      return id;
+    });
+  }
+
+  Stream<List<AutoRunRecord>> watchAutoRuns(String projectId) {
+    return (select(autoRunRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
+        .watch();
+  }
+
+  Future<AutoRunRecord?> findAutoRun(String id) {
+    return (select(
+      autoRunRecords,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<void> resumeAutoRun({
+    required String id,
+    required String simulationRunId,
+  }) {
+    return transaction(() async {
+      final session = await findAutoRun(id);
+      if (session == null) throw StateError('自动运行记录不存在');
+      if (session.status != AutoRunStatus.paused.name) {
+        throw StateError('只有已暂停的自动运行可以恢复');
+      }
+      final running =
+          await (select(autoRunRecords)..where(
+                (row) =>
+                    row.projectId.equals(session.projectId) &
+                    row.status.equals(AutoRunStatus.running.name),
+              ))
+              .getSingleOrNull();
+      if (running != null) throw StateError('这个世界已有自动运行任务');
+      await (update(autoRunRecords)..where((row) => row.id.equals(id))).write(
+        AutoRunRecordsCompanion(
+          simulationRunId: Value(simulationRunId),
+          status: Value(AutoRunStatus.running.name),
+          stopReason: const Value(null),
+          detail: const Value(''),
+          updatedAt: Value(DateTime.now().toUtc()),
+          completedAt: const Value(null),
+        ),
+      );
+    });
+  }
+
+  Future<void> updateAutoRunStep({
+    required String id,
+    required int completedSteps,
+    String? simulationRunId,
+  }) {
+    return (update(autoRunRecords)..where((row) => row.id.equals(id))).write(
+      AutoRunRecordsCompanion(
+        completedSteps: Value(completedSteps),
+        simulationRunId: simulationRunId == null
+            ? const Value.absent()
+            : Value(simulationRunId),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  Future<void> finishAutoRun({
+    required String id,
+    required AutoRunStatus status,
+    required AutoRunStopReason reason,
+    required String detail,
+  }) {
+    if (status == AutoRunStatus.running) {
+      throw ArgumentError.value(status, 'status', '结束状态不能是 running');
+    }
+    final now = DateTime.now().toUtc();
+    return (update(autoRunRecords)..where((row) => row.id.equals(id))).write(
+      AutoRunRecordsCompanion(
+        status: Value(status.name),
+        stopReason: Value(reason.name),
+        detail: Value(detail),
+        updatedAt: Value(now),
+        completedAt: Value(status == AutoRunStatus.paused ? null : now),
+      ),
+    );
+  }
+
+  Future<void> recordModelUsage({
+    required String autoRunId,
+    required String projectId,
+    required String branchId,
+    required String? simulationRunId,
+    required String providerProfileId,
+    required String providerKind,
+    required String model,
+    required String requestId,
+    required int inputTokens,
+    required int outputTokens,
+    required int totalTokens,
+    required int? costMicrousd,
+    required bool estimated,
+    required bool fallback,
+    required bool succeeded,
+    required String outcome,
+  }) {
+    return transaction(() async {
+      final session = await findAutoRun(autoRunId);
+      if (session == null ||
+          session.projectId != projectId ||
+          session.branchId != branchId) {
+        throw StateError('模型用量所属自动运行记录不存在');
+      }
+      await into(modelUsageRecords).insert(
+        ModelUsageRecordsCompanion.insert(
+          id: _uuid.v4(),
+          autoRunId: autoRunId,
+          projectId: projectId,
+          branchId: branchId,
+          simulationRunId: Value(simulationRunId),
+          providerProfileId: providerProfileId,
+          providerKind: providerKind,
+          model: model,
+          requestId: requestId,
+          inputTokens: inputTokens,
+          outputTokens: outputTokens,
+          totalTokens: totalTokens,
+          costMicrousd: Value(costMicrousd),
+          estimated: estimated,
+          fallback: Value(fallback),
+          succeeded: succeeded,
+          outcome: outcome,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+      await (update(
+        autoRunRecords,
+      )..where((row) => row.id.equals(autoRunId))).write(
+        AutoRunRecordsCompanion(
+          inputTokens: Value(session.inputTokens + inputTokens),
+          outputTokens: Value(session.outputTokens + outputTokens),
+          totalTokens: Value(session.totalTokens + totalTokens),
+          costMicrousd: Value(session.costMicrousd + (costMicrousd ?? 0)),
+          unknownCostCount: Value(
+            session.unknownCostCount + (costMicrousd == null ? 1 : 0),
+          ),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+    });
+  }
+
+  Stream<List<ModelUsageRecord>> watchModelUsage(String autoRunId) {
+    return (select(modelUsageRecords)
+          ..where((row) => row.autoRunId.equals(autoRunId))
+          ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+        .watch();
   }
 }
 

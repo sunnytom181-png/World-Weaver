@@ -159,6 +159,9 @@ void main() {
     );
     await source.customStatement('DROP TABLE world_search');
     await source.customStatement('DROP TABLE checkpoint_records');
+    await source.customStatement('DROP TABLE model_usage_records');
+    await source.customStatement('DROP TABLE auto_run_records');
+    await source.customStatement('DROP TABLE model_price_records');
     await source.customStatement('PRAGMA user_version = 2');
     await source.close();
 

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
+import '../../models/model_pricing.dart';
 import '../../simulation/agent_turn_runner.dart';
+import '../../simulation/auto_run_controller.dart';
 import '../../simulation/simulation_coordinator.dart';
 import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
@@ -54,11 +56,38 @@ class SimulationPage extends ConsumerWidget {
               activeRun.participantIds.isEmpty ||
               activeRun.participantIds.contains(entity.id));
     }).length;
+    final automaticAgents = entities.where((record) {
+      final entity = entityFromRecord(record);
+      final seat = entity.seat;
+      return seat.mode == ControllerMode.aiAuto &&
+          seat.providerProfileId != null &&
+          seat.model != null &&
+          (activeRun == null ||
+              activeRun.participantIds.isEmpty ||
+              activeRun.participantIds.contains(entity.id));
+    }).length;
     final pending = ref.watch(pendingActionsProvider(projectId));
     final pendingItems = pending.value ?? const <ActionProposalRecord>[];
     final events = ref.watch(branchEventsProvider(project.currentBranchId));
+    final autoRuns = ref.watch(autoRunsProvider(projectId)).value ?? const [];
+    final latestAutoRun = autoRuns
+        .where((session) => session.branchId == project.currentBranchId)
+        .firstOrNull;
+    final currentAutoRun = autoRuns
+        .where(
+          (session) =>
+              session.branchId == project.currentBranchId &&
+              session.simulationRunId == activeRun?.id &&
+              {
+                AutoRunStatus.running.name,
+                AutoRunStatus.paused.name,
+              }.contains(session.status),
+        )
+        .firstOrNull;
     final isWide = MediaQuery.sizeOf(context).width >= 860;
     final runPaused = activeRun?.status == SimulationRunStatus.paused;
+    final autoRunning = currentAutoRun?.status == AutoRunStatus.running.name;
+    final autoPaused = currentAutoRun?.status == AutoRunStatus.paused.name;
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -124,12 +153,28 @@ class SimulationPage extends ConsumerWidget {
                 ),
                 IconButton.filledTonal(
                   tooltip: runPaused ? '恢复推演' : '暂停推演',
-                  onPressed: () => _togglePause(context, ref, activeRun),
+                  onPressed: autoRunning
+                      ? null
+                      : () => _togglePause(context, ref, activeRun),
                   icon: Icon(runPaused ? Icons.play_arrow : Icons.pause),
                 ),
+                if (currentAutoRun != null)
+                  Chip(
+                    avatar: Icon(
+                      autoRunning
+                          ? Icons.autorenew
+                          : Icons.pause_circle_outline,
+                      size: 18,
+                    ),
+                    label: Text(
+                      '自动 ${currentAutoRun.completedSteps}/${currentAutoRun.maxSteps}'
+                      ' · ${currentAutoRun.totalTokens}/${currentAutoRun.maxTokens} Token'
+                      ' · ${formatUsdMicros(currentAutoRun.costMicrousd)}',
+                    ),
+                  ),
                 if (activeRun.scale == SimulationScale.strategic)
                   FilledButton.icon(
-                    onPressed: pendingItems.isEmpty || runPaused
+                    onPressed: pendingItems.isEmpty || runPaused || autoRunning
                         ? null
                         : () => _commitStrategicTurn(context, ref, activeRun),
                     icon: const Icon(Icons.gavel_outlined),
@@ -137,21 +182,56 @@ class SimulationPage extends ConsumerWidget {
                   )
                 else
                   FilledButton.icon(
-                    onPressed: () =>
-                        _closeScene(context, ref, project, activeRun),
+                    onPressed: autoRunning
+                        ? null
+                        : () => _closeScene(context, ref, project, activeRun),
                     icon: const Icon(Icons.stop_circle_outlined),
                     label: const Text('关闭场景'),
                   ),
               ],
               FilledButton.tonalIcon(
-                onPressed: eligibleAgents == 0 || activeRun == null || runPaused
+                onPressed:
+                    eligibleAgents == 0 ||
+                        activeRun == null ||
+                        runPaused ||
+                        autoRunning
                     ? null
                     : () => _runAgents(context, ref, activeRun),
                 icon: const Icon(Icons.smart_toy_outlined),
                 label: Text('让 AI 行动（$eligibleAgents）'),
               ),
+              if (activeRun != null)
+                FilledButton.tonalIcon(
+                  onPressed: autoRunning
+                      ? () => _pauseAutoRun(context, ref, currentAutoRun!)
+                      : autoPaused
+                      ? () => _resumeAutoRun(context, ref, currentAutoRun!)
+                      : automaticAgents == 0 ||
+                            runPaused ||
+                            pendingItems.isNotEmpty
+                      ? null
+                      : () => _startAutoRun(context, ref, activeRun),
+                  icon: Icon(
+                    autoRunning
+                        ? Icons.pause_circle_outline
+                        : autoPaused
+                        ? Icons.play_circle_outline
+                        : Icons.autorenew,
+                  ),
+                  label: Text(
+                    autoRunning
+                        ? '暂停自动运行'
+                        : autoPaused
+                        ? '恢复自动运行'
+                        : '有限自动运行',
+                  ),
+                ),
               FilledButton.icon(
-                onPressed: entities.isEmpty || activeRun == null || runPaused
+                onPressed:
+                    entities.isEmpty ||
+                        activeRun == null ||
+                        runPaused ||
+                        autoRunning
                     ? null
                     : () => _submitAction(
                         context,
@@ -165,6 +245,10 @@ class SimulationPage extends ConsumerWidget {
               ),
             ],
           ),
+          if (latestAutoRun != null) ...[
+            const SizedBox(height: 12),
+            _AutoRunBanner(session: latestAutoRun),
+          ],
           const SizedBox(height: 18),
           Expanded(
             child: isWide
@@ -953,6 +1037,206 @@ class SimulationPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _startAutoRun(
+    BuildContext context,
+    WidgetRef ref,
+    SimulationRun run,
+  ) async {
+    final defaultSteps = run.scale == SimulationScale.strategic
+        ? 5
+        : (run.stepLimit - run.currentStep).clamp(1, 20);
+    final steps = TextEditingController(text: defaultSteps.toString());
+    final tokens = TextEditingController(text: '50000');
+    final cost = TextEditingController();
+    final concurrency = TextEditingController(text: '3');
+    String? errorText;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            run.scale == SimulationScale.strategic
+                ? '有限自动运行 · 宏观回合'
+                : '有限自动运行 · 人物场景',
+          ),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'World-Weaver 会在每次模型调用前预留最坏情况下的 Token 和费用，'
+                    '随时暂停会取消正在生成且尚未提交的输出。',
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: steps,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: run.scale == SimulationScale.strategic
+                                ? '宏观回合上限（1–5）'
+                                : '场景步骤上限（1–20）',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: concurrency,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: '并发席位（1–5）',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: tokens,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '总 Token 上限',
+                      helperText: '默认 50,000；结构化输出修复和备用模型也计入。',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cost,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: '费用上限 USD（可选）',
+                      helperText: '启用后，任何缺少价格的模型都会在请求前停止。',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    run.scale == SimulationScale.strategic
+                        ? '宏观预检一旦发现冲突、资源问题或需人工确认的规则，'
+                              '自动运行会保留提案并停止。'
+                        : '人物行动会按主动性依次裁定；遇到需人工确认的规则时'
+                              '会保留提案并停止。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errorText!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final stepValue = int.tryParse(steps.text.trim());
+                final tokenValue = int.tryParse(tokens.text.trim());
+                final concurrencyValue = int.tryParse(concurrency.text.trim());
+                final costValue = cost.text.trim().isEmpty
+                    ? null
+                    : double.tryParse(cost.text.trim());
+                final maximumSteps = run.scale == SimulationScale.strategic
+                    ? 5
+                    : 20;
+                if (stepValue == null ||
+                    stepValue < 1 ||
+                    stepValue > maximumSteps ||
+                    tokenValue == null ||
+                    tokenValue < 1 ||
+                    concurrencyValue == null ||
+                    concurrencyValue < 1 ||
+                    concurrencyValue > 5 ||
+                    (cost.text.trim().isNotEmpty &&
+                        (costValue == null ||
+                            !costValue.isFinite ||
+                            costValue <= 0))) {
+                  setDialogState(() => errorText = '请检查步骤、Token、费用和并发上限。');
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('启动'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await ref
+          .read(autoRunControllerProvider)
+          .start(
+            projectId: projectId,
+            simulationRunId: run.id,
+            policy: AutoRunPolicy(
+              maxSteps: int.parse(steps.text.trim()),
+              maxTokens: int.parse(tokens.text.trim()),
+              maxCostUsd: cost.text.trim().isEmpty
+                  ? null
+                  : double.parse(cost.text.trim()),
+              maxConcurrent: int.parse(concurrency.text.trim()),
+            ),
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('有限自动运行已启动')));
+      }
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _pauseAutoRun(
+    BuildContext context,
+    WidgetRef ref,
+    AutoRunRecord session,
+  ) async {
+    try {
+      await ref.read(autoRunControllerProvider).pause(session.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('自动运行已暂停')));
+      }
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _resumeAutoRun(
+    BuildContext context,
+    WidgetRef ref,
+    AutoRunRecord session,
+  ) async {
+    try {
+      await ref.read(autoRunControllerProvider).resume(session.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('自动运行已恢复')));
+      }
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
   Future<void> _runAgents(
     BuildContext context,
     WidgetRef ref,
@@ -999,6 +1283,61 @@ class SimulationPage extends ConsumerWidget {
             child: const Text('查看裁定收件箱'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AutoRunBanner extends StatelessWidget {
+  const _AutoRunBanner({required this.session});
+
+  final AutoRunRecord session;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = enumByName(
+      AutoRunStatus.values,
+      session.status,
+      AutoRunStatus.failed,
+    );
+    final running = status == AutoRunStatus.running;
+    final paused = status == AutoRunStatus.paused;
+    final color = switch (status) {
+      AutoRunStatus.running => Theme.of(context).colorScheme.primary,
+      AutoRunStatus.completed => Theme.of(context).colorScheme.secondary,
+      AutoRunStatus.paused ||
+      AutoRunStatus.stopped => Theme.of(context).colorScheme.tertiary,
+      AutoRunStatus.failed => Theme.of(context).colorScheme.error,
+    };
+    final costSuffix = session.unknownCostCount == 0
+        ? ''
+        : ' · ${session.unknownCostCount} 次调用缺少价格';
+    return Material(
+      color: color.withValues(alpha: 0.09),
+      borderRadius: BorderRadius.circular(14),
+      child: ListTile(
+        leading: Icon(
+          running
+              ? Icons.autorenew
+              : paused
+              ? Icons.pause_circle_outline
+              : status == AutoRunStatus.completed
+              ? Icons.check_circle_outline
+              : status == AutoRunStatus.failed
+              ? Icons.error_outline
+              : Icons.stop_circle_outlined,
+          color: color,
+        ),
+        title: Text(
+          '有限自动运行 · ${_autoRunStatusLabel(status)} · '
+          '${session.completedSteps}/${session.maxSteps}',
+        ),
+        subtitle: Text(
+          '${session.detail.isEmpty ? '正在按预算推进' : session.detail}\n'
+          '${session.totalTokens}/${session.maxTokens} Token · '
+          '${formatUsdMicros(session.costMicrousd)}$costSuffix',
+        ),
+        isThreeLine: true,
       ),
     );
   }
@@ -1273,6 +1612,14 @@ String _runStatusLabel(SimulationRunStatus status) => switch (status) {
   SimulationRunStatus.paused => '已暂停',
   SimulationRunStatus.completed => '已完成',
   SimulationRunStatus.cancelled => '已取消',
+};
+
+String _autoRunStatusLabel(AutoRunStatus status) => switch (status) {
+  AutoRunStatus.running => '运行中',
+  AutoRunStatus.paused => '已暂停',
+  AutoRunStatus.stopped => '已停止',
+  AutoRunStatus.completed => '已完成',
+  AutoRunStatus.failed => '失败',
 };
 
 void _showError(BuildContext context, Object error) {

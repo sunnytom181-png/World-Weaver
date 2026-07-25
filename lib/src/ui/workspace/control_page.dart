@@ -22,6 +22,7 @@ class ControlPage extends ConsumerWidget {
     final project = ref.watch(projectProvider(projectId)).value;
     final entities = ref.watch(entitiesProvider(projectId));
     final profiles = ref.watch(providerProfilesProvider);
+    final prices = ref.watch(modelPricesProvider);
     if (project == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -162,18 +163,99 @@ class ControlPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        const _SectionCard(
+        _SectionCard(
           title: '自动运行保护',
-          subtitle: '默认逐步确认；自动运行必须受步骤和 Token 限额约束。',
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          subtitle: '默认逐步确认；自动模式会在每次调用前预留 Token 和可选费用预算。',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Chip(label: Text('宏观回合 ≤ 5')),
-              Chip(label: Text('场景步骤 ≤ 20')),
-              Chip(label: Text('Token ≤ 50,000')),
-              Chip(label: Text('并发 ≤ 3')),
+              const Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Chip(label: Text('宏观回合 ≤ 5')),
+                  Chip(label: Text('场景步骤 ≤ 20')),
+                  Chip(label: Text('默认 Token ≤ 50,000')),
+                  Chip(label: Text('并发 1–5')),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '费用是根据下方价格和模型报告的用量估算；实际金额以服务商账单为准。'
+                '启用费用上限时，缺少价格的模型会在请求前停止。',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _SectionCard(
+          title: '模型费用价格表',
+          subtitle: '按模型服务和精确模型名维护输入/输出单价；价格不会写入世界存档。',
+          trailing: FilledButton.tonalIcon(
+            onPressed: (profiles.value ?? const []).isEmpty
+                ? null
+                : () =>
+                      _editModelPrice(context, ref, profiles.value ?? const []),
+            icon: const Icon(Icons.add),
+            label: const Text('添加价格'),
+          ),
+          child: prices.when(
+            data: (items) {
+              if (items.isEmpty) {
+                return const Text('尚未配置价格。仍可使用 Token 上限，但不能启用费用上限。');
+              }
+              final profileById = {
+                for (final profile
+                    in profiles.value ?? const <ProviderProfileRecord>[])
+                  profile.id: profile,
+              };
+              return Column(
+                children: [
+                  for (final price in items)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.attach_money),
+                      ),
+                      title: Text(
+                        '${profileById[price.providerProfileId]?.name ?? '已移除的服务'}'
+                        ' · ${price.model}',
+                      ),
+                      subtitle: Text(
+                        '输入 \$${price.inputUsdPerMillion.toStringAsFixed(4)} / 100万'
+                        ' · 输出 \$${price.outputUsdPerMillion.toStringAsFixed(4)} / 100万'
+                        '${price.sourceLabel.isEmpty ? '' : '\n${price.sourceLabel}'}',
+                      ),
+                      isThreeLine: price.sourceLabel.isNotEmpty,
+                      trailing: Wrap(
+                        spacing: 4,
+                        children: [
+                          IconButton(
+                            tooltip: '编辑价格',
+                            onPressed: () => _editModelPrice(
+                              context,
+                              ref,
+                              profiles.value ?? const [],
+                              existing: price,
+                            ),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                          IconButton(
+                            tooltip: '删除价格',
+                            onPressed: () => ref
+                                .read(databaseProvider)
+                                .deleteModelPrice(price.id),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+            loading: () => const LinearProgressIndicator(),
+            error: (error, stackTrace) => Text(error.toString()),
           ),
         ),
       ],
@@ -397,6 +479,166 @@ class ControlPage extends ConsumerWidget {
       );
       rethrow;
     }
+  }
+
+  Future<void> _editModelPrice(
+    BuildContext context,
+    WidgetRef ref,
+    List<ProviderProfileRecord> profiles, {
+    ModelPriceRecord? existing,
+  }) async {
+    if (profiles.isEmpty) return;
+    var profileId = existing?.providerProfileId ?? profiles.first.id;
+    if (!profiles.any((profile) => profile.id == profileId)) {
+      profileId = profiles.first.id;
+    }
+    final selectedProfile = profiles.firstWhere(
+      (profile) => profile.id == profileId,
+    );
+    final model = TextEditingController(
+      text: existing?.model ?? selectedProfile.defaultModel,
+    );
+    final input = TextEditingController(
+      text: existing?.inputUsdPerMillion.toString() ?? '',
+    );
+    final output = TextEditingController(
+      text: existing?.outputUsdPerMillion.toString() ?? '',
+    );
+    final source = TextEditingController(text: existing?.sourceLabel ?? '');
+    String? errorText;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(existing == null ? '添加模型价格' : '编辑模型价格'),
+          content: SizedBox(
+            width: 580,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: profileId,
+                    decoration: const InputDecoration(labelText: '模型服务'),
+                    items: profiles
+                        .map(
+                          (profile) => DropdownMenuItem(
+                            value: profile.id,
+                            child: Text(profile.name),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setDialogState(() {
+                        profileId = value;
+                        final profile = profiles.firstWhere(
+                          (item) => item.id == value,
+                        );
+                        if (model.text.trim().isEmpty) {
+                          model.text = profile.defaultModel;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: model,
+                    decoration: const InputDecoration(
+                      labelText: '精确模型名称',
+                      helperText: '必须与席位配置中的模型名称完全一致。',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: input,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: '输入 USD / 100万 Token',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: output,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: '输出 USD / 100万 Token',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: source,
+                    decoration: const InputDecoration(
+                      labelText: '价格来源或生效日期（可选）',
+                      hintText: '例如：服务商控制台，2026-07-25',
+                    ),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        errorText!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final inputValue = double.tryParse(input.text.trim());
+                final outputValue = double.tryParse(output.text.trim());
+                if (model.text.trim().isEmpty ||
+                    inputValue == null ||
+                    outputValue == null ||
+                    !inputValue.isFinite ||
+                    !outputValue.isFinite ||
+                    inputValue < 0 ||
+                    outputValue < 0) {
+                  setDialogState(() => errorText = '请填写模型名称和非负的输入、输出价格。');
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    await ref
+        .read(databaseProvider)
+        .saveModelPrice(
+          id: existing?.id,
+          providerProfileId: profileId,
+          model: model.text.trim(),
+          inputUsdPerMillion: double.parse(input.text.trim()),
+          outputUsdPerMillion: double.parse(output.text.trim()),
+          sourceLabel: source.text.trim(),
+        );
   }
 
   Future<void> _configureSeat(

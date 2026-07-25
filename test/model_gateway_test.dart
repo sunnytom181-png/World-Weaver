@@ -48,6 +48,9 @@ void main() {
 
     expect(result.repairAttempts, 2);
     expect(result.value['intent'], '推进谈判');
+    expect(result.usage?.inputTokens, 3);
+    expect(result.usage?.outputTokens, 6);
+    expect(result.usage?.totalTokens, 9);
     expect(adapter.requests.map((request) => request.requestId), [
       'request-1',
       'request-1.repair.1',
@@ -134,6 +137,10 @@ class _FakeAdapter extends HttpModelProviderBase {
     final response = responses[requests.length - 1];
     final split = response.length ~/ 2;
     yield ModelDelta(text: response.substring(0, split));
-    yield ModelDelta(text: response.substring(split), done: true);
+    yield ModelDelta(
+      text: response.substring(split),
+      done: true,
+      usage: const ModelUsage(inputTokens: 1, outputTokens: 2, totalTokens: 3),
+    );
   }
 }

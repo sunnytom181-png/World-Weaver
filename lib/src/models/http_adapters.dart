@@ -82,10 +82,20 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
   Future<StructuredModelResult> generateStructured(ModelRequest request) async {
     var currentRequest = request;
     Object? lastError;
+    var totalUsage = const ModelUsage();
+    var hasReportedUsage = false;
     for (var attempt = 0; attempt <= 2; attempt++) {
       final buffer = StringBuffer();
+      ModelUsage? attemptUsage;
       await for (final delta in streamText(currentRequest)) {
         buffer.write(delta.text);
+        if (delta.usage != null) {
+          attemptUsage = _mergeReportedUsage(attemptUsage, delta.usage!);
+        }
+      }
+      if (attemptUsage != null) {
+        totalUsage += attemptUsage;
+        hasReportedUsage = true;
       }
       final raw = buffer.toString();
       try {
@@ -96,6 +106,7 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
           value: value,
           rawText: raw,
           repairAttempts: attempt,
+          usage: hasReportedUsage ? totalUsage : null,
         );
       } on FormatException catch (error) {
         lastError = error;
@@ -176,6 +187,32 @@ int _estimateTokens(String value) {
     }
   }
   return cjkCharacters + (otherCharacters / 4).ceil();
+}
+
+ModelUsage _mergeReportedUsage(ModelUsage? current, ModelUsage next) {
+  final inputTokens = current == null
+      ? next.inputTokens
+      : (current.inputTokens > next.inputTokens
+            ? current.inputTokens
+            : next.inputTokens);
+  final outputTokens = current == null
+      ? next.outputTokens
+      : (current.outputTokens > next.outputTokens
+            ? current.outputTokens
+            : next.outputTokens);
+  final reportedTotal = current == null
+      ? next.totalTokens
+      : (current.totalTokens > next.totalTokens
+            ? current.totalTokens
+            : next.totalTokens);
+  final componentTotal = inputTokens + outputTokens;
+  return ModelUsage(
+    inputTokens: inputTokens,
+    outputTokens: outputTokens,
+    totalTokens: reportedTotal > componentTotal
+        ? reportedTotal
+        : componentTotal,
+  );
 }
 
 class OpenAiCompatibleAdapter extends HttpModelProviderBase {

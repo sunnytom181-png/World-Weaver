@@ -74,6 +74,22 @@ enum SimulationRunStatus {
   cancelled,
 }
 
+enum AutoRunStatus { running, paused, stopped, completed, failed }
+
+enum AutoRunStopReason {
+  userPaused,
+  appRestarted,
+  stepLimit,
+  tokenLimit,
+  costLimit,
+  unknownPrice,
+  simulationCompleted,
+  needsAdjudication,
+  modelFailure,
+  noEligibleSeats,
+  branchChanged,
+}
+
 enum VisibilityLevel { private, restricted, public, creatorOnly }
 
 T enumByName<T extends Enum>(Iterable<T> values, Object? raw, T fallback) {
