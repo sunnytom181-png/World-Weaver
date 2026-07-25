@@ -114,10 +114,39 @@ SimulationRun simulationRunFromRecord(SimulationRunRecord record) {
     locationId: record.locationId,
     linkedEventId: record.linkedEventId,
     timeUnit: record.timeUnit,
+    anchorTimeStep: record.anchorTimeStep,
     stepLimit: record.stepLimit,
     currentStep: record.currentStep,
     createdAt: record.createdAt,
     completedAt: record.completedAt,
+  );
+}
+
+MemorySummary memorySummaryFromRecord(MemorySummaryRecord record) {
+  final sourceEventIds = jsonDecode(record.sourceEventIdsJson);
+  return MemorySummary(
+    id: record.id,
+    projectId: record.projectId,
+    branchId: record.branchId,
+    kind: enumByName(
+      MemorySummaryKind.values,
+      record.kind,
+      MemorySummaryKind.stage,
+    ),
+    title: record.title,
+    content: record.content,
+    startSequence: record.startSequence,
+    endSequence: record.endSequence,
+    sourceEventIds: sourceEventIds is List<Object?>
+        ? sourceEventIds.whereType<String>().toList(growable: false)
+        : const [],
+    visibility: enumByName(
+      VisibilityLevel.values,
+      record.visibility,
+      VisibilityLevel.public,
+    ),
+    observerId: record.observerId,
+    createdAt: record.createdAt,
   );
 }
 

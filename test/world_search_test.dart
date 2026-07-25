@@ -162,6 +162,10 @@ void main() {
     await source.customStatement('DROP TABLE model_usage_records');
     await source.customStatement('DROP TABLE auto_run_records');
     await source.customStatement('DROP TABLE model_price_records');
+    await source.customStatement('DROP TABLE memory_summary_records');
+    await source.customStatement(
+      'ALTER TABLE simulation_run_records DROP COLUMN anchor_time_step',
+    );
     await source.customStatement('PRAGMA user_version = 2');
     await source.close();
 

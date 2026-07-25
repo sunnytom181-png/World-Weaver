@@ -11,6 +11,7 @@ import '../models/model_failover.dart';
 import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
 import 'context_builder.dart';
+import 'long_term_memory_service.dart';
 import 'model_call_budget.dart';
 
 class AgentTurnResult {
@@ -158,6 +159,16 @@ class AgentTurnRunner {
           .skip(history.length > 20 ? history.length - 20 : 0)
           .map(eventFromRecord)
           .toList(growable: false);
+      final longTermSummaries = await LongTermMemoryService(database).retrieve(
+        projectId: project.id,
+        branchId: project.currentBranchId,
+        query: [
+          actor.name,
+          actor.summary,
+          ...actor.tags,
+          ...actor.seat.goals,
+        ].join(' '),
+      );
       final context = _contextBuilder.build(
         actor: actor,
         perspective: PerspectiveMode.immersive,
@@ -168,6 +179,7 @@ class AgentTurnRunner {
         knowledge: knowledge,
         recentEvents: recentEvents,
         visibleRelations: relations,
+        longTermSummaries: longTermSummaries,
       );
       final request = ModelRequest(
         requestId: _uuid.v4(),

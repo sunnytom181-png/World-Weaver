@@ -7,6 +7,7 @@ import '../data/app_database.dart';
 import '../data/mappers.dart';
 import '../domain/models.dart';
 import 'rule_engine.dart';
+import 'long_term_memory_service.dart';
 
 class ActionCommitResult {
   const ActionCommitResult({
@@ -273,6 +274,10 @@ class SimulationService {
       materializedEntity: entityChanged ? materializedActor : null,
       materializedRelations: changedRelations,
       knowledge: [knowledge],
+    );
+    await LongTermMemoryService(database).refreshStageSummary(
+      projectId: action.projectId,
+      branchId: action.branchId,
     );
     return ActionCommitResult(
       eventIds: events.map((item) => item.id).toList(growable: false),

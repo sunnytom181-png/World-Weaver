@@ -7,6 +7,7 @@ import '../../domain/models.dart';
 import '../../models/model_pricing.dart';
 import '../../simulation/agent_turn_runner.dart';
 import '../../simulation/auto_run_controller.dart';
+import '../../simulation/long_term_memory_service.dart';
 import '../../simulation/simulation_coordinator.dart';
 import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
@@ -38,6 +39,7 @@ class SimulationPage extends ConsumerWidget {
         ? null
         : simulationRunFromRecord(activeRunRecord);
     final settings = decodeJsonMap(project.settingsJson);
+    final worldClock = WorldClockState.fromJson(settings['worldClock']);
     final selectedScale =
         activeRun?.scale ??
         enumByName(
@@ -118,6 +120,20 @@ class SimulationPage extends ConsumerWidget {
                 enabled: activeRun == null,
                 onChanged: (scale) =>
                     _updateScale(ref, project, settings, scale),
+              ),
+              Chip(
+                avatar: const Icon(Icons.schedule_outlined, size: 18),
+                label: Text(
+                  activeRun?.scale == SimulationScale.scene
+                      ? '场景锚点：第 ${activeRun!.anchorTimeStep} ${worldClock.unit}'
+                      : '世界时间：${worldClock.label}',
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () =>
+                    _showMemorySummaries(context, ref, project.currentBranchId),
+                icon: const Icon(Icons.history_edu_outlined),
+                label: const Text('长期记忆'),
               ),
               if (activeRun == null)
                 FilledButton.tonalIcon(
@@ -321,6 +337,95 @@ class SimulationPage extends ConsumerWidget {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _showMemorySummaries(
+    BuildContext context,
+    WidgetRef ref,
+    String branchId,
+  ) async {
+    final database = ref.read(databaseProvider);
+    var summaries = database.loadMemorySummaries(
+      projectId: projectId,
+      branchId: branchId,
+      kind: MemorySummaryKind.stage,
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('长期阶段记忆'),
+          content: SizedBox(
+            width: 720,
+            height: 500,
+            child: FutureBuilder<List<MemorySummaryRecord>>(
+              future: summaries,
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final items = snapshot.data!;
+                if (items.isEmpty) {
+                  return const Center(child: Text('尚无阶段摘要。可先生成当前阶段摘要。'));
+                }
+                return ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final summary = memorySummaryFromRecord(items[index]);
+                    return Card.outlined(
+                      child: ExpansionTile(
+                        title: Text(summary.title),
+                        subtitle: Text(
+                          '事件 ${summary.startSequence}–${summary.endSequence}',
+                        ),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          16,
+                          0,
+                          16,
+                          16,
+                        ),
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SelectableText(summary.content),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                await LongTermMemoryService(database).refreshStageSummary(
+                  projectId: projectId,
+                  branchId: branchId,
+                  includePartial: true,
+                );
+                setDialogState(() {
+                  summaries = database.loadMemorySummaries(
+                    projectId: projectId,
+                    branchId: branchId,
+                    kind: MemorySummaryKind.stage,
+                  );
+                });
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('生成当前摘要'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -22,6 +22,7 @@ class ContextBuilder {
     required List<KnowledgeFact> knowledge,
     required List<SimulationEvent> recentEvents,
     required List<RelationEdge> visibleRelations,
+    List<MemorySummary> longTermSummaries = const [],
   }) {
     final buffer = StringBuffer()..writeln('# 正式世界设定');
     for (final excerpt in canonExcerpts) {
@@ -50,6 +51,17 @@ class ContextBuilder {
         '- ${relation.sourceId} —${relation.type}→ '
         '${relation.targetId} ${relation.values}',
       );
+    }
+
+    if (longTermSummaries.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln('# 长期阶段记忆');
+      for (final summary in longTermSummaries) {
+        buffer
+          ..writeln('## ${summary.title}')
+          ..writeln(summary.content);
+      }
     }
 
     buffer

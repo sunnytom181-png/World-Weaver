@@ -3364,6 +3364,18 @@ class $SimulationRunRecordsTable extends SimulationRunRecords
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _anchorTimeStepMeta = const VerificationMeta(
+    'anchorTimeStep',
+  );
+  @override
+  late final GeneratedColumn<int> anchorTimeStep = GeneratedColumn<int>(
+    'anchor_time_step',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _stepLimitMeta = const VerificationMeta(
     'stepLimit',
   );
@@ -3421,6 +3433,7 @@ class $SimulationRunRecordsTable extends SimulationRunRecords
     locationId,
     linkedEventId,
     timeUnit,
+    anchorTimeStep,
     stepLimit,
     currentStep,
     createdAt,
@@ -3515,6 +3528,15 @@ class $SimulationRunRecordsTable extends SimulationRunRecords
         timeUnit.isAcceptableOrUnknown(data['time_unit']!, _timeUnitMeta),
       );
     }
+    if (data.containsKey('anchor_time_step')) {
+      context.handle(
+        _anchorTimeStepMeta,
+        anchorTimeStep.isAcceptableOrUnknown(
+          data['anchor_time_step']!,
+          _anchorTimeStepMeta,
+        ),
+      );
+    }
     if (data.containsKey('step_limit')) {
       context.handle(
         _stepLimitMeta,
@@ -3598,6 +3620,10 @@ class $SimulationRunRecordsTable extends SimulationRunRecords
         DriftSqlType.string,
         data['${effectivePrefix}time_unit'],
       ),
+      anchorTimeStep: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}anchor_time_step'],
+      )!,
       stepLimit: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}step_limit'],
@@ -3635,6 +3661,7 @@ class SimulationRunRecord extends DataClass
   final String? locationId;
   final String? linkedEventId;
   final String? timeUnit;
+  final int anchorTimeStep;
   final int stepLimit;
   final int currentStep;
   final DateTime createdAt;
@@ -3650,6 +3677,7 @@ class SimulationRunRecord extends DataClass
     this.locationId,
     this.linkedEventId,
     this.timeUnit,
+    required this.anchorTimeStep,
     required this.stepLimit,
     required this.currentStep,
     required this.createdAt,
@@ -3674,6 +3702,7 @@ class SimulationRunRecord extends DataClass
     if (!nullToAbsent || timeUnit != null) {
       map['time_unit'] = Variable<String>(timeUnit);
     }
+    map['anchor_time_step'] = Variable<int>(anchorTimeStep);
     map['step_limit'] = Variable<int>(stepLimit);
     map['current_step'] = Variable<int>(currentStep);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -3701,6 +3730,7 @@ class SimulationRunRecord extends DataClass
       timeUnit: timeUnit == null && nullToAbsent
           ? const Value.absent()
           : Value(timeUnit),
+      anchorTimeStep: Value(anchorTimeStep),
       stepLimit: Value(stepLimit),
       currentStep: Value(currentStep),
       createdAt: Value(createdAt),
@@ -3728,6 +3758,7 @@ class SimulationRunRecord extends DataClass
       locationId: serializer.fromJson<String?>(json['locationId']),
       linkedEventId: serializer.fromJson<String?>(json['linkedEventId']),
       timeUnit: serializer.fromJson<String?>(json['timeUnit']),
+      anchorTimeStep: serializer.fromJson<int>(json['anchorTimeStep']),
       stepLimit: serializer.fromJson<int>(json['stepLimit']),
       currentStep: serializer.fromJson<int>(json['currentStep']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -3748,6 +3779,7 @@ class SimulationRunRecord extends DataClass
       'locationId': serializer.toJson<String?>(locationId),
       'linkedEventId': serializer.toJson<String?>(linkedEventId),
       'timeUnit': serializer.toJson<String?>(timeUnit),
+      'anchorTimeStep': serializer.toJson<int>(anchorTimeStep),
       'stepLimit': serializer.toJson<int>(stepLimit),
       'currentStep': serializer.toJson<int>(currentStep),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -3766,6 +3798,7 @@ class SimulationRunRecord extends DataClass
     Value<String?> locationId = const Value.absent(),
     Value<String?> linkedEventId = const Value.absent(),
     Value<String?> timeUnit = const Value.absent(),
+    int? anchorTimeStep,
     int? stepLimit,
     int? currentStep,
     DateTime? createdAt,
@@ -3783,6 +3816,7 @@ class SimulationRunRecord extends DataClass
         ? linkedEventId.value
         : this.linkedEventId,
     timeUnit: timeUnit.present ? timeUnit.value : this.timeUnit,
+    anchorTimeStep: anchorTimeStep ?? this.anchorTimeStep,
     stepLimit: stepLimit ?? this.stepLimit,
     currentStep: currentStep ?? this.currentStep,
     createdAt: createdAt ?? this.createdAt,
@@ -3806,6 +3840,9 @@ class SimulationRunRecord extends DataClass
           ? data.linkedEventId.value
           : this.linkedEventId,
       timeUnit: data.timeUnit.present ? data.timeUnit.value : this.timeUnit,
+      anchorTimeStep: data.anchorTimeStep.present
+          ? data.anchorTimeStep.value
+          : this.anchorTimeStep,
       stepLimit: data.stepLimit.present ? data.stepLimit.value : this.stepLimit,
       currentStep: data.currentStep.present
           ? data.currentStep.value
@@ -3830,6 +3867,7 @@ class SimulationRunRecord extends DataClass
           ..write('locationId: $locationId, ')
           ..write('linkedEventId: $linkedEventId, ')
           ..write('timeUnit: $timeUnit, ')
+          ..write('anchorTimeStep: $anchorTimeStep, ')
           ..write('stepLimit: $stepLimit, ')
           ..write('currentStep: $currentStep, ')
           ..write('createdAt: $createdAt, ')
@@ -3850,6 +3888,7 @@ class SimulationRunRecord extends DataClass
     locationId,
     linkedEventId,
     timeUnit,
+    anchorTimeStep,
     stepLimit,
     currentStep,
     createdAt,
@@ -3869,6 +3908,7 @@ class SimulationRunRecord extends DataClass
           other.locationId == this.locationId &&
           other.linkedEventId == this.linkedEventId &&
           other.timeUnit == this.timeUnit &&
+          other.anchorTimeStep == this.anchorTimeStep &&
           other.stepLimit == this.stepLimit &&
           other.currentStep == this.currentStep &&
           other.createdAt == this.createdAt &&
@@ -3887,6 +3927,7 @@ class SimulationRunRecordsCompanion
   final Value<String?> locationId;
   final Value<String?> linkedEventId;
   final Value<String?> timeUnit;
+  final Value<int> anchorTimeStep;
   final Value<int> stepLimit;
   final Value<int> currentStep;
   final Value<DateTime> createdAt;
@@ -3903,6 +3944,7 @@ class SimulationRunRecordsCompanion
     this.locationId = const Value.absent(),
     this.linkedEventId = const Value.absent(),
     this.timeUnit = const Value.absent(),
+    this.anchorTimeStep = const Value.absent(),
     this.stepLimit = const Value.absent(),
     this.currentStep = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -3920,6 +3962,7 @@ class SimulationRunRecordsCompanion
     this.locationId = const Value.absent(),
     this.linkedEventId = const Value.absent(),
     this.timeUnit = const Value.absent(),
+    this.anchorTimeStep = const Value.absent(),
     required int stepLimit,
     this.currentStep = const Value.absent(),
     required DateTime createdAt,
@@ -3945,6 +3988,7 @@ class SimulationRunRecordsCompanion
     Expression<String>? locationId,
     Expression<String>? linkedEventId,
     Expression<String>? timeUnit,
+    Expression<int>? anchorTimeStep,
     Expression<int>? stepLimit,
     Expression<int>? currentStep,
     Expression<DateTime>? createdAt,
@@ -3963,6 +4007,7 @@ class SimulationRunRecordsCompanion
       if (locationId != null) 'location_id': locationId,
       if (linkedEventId != null) 'linked_event_id': linkedEventId,
       if (timeUnit != null) 'time_unit': timeUnit,
+      if (anchorTimeStep != null) 'anchor_time_step': anchorTimeStep,
       if (stepLimit != null) 'step_limit': stepLimit,
       if (currentStep != null) 'current_step': currentStep,
       if (createdAt != null) 'created_at': createdAt,
@@ -3982,6 +4027,7 @@ class SimulationRunRecordsCompanion
     Value<String?>? locationId,
     Value<String?>? linkedEventId,
     Value<String?>? timeUnit,
+    Value<int>? anchorTimeStep,
     Value<int>? stepLimit,
     Value<int>? currentStep,
     Value<DateTime>? createdAt,
@@ -3999,6 +4045,7 @@ class SimulationRunRecordsCompanion
       locationId: locationId ?? this.locationId,
       linkedEventId: linkedEventId ?? this.linkedEventId,
       timeUnit: timeUnit ?? this.timeUnit,
+      anchorTimeStep: anchorTimeStep ?? this.anchorTimeStep,
       stepLimit: stepLimit ?? this.stepLimit,
       currentStep: currentStep ?? this.currentStep,
       createdAt: createdAt ?? this.createdAt,
@@ -4040,6 +4087,9 @@ class SimulationRunRecordsCompanion
     if (timeUnit.present) {
       map['time_unit'] = Variable<String>(timeUnit.value);
     }
+    if (anchorTimeStep.present) {
+      map['anchor_time_step'] = Variable<int>(anchorTimeStep.value);
+    }
     if (stepLimit.present) {
       map['step_limit'] = Variable<int>(stepLimit.value);
     }
@@ -4071,10 +4121,736 @@ class SimulationRunRecordsCompanion
           ..write('locationId: $locationId, ')
           ..write('linkedEventId: $linkedEventId, ')
           ..write('timeUnit: $timeUnit, ')
+          ..write('anchorTimeStep: $anchorTimeStep, ')
           ..write('stepLimit: $stepLimit, ')
           ..write('currentStep: $currentStep, ')
           ..write('createdAt: $createdAt, ')
           ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MemorySummaryRecordsTable extends MemorySummaryRecords
+    with TableInfo<$MemorySummaryRecordsTable, MemorySummaryRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemorySummaryRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startSequenceMeta = const VerificationMeta(
+    'startSequence',
+  );
+  @override
+  late final GeneratedColumn<int> startSequence = GeneratedColumn<int>(
+    'start_sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endSequenceMeta = const VerificationMeta(
+    'endSequence',
+  );
+  @override
+  late final GeneratedColumn<int> endSequence = GeneratedColumn<int>(
+    'end_sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceEventIdsJsonMeta =
+      const VerificationMeta('sourceEventIdsJson');
+  @override
+  late final GeneratedColumn<String> sourceEventIdsJson =
+      GeneratedColumn<String>(
+        'source_event_ids_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _observerIdMeta = const VerificationMeta(
+    'observerId',
+  );
+  @override
+  late final GeneratedColumn<String> observerId = GeneratedColumn<String>(
+    'observer_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    kind,
+    title,
+    content,
+    startSequence,
+    endSequence,
+    sourceEventIdsJson,
+    visibility,
+    observerId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_summary_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemorySummaryRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('start_sequence')) {
+      context.handle(
+        _startSequenceMeta,
+        startSequence.isAcceptableOrUnknown(
+          data['start_sequence']!,
+          _startSequenceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startSequenceMeta);
+    }
+    if (data.containsKey('end_sequence')) {
+      context.handle(
+        _endSequenceMeta,
+        endSequence.isAcceptableOrUnknown(
+          data['end_sequence']!,
+          _endSequenceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_endSequenceMeta);
+    }
+    if (data.containsKey('source_event_ids_json')) {
+      context.handle(
+        _sourceEventIdsJsonMeta,
+        sourceEventIdsJson.isAcceptableOrUnknown(
+          data['source_event_ids_json']!,
+          _sourceEventIdsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceEventIdsJsonMeta);
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visibilityMeta);
+    }
+    if (data.containsKey('observer_id')) {
+      context.handle(
+        _observerIdMeta,
+        observerId.isAcceptableOrUnknown(data['observer_id']!, _observerIdMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemorySummaryRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemorySummaryRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      startSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_sequence'],
+      )!,
+      endSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_sequence'],
+      )!,
+      sourceEventIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_event_ids_json'],
+      )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      observerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}observer_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MemorySummaryRecordsTable createAlias(String alias) {
+    return $MemorySummaryRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class MemorySummaryRecord extends DataClass
+    implements Insertable<MemorySummaryRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String kind;
+  final String title;
+  final String content;
+  final int startSequence;
+  final int endSequence;
+  final String sourceEventIdsJson;
+  final String visibility;
+  final String? observerId;
+  final DateTime createdAt;
+  const MemorySummaryRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.kind,
+    required this.title,
+    required this.content,
+    required this.startSequence,
+    required this.endSequence,
+    required this.sourceEventIdsJson,
+    required this.visibility,
+    this.observerId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    map['content'] = Variable<String>(content);
+    map['start_sequence'] = Variable<int>(startSequence);
+    map['end_sequence'] = Variable<int>(endSequence);
+    map['source_event_ids_json'] = Variable<String>(sourceEventIdsJson);
+    map['visibility'] = Variable<String>(visibility);
+    if (!nullToAbsent || observerId != null) {
+      map['observer_id'] = Variable<String>(observerId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  MemorySummaryRecordsCompanion toCompanion(bool nullToAbsent) {
+    return MemorySummaryRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      kind: Value(kind),
+      title: Value(title),
+      content: Value(content),
+      startSequence: Value(startSequence),
+      endSequence: Value(endSequence),
+      sourceEventIdsJson: Value(sourceEventIdsJson),
+      visibility: Value(visibility),
+      observerId: observerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(observerId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory MemorySummaryRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemorySummaryRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      content: serializer.fromJson<String>(json['content']),
+      startSequence: serializer.fromJson<int>(json['startSequence']),
+      endSequence: serializer.fromJson<int>(json['endSequence']),
+      sourceEventIdsJson: serializer.fromJson<String>(
+        json['sourceEventIdsJson'],
+      ),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      observerId: serializer.fromJson<String?>(json['observerId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'content': serializer.toJson<String>(content),
+      'startSequence': serializer.toJson<int>(startSequence),
+      'endSequence': serializer.toJson<int>(endSequence),
+      'sourceEventIdsJson': serializer.toJson<String>(sourceEventIdsJson),
+      'visibility': serializer.toJson<String>(visibility),
+      'observerId': serializer.toJson<String?>(observerId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  MemorySummaryRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    String? kind,
+    String? title,
+    String? content,
+    int? startSequence,
+    int? endSequence,
+    String? sourceEventIdsJson,
+    String? visibility,
+    Value<String?> observerId = const Value.absent(),
+    DateTime? createdAt,
+  }) => MemorySummaryRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    content: content ?? this.content,
+    startSequence: startSequence ?? this.startSequence,
+    endSequence: endSequence ?? this.endSequence,
+    sourceEventIdsJson: sourceEventIdsJson ?? this.sourceEventIdsJson,
+    visibility: visibility ?? this.visibility,
+    observerId: observerId.present ? observerId.value : this.observerId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  MemorySummaryRecord copyWithCompanion(MemorySummaryRecordsCompanion data) {
+    return MemorySummaryRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      content: data.content.present ? data.content.value : this.content,
+      startSequence: data.startSequence.present
+          ? data.startSequence.value
+          : this.startSequence,
+      endSequence: data.endSequence.present
+          ? data.endSequence.value
+          : this.endSequence,
+      sourceEventIdsJson: data.sourceEventIdsJson.present
+          ? data.sourceEventIdsJson.value
+          : this.sourceEventIdsJson,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      observerId: data.observerId.present
+          ? data.observerId.value
+          : this.observerId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemorySummaryRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('content: $content, ')
+          ..write('startSequence: $startSequence, ')
+          ..write('endSequence: $endSequence, ')
+          ..write('sourceEventIdsJson: $sourceEventIdsJson, ')
+          ..write('visibility: $visibility, ')
+          ..write('observerId: $observerId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    kind,
+    title,
+    content,
+    startSequence,
+    endSequence,
+    sourceEventIdsJson,
+    visibility,
+    observerId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemorySummaryRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.content == this.content &&
+          other.startSequence == this.startSequence &&
+          other.endSequence == this.endSequence &&
+          other.sourceEventIdsJson == this.sourceEventIdsJson &&
+          other.visibility == this.visibility &&
+          other.observerId == this.observerId &&
+          other.createdAt == this.createdAt);
+}
+
+class MemorySummaryRecordsCompanion
+    extends UpdateCompanion<MemorySummaryRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<String> content;
+  final Value<int> startSequence;
+  final Value<int> endSequence;
+  final Value<String> sourceEventIdsJson;
+  final Value<String> visibility;
+  final Value<String?> observerId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const MemorySummaryRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.content = const Value.absent(),
+    this.startSequence = const Value.absent(),
+    this.endSequence = const Value.absent(),
+    this.sourceEventIdsJson = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.observerId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemorySummaryRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    required String kind,
+    required String title,
+    required String content,
+    required int startSequence,
+    required int endSequence,
+    required String sourceEventIdsJson,
+    required String visibility,
+    this.observerId = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       kind = Value(kind),
+       title = Value(title),
+       content = Value(content),
+       startSequence = Value(startSequence),
+       endSequence = Value(endSequence),
+       sourceEventIdsJson = Value(sourceEventIdsJson),
+       visibility = Value(visibility),
+       createdAt = Value(createdAt);
+  static Insertable<MemorySummaryRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<String>? content,
+    Expression<int>? startSequence,
+    Expression<int>? endSequence,
+    Expression<String>? sourceEventIdsJson,
+    Expression<String>? visibility,
+    Expression<String>? observerId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (content != null) 'content': content,
+      if (startSequence != null) 'start_sequence': startSequence,
+      if (endSequence != null) 'end_sequence': endSequence,
+      if (sourceEventIdsJson != null)
+        'source_event_ids_json': sourceEventIdsJson,
+      if (visibility != null) 'visibility': visibility,
+      if (observerId != null) 'observer_id': observerId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemorySummaryRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String>? kind,
+    Value<String>? title,
+    Value<String>? content,
+    Value<int>? startSequence,
+    Value<int>? endSequence,
+    Value<String>? sourceEventIdsJson,
+    Value<String>? visibility,
+    Value<String?>? observerId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return MemorySummaryRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      startSequence: startSequence ?? this.startSequence,
+      endSequence: endSequence ?? this.endSequence,
+      sourceEventIdsJson: sourceEventIdsJson ?? this.sourceEventIdsJson,
+      visibility: visibility ?? this.visibility,
+      observerId: observerId ?? this.observerId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (startSequence.present) {
+      map['start_sequence'] = Variable<int>(startSequence.value);
+    }
+    if (endSequence.present) {
+      map['end_sequence'] = Variable<int>(endSequence.value);
+    }
+    if (sourceEventIdsJson.present) {
+      map['source_event_ids_json'] = Variable<String>(sourceEventIdsJson.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (observerId.present) {
+      map['observer_id'] = Variable<String>(observerId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemorySummaryRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('content: $content, ')
+          ..write('startSequence: $startSequence, ')
+          ..write('endSequence: $endSequence, ')
+          ..write('sourceEventIdsJson: $sourceEventIdsJson, ')
+          ..write('visibility: $visibility, ')
+          ..write('observerId: $observerId, ')
+          ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9809,6 +10585,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RuleRecordsTable ruleRecords = $RuleRecordsTable(this);
   late final $SimulationRunRecordsTable simulationRunRecords =
       $SimulationRunRecordsTable(this);
+  late final $MemorySummaryRecordsTable memorySummaryRecords =
+      $MemorySummaryRecordsTable(this);
   late final $ActionProposalRecordsTable actionProposalRecords =
       $ActionProposalRecordsTable(this);
   late final $WorldEventRecordsTable worldEventRecords =
@@ -9838,6 +10616,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     relationRecords,
     ruleRecords,
     simulationRunRecords,
+    memorySummaryRecords,
     actionProposalRecords,
     worldEventRecords,
     knowledgeRecords,
@@ -11601,6 +12380,7 @@ typedef $$SimulationRunRecordsTableCreateCompanionBuilder =
       Value<String?> locationId,
       Value<String?> linkedEventId,
       Value<String?> timeUnit,
+      Value<int> anchorTimeStep,
       required int stepLimit,
       Value<int> currentStep,
       required DateTime createdAt,
@@ -11619,6 +12399,7 @@ typedef $$SimulationRunRecordsTableUpdateCompanionBuilder =
       Value<String?> locationId,
       Value<String?> linkedEventId,
       Value<String?> timeUnit,
+      Value<int> anchorTimeStep,
       Value<int> stepLimit,
       Value<int> currentStep,
       Value<DateTime> createdAt,
@@ -11682,6 +12463,11 @@ class $$SimulationRunRecordsTableFilterComposer
 
   ColumnFilters<String> get timeUnit => $composableBuilder(
     column: $table.timeUnit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get anchorTimeStep => $composableBuilder(
+    column: $table.anchorTimeStep,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11765,6 +12551,11 @@ class $$SimulationRunRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get anchorTimeStep => $composableBuilder(
+    column: $table.anchorTimeStep,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get stepLimit => $composableBuilder(
     column: $table.stepLimit,
     builder: (column) => ColumnOrderings(column),
@@ -11830,6 +12621,11 @@ class $$SimulationRunRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get timeUnit =>
       $composableBuilder(column: $table.timeUnit, builder: (column) => column);
+
+  GeneratedColumn<int> get anchorTimeStep => $composableBuilder(
+    column: $table.anchorTimeStep,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get stepLimit =>
       $composableBuilder(column: $table.stepLimit, builder: (column) => column);
@@ -11901,6 +12697,7 @@ class $$SimulationRunRecordsTableTableManager
                 Value<String?> locationId = const Value.absent(),
                 Value<String?> linkedEventId = const Value.absent(),
                 Value<String?> timeUnit = const Value.absent(),
+                Value<int> anchorTimeStep = const Value.absent(),
                 Value<int> stepLimit = const Value.absent(),
                 Value<int> currentStep = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -11917,6 +12714,7 @@ class $$SimulationRunRecordsTableTableManager
                 locationId: locationId,
                 linkedEventId: linkedEventId,
                 timeUnit: timeUnit,
+                anchorTimeStep: anchorTimeStep,
                 stepLimit: stepLimit,
                 currentStep: currentStep,
                 createdAt: createdAt,
@@ -11935,6 +12733,7 @@ class $$SimulationRunRecordsTableTableManager
                 Value<String?> locationId = const Value.absent(),
                 Value<String?> linkedEventId = const Value.absent(),
                 Value<String?> timeUnit = const Value.absent(),
+                Value<int> anchorTimeStep = const Value.absent(),
                 required int stepLimit,
                 Value<int> currentStep = const Value.absent(),
                 required DateTime createdAt,
@@ -11951,6 +12750,7 @@ class $$SimulationRunRecordsTableTableManager
                 locationId: locationId,
                 linkedEventId: linkedEventId,
                 timeUnit: timeUnit,
+                anchorTimeStep: anchorTimeStep,
                 stepLimit: stepLimit,
                 currentStep: currentStep,
                 createdAt: createdAt,
@@ -11984,6 +12784,365 @@ typedef $$SimulationRunRecordsTableProcessedTableManager =
         >,
       ),
       SimulationRunRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$MemorySummaryRecordsTableCreateCompanionBuilder =
+    MemorySummaryRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      required String kind,
+      required String title,
+      required String content,
+      required int startSequence,
+      required int endSequence,
+      required String sourceEventIdsJson,
+      required String visibility,
+      Value<String?> observerId,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$MemorySummaryRecordsTableUpdateCompanionBuilder =
+    MemorySummaryRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String> kind,
+      Value<String> title,
+      Value<String> content,
+      Value<int> startSequence,
+      Value<int> endSequence,
+      Value<String> sourceEventIdsJson,
+      Value<String> visibility,
+      Value<String?> observerId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$MemorySummaryRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $MemorySummaryRecordsTable> {
+  $$MemorySummaryRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startSequence => $composableBuilder(
+    column: $table.startSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endSequence => $composableBuilder(
+    column: $table.endSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceEventIdsJson => $composableBuilder(
+    column: $table.sourceEventIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get observerId => $composableBuilder(
+    column: $table.observerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MemorySummaryRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MemorySummaryRecordsTable> {
+  $$MemorySummaryRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startSequence => $composableBuilder(
+    column: $table.startSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endSequence => $composableBuilder(
+    column: $table.endSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceEventIdsJson => $composableBuilder(
+    column: $table.sourceEventIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get observerId => $composableBuilder(
+    column: $table.observerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MemorySummaryRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MemorySummaryRecordsTable> {
+  $$MemorySummaryRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<int> get startSequence => $composableBuilder(
+    column: $table.startSequence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get endSequence => $composableBuilder(
+    column: $table.endSequence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceEventIdsJson => $composableBuilder(
+    column: $table.sourceEventIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get observerId => $composableBuilder(
+    column: $table.observerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$MemorySummaryRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MemorySummaryRecordsTable,
+          MemorySummaryRecord,
+          $$MemorySummaryRecordsTableFilterComposer,
+          $$MemorySummaryRecordsTableOrderingComposer,
+          $$MemorySummaryRecordsTableAnnotationComposer,
+          $$MemorySummaryRecordsTableCreateCompanionBuilder,
+          $$MemorySummaryRecordsTableUpdateCompanionBuilder,
+          (
+            MemorySummaryRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $MemorySummaryRecordsTable,
+              MemorySummaryRecord
+            >,
+          ),
+          MemorySummaryRecord,
+          PrefetchHooks Function()
+        > {
+  $$MemorySummaryRecordsTableTableManager(
+    _$AppDatabase db,
+    $MemorySummaryRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemorySummaryRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemorySummaryRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MemorySummaryRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<int> startSequence = const Value.absent(),
+                Value<int> endSequence = const Value.absent(),
+                Value<String> sourceEventIdsJson = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<String?> observerId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemorySummaryRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                kind: kind,
+                title: title,
+                content: content,
+                startSequence: startSequence,
+                endSequence: endSequence,
+                sourceEventIdsJson: sourceEventIdsJson,
+                visibility: visibility,
+                observerId: observerId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                required String kind,
+                required String title,
+                required String content,
+                required int startSequence,
+                required int endSequence,
+                required String sourceEventIdsJson,
+                required String visibility,
+                Value<String?> observerId = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MemorySummaryRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                kind: kind,
+                title: title,
+                content: content,
+                startSequence: startSequence,
+                endSequence: endSequence,
+                sourceEventIdsJson: sourceEventIdsJson,
+                visibility: visibility,
+                observerId: observerId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MemorySummaryRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MemorySummaryRecordsTable,
+      MemorySummaryRecord,
+      $$MemorySummaryRecordsTableFilterComposer,
+      $$MemorySummaryRecordsTableOrderingComposer,
+      $$MemorySummaryRecordsTableAnnotationComposer,
+      $$MemorySummaryRecordsTableCreateCompanionBuilder,
+      $$MemorySummaryRecordsTableUpdateCompanionBuilder,
+      (
+        MemorySummaryRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $MemorySummaryRecordsTable,
+          MemorySummaryRecord
+        >,
+      ),
+      MemorySummaryRecord,
       PrefetchHooks Function()
     >;
 typedef $$ActionProposalRecordsTableCreateCompanionBuilder =
@@ -14791,6 +15950,8 @@ class $AppDatabaseManager {
       $$RuleRecordsTableTableManager(_db, _db.ruleRecords);
   $$SimulationRunRecordsTableTableManager get simulationRunRecords =>
       $$SimulationRunRecordsTableTableManager(_db, _db.simulationRunRecords);
+  $$MemorySummaryRecordsTableTableManager get memorySummaryRecords =>
+      $$MemorySummaryRecordsTableTableManager(_db, _db.memorySummaryRecords);
   $$ActionProposalRecordsTableTableManager get actionProposalRecords =>
       $$ActionProposalRecordsTableTableManager(_db, _db.actionProposalRecords);
   $$WorldEventRecordsTableTableManager get worldEventRecords =>

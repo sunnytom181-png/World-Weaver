@@ -129,10 +129,29 @@ class SimulationRunRecords extends Table {
   TextColumn get locationId => text().nullable()();
   TextColumn get linkedEventId => text().nullable()();
   TextColumn get timeUnit => text().nullable()();
+  IntColumn get anchorTimeStep => integer().withDefault(const Constant(0))();
   IntColumn get stepLimit => integer()();
   IntColumn get currentStep => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get completedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class MemorySummaryRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+  TextColumn get content => text()();
+  IntColumn get startSequence => integer()();
+  IntColumn get endSequence => integer()();
+  TextColumn get sourceEventIdsJson => text()();
+  TextColumn get visibility => text()();
+  TextColumn get observerId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -309,6 +328,7 @@ class WorldSearchResult {
     RelationRecords,
     RuleRecords,
     SimulationRunRecords,
+    MemorySummaryRecords,
     ActionProposalRecords,
     WorldEventRecords,
     KnowledgeRecords,
@@ -327,7 +347,7 @@ class AppDatabase extends _$AppDatabase {
   static const checkpointInterval = 250;
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -351,6 +371,13 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(modelPriceRecords);
         await migrator.createTable(autoRunRecords);
         await migrator.createTable(modelUsageRecords);
+      }
+      if (from < 5) {
+        await migrator.addColumn(
+          simulationRunRecords,
+          simulationRunRecords.anchorTimeStep,
+        );
+        await migrator.createTable(memorySummaryRecords);
       }
     },
     beforeOpen: (details) async {
@@ -485,6 +512,7 @@ class AppDatabase extends _$AppDatabase {
       'perspective': PerspectiveMode.creator.name,
       'scale': SimulationScale.strategic.name,
       'hostAuthority': const HostAuthority().toJson(),
+      'worldClock': const WorldClockState().toJson(),
       'autoRun': {
         'maxStrategicTurns': 5,
         'maxSceneSteps': 20,
@@ -1035,6 +1063,132 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  Stream<List<MemorySummaryRecord>> watchMemorySummaries(String projectId) {
+    return (select(memorySummaryRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([
+            (row) => OrderingTerm.desc(row.endSequence),
+            (row) => OrderingTerm.desc(row.createdAt),
+          ]))
+        .watch();
+  }
+
+  Future<List<MemorySummaryRecord>> loadMemorySummaries({
+    required String projectId,
+    String? branchId,
+    MemorySummaryKind? kind,
+    String? observerId,
+    int? limit,
+  }) async {
+    if (branchId != null) {
+      final project = await findProject(projectId);
+      if (project == null || project.currentBranchId != branchId) {
+        throw StateError('只能读取当前物化分支的长期摘要');
+      }
+    }
+    final query = select(memorySummaryRecords)
+      ..where(
+        (row) =>
+            row.projectId.equals(projectId) &
+            (kind == null ? const Constant(true) : row.kind.equals(kind.name)) &
+            (observerId == null
+                ? row.observerId.isNull()
+                : row.observerId.equals(observerId)),
+      )
+      ..orderBy([
+        (row) => OrderingTerm.desc(row.endSequence),
+        (row) => OrderingTerm.desc(row.createdAt),
+      ]);
+    if (limit != null) query.limit(limit);
+    return query.get();
+  }
+
+  Future<void> saveMemorySummary(MemorySummary summary) async {
+    await into(memorySummaryRecords).insertOnConflictUpdate(
+      MemorySummaryRecordsCompanion.insert(
+        id: summary.id,
+        projectId: summary.projectId,
+        branchId: summary.branchId,
+        kind: summary.kind.name,
+        title: summary.title,
+        content: summary.content,
+        startSequence: summary.startSequence,
+        endSequence: summary.endSequence,
+        sourceEventIdsJson: encodeJson(summary.sourceEventIds),
+        visibility: summary.visibility.name,
+        observerId: Value(summary.observerId),
+        createdAt: summary.createdAt,
+      ),
+    );
+    await _upsertSearchDocument(
+      kind: 'memorySummary',
+      recordId: summary.id,
+      projectId: summary.projectId,
+      branchId: summary.branchId,
+      title: summary.title,
+      body: summary.content,
+    );
+  }
+
+  Future<int> commitMemorySummary(MemorySummary summary) {
+    if (summary.startSequence < 1 ||
+        summary.endSequence < summary.startSequence ||
+        summary.content.trim().isEmpty) {
+      throw ArgumentError('长期摘要的事件范围或内容无效');
+    }
+    return transaction(() async {
+      final project = await findProject(summary.projectId);
+      if (project == null || project.currentBranchId != summary.branchId) {
+        throw StateError('长期摘要只能写入当前历史分支');
+      }
+      final history = await loadBranchHistory(summary.branchId);
+      final sourceIds = summary.sourceEventIds.toSet();
+      final covered = history
+          .where(
+            (event) =>
+                event.sequence >= summary.startSequence &&
+                event.sequence <= summary.endSequence,
+          )
+          .toList(growable: false);
+      if (covered.isEmpty ||
+          covered.first.sequence != summary.startSequence ||
+          covered.last.sequence != summary.endSequence ||
+          !sourceIds.containsAll(covered.map((event) => event.id))) {
+        throw StateError('长期摘要引用的事件范围与当前分支不一致');
+      }
+      final existing = await (select(
+        memorySummaryRecords,
+      )..where((row) => row.id.equals(summary.id))).getSingleOrNull();
+      if (existing != null) throw StateError('长期摘要已经存在');
+      await saveMemorySummary(summary);
+      return _appendEvent(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: summary.projectId,
+          branchId: summary.branchId,
+          sequence: 0,
+          type: 'memory.summary.created',
+          truePayload: {
+            'summaryId': summary.id,
+            'title': summary.title,
+            'memorySummaryDiff': {
+              summary.id: {'before': null, 'after': summary.toJson()},
+            },
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: summary.createdAt,
+        ),
+      );
+    });
+  }
+
+  WorldClockState worldClockFromProject(ProjectRecord project) {
+    return WorldClockState.fromJson(
+      decodeJsonMap(project.settingsJson)['worldClock'],
+    );
+  }
+
   Future<String> createSimulationRun({
     required String projectId,
     required String branchId,
@@ -1067,6 +1221,9 @@ class AppDatabase extends _$AppDatabase {
               .getSingleOrNull();
       if (active != null) throw StateError('当前分支已有未完成的推演');
       final id = _uuid.v4();
+      final clock = WorldClockState.fromJson(
+        decodeJsonMap(project.settingsJson)['worldClock'],
+      );
       await into(simulationRunRecords).insert(
         SimulationRunRecordsCompanion.insert(
           id: id,
@@ -1081,6 +1238,7 @@ class AppDatabase extends _$AppDatabase {
           locationId: Value(locationId),
           linkedEventId: Value(linkedEventId),
           timeUnit: Value(timeUnit),
+          anchorTimeStep: Value(clock.step),
           stepLimit: stepLimit,
           createdAt: DateTime.now().toUtc(),
         ),
@@ -1232,6 +1390,7 @@ class AppDatabase extends _$AppDatabase {
     WorldEntity? materializedEntity,
     List<RelationEdge> materializedRelations = const [],
     List<KnowledgeFact> knowledge = const [],
+    Map<String, Object?> materializedSettings = const {},
   }) {
     return commitActionBatch(
       actionIds: [actionId],
@@ -1239,6 +1398,7 @@ class AppDatabase extends _$AppDatabase {
       materializedEntities: [?materializedEntity],
       materializedRelations: materializedRelations,
       knowledge: knowledge,
+      materializedSettings: materializedSettings,
       incrementSceneSteps: 1,
     );
   }
@@ -1250,6 +1410,7 @@ class AppDatabase extends _$AppDatabase {
     List<WorldEntity> materializedEntities = const [],
     List<RelationEdge> materializedRelations = const [],
     List<KnowledgeFact> knowledge = const [],
+    Map<String, Object?> materializedSettings = const {},
     String? completeRunId,
     int incrementSceneSteps = 0,
   }) {
@@ -1316,6 +1477,20 @@ class AppDatabase extends _$AppDatabase {
           throw StateError('物化关系不存在或不属于行动所在世界');
         }
         await saveRelation(relation);
+      }
+      if (materializedSettings.isNotEmpty) {
+        final project = await findProject(projectId);
+        if (project == null) throw StateError('行动所在世界不存在');
+        final settings = decodeJsonMap(project.settingsJson)
+          ..addAll(materializedSettings);
+        await (update(
+          projectRecords,
+        )..where((row) => row.id.equals(projectId))).write(
+          ProjectRecordsCompanion(
+            settingsJson: Value(encodeJson(settings)),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
       }
       for (final fact in knowledge) {
         if (fact.projectId != projectId) {
@@ -1597,10 +1772,16 @@ class AppDatabase extends _$AppDatabase {
     final rules = await (select(
       ruleRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
+    final summaries = await (select(
+      memorySummaryRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
     return {
       'snapshotVersion': 1,
       'projectId': projectId,
-      'branchSettings': {'hostAuthority': settings['hostAuthority']},
+      'branchSettings': {
+        'hostAuthority': settings['hostAuthority'],
+        'worldClock': settings['worldClock'],
+      },
       'canonDocuments': [
         for (final record in documents)
           {
@@ -1623,6 +1804,23 @@ class AppDatabase extends _$AppDatabase {
           {
             ..._ruleSnapshot(record),
             'updatedAt': record.updatedAt.toIso8601String(),
+          },
+      ],
+      'memorySummaries': [
+        for (final record in summaries)
+          {
+            'id': record.id,
+            'projectId': record.projectId,
+            'branchId': record.branchId,
+            'kind': record.kind,
+            'title': record.title,
+            'content': record.content,
+            'startSequence': record.startSequence,
+            'endSequence': record.endSequence,
+            'sourceEventIds': jsonDecode(record.sourceEventIdsJson),
+            'visibility': record.visibility,
+            'observerId': record.observerId,
+            'createdAt': record.createdAt.toIso8601String(),
           },
       ],
     };
@@ -1655,6 +1853,9 @@ class AppDatabase extends _$AppDatabase {
     )..where((row) => row.projectId.equals(projectId))).go();
     await (delete(
       ruleRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      memorySummaryRecords,
     )..where((row) => row.projectId.equals(projectId))).go();
 
     for (final row in _checkpointList(snapshot['canonDocuments'])) {
@@ -1725,6 +1926,36 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
     }
+    for (final row in _checkpointList(
+      snapshot['memorySummaries'] ?? const <Object?>[],
+    )) {
+      await into(memorySummaryRecords).insert(
+        MemorySummaryRecordsCompanion.insert(
+          id: _checkpointString(row['id'], 'memorySummary.id'),
+          projectId: projectId,
+          branchId: _checkpointString(
+            row['branchId'],
+            'memorySummary.branchId',
+          ),
+          kind: _checkpointString(row['kind'], 'memorySummary.kind'),
+          title: _checkpointString(row['title'], 'memorySummary.title'),
+          content: _checkpointString(row['content'], 'memorySummary.content'),
+          startSequence:
+              (row['startSequence'] as num?)?.toInt() ??
+              (throw const FormatException('memorySummary.startSequence 无效')),
+          endSequence:
+              (row['endSequence'] as num?)?.toInt() ??
+              (throw const FormatException('memorySummary.endSequence 无效')),
+          sourceEventIdsJson: encodeJson(row['sourceEventIds'] ?? const []),
+          visibility: _checkpointString(
+            row['visibility'],
+            'memorySummary.visibility',
+          ),
+          observerId: Value(row['observerId'] as String?),
+          createdAt: _checkpointDate(row['createdAt']),
+        ),
+      );
+    }
 
     final project = await findProject(projectId);
     if (project == null) throw StateError('检查点所属世界不存在');
@@ -1733,6 +1964,9 @@ class AppDatabase extends _$AppDatabase {
       snapshot['branchSettings'],
       'branchSettings',
     );
+    if (!branchSettings.containsKey('worldClock')) {
+      currentSettings['worldClock'] = const WorldClockState().toJson();
+    }
     for (final entry in branchSettings.entries) {
       if (entry.value == null) {
         currentSettings.remove(entry.key);
@@ -1953,6 +2187,11 @@ class AppDatabase extends _$AppDatabase {
       payload: payload,
       snapshotKey: snapshotKey,
     );
+    await _applyMemorySummaryDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
 
     final rawSettingsDiff = payload['settingsDiff'];
     if (rawSettingsDiff is Map<Object?, Object?>) {
@@ -2138,6 +2377,62 @@ class AppDatabase extends _$AppDatabase {
             definitionJson: encodeJson(value),
             enabled: Value(value['enabled'] as bool? ?? true),
             updatedAt: event.createdAt,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyMemorySummaryDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'memorySummaryDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(memorySummaryRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null ||
+            value['branchId'] is! String ||
+            value['kind'] is! String ||
+            value['title'] is! String ||
+            value['content'] is! String ||
+            value['visibility'] is! String) {
+          return;
+        }
+        final sourceEventIds = value['sourceEventIds'];
+        await into(memorySummaryRecords).insertOnConflictUpdate(
+          MemorySummaryRecordsCompanion.insert(
+            id: id,
+            projectId: event.projectId,
+            branchId: value['branchId']! as String,
+            kind: value['kind']! as String,
+            title: value['title']! as String,
+            content: value['content']! as String,
+            startSequence:
+                (value['startSequence'] as num?)?.toInt() ?? event.sequence,
+            endSequence:
+                (value['endSequence'] as num?)?.toInt() ?? event.sequence,
+            sourceEventIdsJson: encodeJson(
+              sourceEventIds is List<Object?>
+                  ? sourceEventIds
+                  : const <Object?>[],
+            ),
+            visibility: value['visibility']! as String,
+            observerId: Value(value['observerId'] as String?),
+            createdAt: value['createdAt'] is String
+                ? DateTime.parse(value['createdAt']! as String).toUtc()
+                : event.createdAt,
           ),
         );
       },
@@ -2519,6 +2814,19 @@ class AppDatabase extends _$AppDatabase {
         projectId: projectId,
         title: rule.name,
         body: rule.definitionJson,
+      );
+    }
+    final summaries = await (select(
+      memorySummaryRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    for (final summary in summaries) {
+      await _upsertSearchDocument(
+        kind: 'memorySummary',
+        recordId: summary.id,
+        projectId: projectId,
+        branchId: summary.branchId,
+        title: summary.title,
+        body: summary.content,
       );
     }
   }

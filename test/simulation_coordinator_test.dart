@@ -176,6 +176,8 @@ void main() {
       expect(result.rejectedActionCount, 0);
       expect(result.conflicts.single.reciprocal, isTrue);
       expect(result.changedEntityIds, containsAll(['nation', 'organization']));
+      expect(result.worldTime.step, 1);
+      expect(result.worldTime.unit, '季度');
       expect(history.single.eventType, 'strategic.turn.committed');
       expect(history.single.publicNarrative, '国家宣布采取经济措施。');
       expect((payload['actions'] as List<Object?>), hasLength(2));
@@ -185,12 +187,55 @@ void main() {
       expect(run.status, SimulationRunStatus.completed);
       expect(run.currentStep, 1);
       expect(
+        database
+            .worldClockFromProject((await database.findProject(projectId))!)
+            .toJson(),
+        result.worldTime.toJson(),
+      );
+      expect(payload['settingsDiff'], isA<Map<Object?, Object?>>());
+      expect(
         await database.loadPendingActions(
           projectId: projectId,
           branchId: project.currentBranchId,
           simulationRunId: runId,
         ),
         isEmpty,
+      );
+
+      final secondRunId = await coordinator.createStrategicTurn(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        title: '第二季度',
+        participantIds: const ['nation'],
+        timeUnit: '季度',
+      );
+      await service.submitAction(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        simulationRunId: secondRunId,
+        actorId: 'nation',
+        actionType: 'wait',
+        intent: '等待下一季度',
+      );
+      final secondResult = await coordinator.commitStrategicTurn(
+        runId: secondRunId,
+        randomSeed: 11,
+      );
+      expect(secondResult.worldTime.step, 2);
+      final secondHistory = await database.loadBranchHistory(
+        project.currentBranchId,
+      );
+      await database.forkBranch(
+        projectId: projectId,
+        fromBranchId: project.currentBranchId,
+        atEvent: secondHistory.first,
+        name: '第一季度分支',
+      );
+      expect(
+        database
+            .worldClockFromProject((await database.findProject(projectId))!)
+            .step,
+        1,
       );
     },
   );
@@ -276,6 +321,14 @@ void main() {
       expect(history.last.id, closeEventId);
       expect(closePayload['macroTimeAdvanced'], isFalse);
       expect(closePayload['steps'], 1);
+      expect(closePayload['worldTime'], {'step': 0, 'unit': '回合'});
+      expect(run.anchorTimeStep, 0);
+      expect(
+        database
+            .worldClockFromProject((await database.findProject(projectId))!)
+            .step,
+        0,
+      );
       expect(run.status, SimulationRunStatus.completed);
       expect(personBKnowledge.single.content, '两人同意交换情报。');
     },

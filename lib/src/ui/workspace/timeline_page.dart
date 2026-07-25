@@ -205,6 +205,7 @@ String _eventTitle(String type) => switch (type) {
   'rule.created' => '创建规则',
   'rule.updated' => '编辑规则',
   'rule.deleted' => '删除规则',
+  'memory.summary.created' => '生成阶段摘要',
   'automation.run.started' => '启动有限自动运行',
   'automation.run.resumed' => '恢复有限自动运行',
   'automation.run.paused' => '暂停有限自动运行',

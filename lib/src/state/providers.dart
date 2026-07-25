@@ -64,6 +64,11 @@ final rulesProvider = StreamProvider.family<List<RuleRecord>, String>((
   return ref.watch(databaseProvider).watchRules(projectId);
 });
 
+final memorySummariesProvider =
+    StreamProvider.family<List<MemorySummaryRecord>, String>((ref, projectId) {
+      return ref.watch(databaseProvider).watchMemorySummaries(projectId);
+    });
+
 final simulationRunsProvider =
     StreamProvider.family<List<SimulationRunRecord>, String>((ref, projectId) {
       return ref.watch(databaseProvider).watchSimulationRuns(projectId);

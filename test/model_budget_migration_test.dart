@@ -7,36 +7,49 @@ import 'package:world_weaver/src/data/app_database.dart';
 import 'package:world_weaver/src/domain/models.dart';
 
 void main() {
-  test('schema v3 upgrade creates local pricing and budget tables', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'world-weaver-budget-migration-',
-    );
-    addTearDown(() async {
-      if (await directory.exists()) {
-        await directory.delete(recursive: true);
-      }
-    });
-    final file = File(p.join(directory.path, 'world-weaver.sqlite'));
-    final source = AppDatabase(NativeDatabase(file));
-    await source.createProject(name: '预算迁移世界');
-    await source.customStatement('DROP TABLE model_usage_records');
-    await source.customStatement('DROP TABLE auto_run_records');
-    await source.customStatement('DROP TABLE model_price_records');
-    await source.customStatement('PRAGMA user_version = 3');
-    await source.close();
+  test(
+    'schema v3 upgrade creates budget, memory, and world-time fields',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'world-weaver-budget-migration-',
+      );
+      addTearDown(() async {
+        if (await directory.exists()) {
+          await directory.delete(recursive: true);
+        }
+      });
+      final file = File(p.join(directory.path, 'world-weaver.sqlite'));
+      final source = AppDatabase(NativeDatabase(file));
+      await source.createProject(name: '预算迁移世界');
+      await source.customStatement('DROP TABLE model_usage_records');
+      await source.customStatement('DROP TABLE auto_run_records');
+      await source.customStatement('DROP TABLE model_price_records');
+      await source.customStatement('DROP TABLE memory_summary_records');
+      await source.customStatement(
+        'ALTER TABLE simulation_run_records DROP COLUMN anchor_time_step',
+      );
+      await source.customStatement('PRAGMA user_version = 3');
+      await source.close();
 
-    final migrated = AppDatabase(NativeDatabase(file));
-    addTearDown(migrated.close);
-    await migrated.saveModelPrice(
-      providerProfileId: 'provider',
-      model: 'model',
-      inputUsdPerMillion: 1,
-      outputUsdPerMillion: 2,
-    );
+      final migrated = AppDatabase(NativeDatabase(file));
+      addTearDown(migrated.close);
+      await migrated.saveModelPrice(
+        providerProfileId: 'provider',
+        model: 'model',
+        inputUsdPerMillion: 1,
+        outputUsdPerMillion: 2,
+      );
 
-    final prices = await migrated.loadModelPrices();
-    expect(prices.single.model, 'model');
-  });
+      final prices = await migrated.loadModelPrices();
+      expect(prices.single.model, 'model');
+      expect(
+        await migrated.loadMemorySummaries(
+          projectId: (await migrated.watchProjects().first).single.id,
+        ),
+        isEmpty,
+      );
+    },
+  );
 
   test('database reopen safely pauses an interrupted auto-run', () async {
     final directory = await Directory.systemTemp.createTemp(

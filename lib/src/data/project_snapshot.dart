@@ -40,9 +40,12 @@ extension ProjectSnapshotStore on AppDatabase {
     final knowledge = await (select(
       knowledgeRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
+    final summaries = await (select(
+      memorySummaryRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
 
     return {
-      'snapshotVersion': 2,
+      'snapshotVersion': 3,
       'project': {
         'id': project.id,
         'name': project.name,
@@ -137,6 +140,7 @@ extension ProjectSnapshotStore on AppDatabase {
             'locationId': row.locationId,
             'linkedEventId': row.linkedEventId,
             'timeUnit': row.timeUnit,
+            'anchorTimeStep': row.anchorTimeStep,
             'stepLimit': row.stepLimit,
             'currentStep': row.currentStep,
             'createdAt': row.createdAt.toIso8601String(),
@@ -192,12 +196,29 @@ extension ProjectSnapshotStore on AppDatabase {
             'discoveredAt': row.discoveredAt.toIso8601String(),
           },
       ],
+      'memorySummaries': [
+        for (final row in summaries)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'kind': row.kind,
+            'title': row.title,
+            'content': row.content,
+            'startSequence': row.startSequence,
+            'endSequence': row.endSequence,
+            'sourceEventIds': jsonDecode(row.sourceEventIdsJson),
+            'visibility': row.visibility,
+            'observerId': row.observerId,
+            'createdAt': row.createdAt.toIso8601String(),
+          },
+      ],
     };
   }
 
   Future<String> importProjectSnapshot(Map<String, Object?> snapshot) async {
     final snapshotVersion = (snapshot['snapshotVersion'] as num?)?.toInt();
-    if (snapshotVersion != 1 && snapshotVersion != 2) {
+    if (snapshotVersion != 1 && snapshotVersion != 2 && snapshotVersion != 3) {
       throw const FormatException('不支持的项目快照版本');
     }
     final sourceProject = _map(snapshot['project'], 'project');
@@ -213,10 +234,13 @@ extension ProjectSnapshotStore on AppDatabase {
       'actions',
       'events',
       'knowledge',
+      'memorySummaries',
     ];
     final records = <String, List<Map<String, Object?>>>{
       for (final section in sections)
-        section: section == 'simulationRuns' && snapshotVersion == 1
+        section:
+            (section == 'simulationRuns' && snapshotVersion == 1) ||
+                (section == 'memorySummaries' && snapshotVersion! < 3)
             ? const []
             : _mapList(snapshot[section], section),
     };
@@ -240,6 +264,7 @@ extension ProjectSnapshotStore on AppDatabase {
         'entityTypeDiff',
         'relationDiff',
         'ruleDiff',
+        'memorySummaryDiff',
       ]) {
         final recordDiff = payload[diffKey];
         if (recordDiff is! Map<Object?, Object?>) continue;
@@ -264,13 +289,21 @@ extension ProjectSnapshotStore on AppDatabase {
     );
     final now = DateTime.now().toUtc();
     await transaction(() async {
+      final importedSettings = _map(
+        _remapIds(sourceProject['settings'], idMap),
+        'project.settings',
+      );
+      importedSettings.putIfAbsent(
+        'worldClock',
+        () => const WorldClockState().toJson(),
+      );
       await into(projectRecords).insert(
         ProjectRecordsCompanion.insert(
           id: projectId,
           name: _string(sourceProject['name'], 'project.name'),
           description: Value(sourceProject['description'] as String? ?? ''),
           currentBranchId: currentBranchId,
-          settingsJson: encodeJson(_remapIds(sourceProject['settings'], idMap)),
+          settingsJson: encodeJson(importedSettings),
           createdAt: _date(sourceProject['createdAt'], 'project.createdAt'),
           updatedAt: now,
         ),
@@ -402,6 +435,9 @@ extension ProjectSnapshotStore on AppDatabase {
                     ),
             ),
             timeUnit: Value(row['timeUnit'] as String?),
+            anchorTimeStep: Value(
+              (row['anchorTimeStep'] as num?)?.toInt() ?? 0,
+            ),
             stepLimit:
                 (row['stepLimit'] as num?)?.toInt() ??
                 (throw const FormatException('simulationRuns.stepLimit 无效')),
@@ -484,6 +520,39 @@ extension ProjectSnapshotStore on AppDatabase {
                   : mappedId(row['sourceEventId'], 'knowledge.sourceEventId'),
             ),
             discoveredAt: _date(row['discoveredAt'], 'knowledge.discoveredAt'),
+          ),
+        );
+      }
+      for (final row in records['memorySummaries']!) {
+        await into(memorySummaryRecords).insert(
+          MemorySummaryRecordsCompanion.insert(
+            id: mappedId(row['id'], 'memorySummaries.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'memorySummaries.branchId'),
+            kind: _string(row['kind'], 'memorySummaries.kind'),
+            title: _string(row['title'], 'memorySummaries.title'),
+            content: _string(row['content'], 'memorySummaries.content'),
+            startSequence:
+                (row['startSequence'] as num?)?.toInt() ??
+                (throw const FormatException(
+                  'memorySummaries.startSequence 无效',
+                )),
+            endSequence:
+                (row['endSequence'] as num?)?.toInt() ??
+                (throw const FormatException('memorySummaries.endSequence 无效')),
+            sourceEventIdsJson: encodeJson(
+              _remapIds(row['sourceEventIds'], idMap),
+            ),
+            visibility: _string(
+              row['visibility'],
+              'memorySummaries.visibility',
+            ),
+            observerId: Value(
+              row['observerId'] == null
+                  ? null
+                  : mappedId(row['observerId'], 'memorySummaries.observerId'),
+            ),
+            createdAt: _date(row['createdAt'], 'memorySummaries.createdAt'),
           ),
         );
       }

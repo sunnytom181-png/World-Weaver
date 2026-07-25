@@ -45,6 +45,8 @@ enum RuleResolver { deterministic, formula, weightedRandom, aiSuggested, human }
 
 enum RuleConditionMode { all, any }
 
+enum MemorySummaryKind { stage, handoff }
+
 enum RuleOperator {
   equals,
   notEquals,
@@ -412,6 +414,7 @@ class SimulationRun {
     this.locationId,
     this.linkedEventId,
     this.timeUnit,
+    this.anchorTimeStep = 0,
     this.completedAt,
   });
 
@@ -425,10 +428,87 @@ class SimulationRun {
   final String? locationId;
   final String? linkedEventId;
   final String? timeUnit;
+  final int anchorTimeStep;
   final int stepLimit;
   final int currentStep;
   final DateTime createdAt;
   final DateTime? completedAt;
+}
+
+class WorldClockState {
+  const WorldClockState({
+    this.step = 0,
+    this.unit = '回合',
+    this.lastAdvancedRunId,
+  });
+
+  final int step;
+  final String unit;
+  final String? lastAdvancedRunId;
+
+  String get label => '第 $step $unit';
+
+  Map<String, Object?> toJson() => {
+    'step': step,
+    'unit': unit,
+    if (lastAdvancedRunId != null) 'lastAdvancedRunId': lastAdvancedRunId,
+  };
+
+  factory WorldClockState.fromJson(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return const WorldClockState();
+    final step = (raw['step'] as num?)?.toInt() ?? 0;
+    final unit = raw['unit'] as String? ?? '回合';
+    return WorldClockState(
+      step: step < 0 ? 0 : step,
+      unit: unit.trim().isEmpty ? '回合' : unit,
+      lastAdvancedRunId: raw['lastAdvancedRunId'] as String?,
+    );
+  }
+}
+
+class MemorySummary {
+  const MemorySummary({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.kind,
+    required this.title,
+    required this.content,
+    required this.startSequence,
+    required this.endSequence,
+    required this.sourceEventIds,
+    required this.visibility,
+    required this.createdAt,
+    this.observerId,
+  });
+
+  final String id;
+  final String projectId;
+  final String branchId;
+  final MemorySummaryKind kind;
+  final String title;
+  final String content;
+  final int startSequence;
+  final int endSequence;
+  final List<String> sourceEventIds;
+  final VisibilityLevel visibility;
+  final DateTime createdAt;
+  final String? observerId;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'projectId': projectId,
+    'branchId': branchId,
+    'kind': kind.name,
+    'title': title,
+    'content': content,
+    'startSequence': startSequence,
+    'endSequence': endSequence,
+    'sourceEventIds': sourceEventIds,
+    'visibility': visibility.name,
+    'createdAt': createdAt.toIso8601String(),
+    if (observerId != null) 'observerId': observerId,
+  };
 }
 
 class RuleCondition {

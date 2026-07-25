@@ -7,6 +7,7 @@ import '../data/app_database.dart';
 import '../data/mappers.dart';
 import '../domain/models.dart';
 import 'rule_engine.dart';
+import 'long_term_memory_service.dart';
 
 class StrategicConflict {
   const StrategicConflict({
@@ -107,6 +108,7 @@ class StrategicTurnCommitResult {
     required this.conflicts,
     required this.pendingAdjudicationRuleIds,
     required this.adjudicatedRuleIds,
+    required this.worldTime,
   });
 
   final String eventId;
@@ -117,6 +119,7 @@ class StrategicTurnCommitResult {
   final List<StrategicConflict> conflicts;
   final List<String> pendingAdjudicationRuleIds;
   final List<String> adjudicatedRuleIds;
+  final WorldClockState worldTime;
 }
 
 class SimulationCoordinator {
@@ -263,6 +266,17 @@ class SimulationCoordinator {
     }
 
     final run = context.run;
+    final project = await database.findProject(run.projectId);
+    if (project == null) throw StateError('宏观回合所属世界不存在');
+    final beforeClock = database.worldClockFromProject(project);
+    final timeUnit = run.timeUnit?.trim().isNotEmpty == true
+        ? run.timeUnit!.trim()
+        : beforeClock.unit;
+    final afterClock = WorldClockState(
+      step: beforeClock.step + 1,
+      unit: timeUnit,
+      lastAdvancedRunId: run.id,
+    );
     final rules = context.rules;
     const engine = RuleEngine();
     const deepEquality = DeepCollectionEquality();
@@ -464,6 +478,13 @@ class SimulationCoordinator {
         'conflicts': conflictPayloads,
         if (stateDiff.isNotEmpty) 'stateDiff': stateDiff,
         if (relationDiff.isNotEmpty) 'relationDiff': relationDiff,
+        'worldTime': afterClock.toJson(),
+        'settingsDiff': {
+          'worldClock': {
+            'before': beforeClock.toJson(),
+            'after': afterClock.toJson(),
+          },
+        },
       },
       publicNarrative: publicLines.join('\n'),
       perceptionDeltas: perceptionDeltas,
@@ -495,8 +516,12 @@ class SimulationCoordinator {
       materializedEntities: changedEntities,
       materializedRelations: changedRelations,
       knowledge: knowledge,
+      materializedSettings: {'worldClock': afterClock.toJson()},
       completeRunId: run.id,
     );
+    await LongTermMemoryService(
+      database,
+    ).refreshStageSummary(projectId: run.projectId, branchId: run.branchId);
     return StrategicTurnCommitResult(
       eventId: summaryEventId,
       actionCount: preview.actions.length,
@@ -508,6 +533,7 @@ class SimulationCoordinator {
       conflicts: preview.conflicts,
       pendingAdjudicationRuleIds: const [],
       adjudicatedRuleIds: adjudicatedRuleIds.toSet().toList(growable: false),
+      worldTime: afterClock,
     );
   }
 
@@ -656,6 +682,10 @@ class SimulationCoordinator {
         'outcome': outcome,
         'steps': run.currentStep,
         'macroTimeAdvanced': false,
+        'worldTime': {
+          'step': run.anchorTimeStep,
+          'unit': database.worldClockFromProject(project).unit,
+        },
       },
       publicNarrative: publicNarrative,
       perceptionDeltas: {
@@ -683,6 +713,9 @@ class SimulationCoordinator {
       event: event,
       knowledge: knowledge,
     );
+    await LongTermMemoryService(
+      database,
+    ).refreshStageSummary(projectId: run.projectId, branchId: run.branchId);
     return eventId;
   }
 
