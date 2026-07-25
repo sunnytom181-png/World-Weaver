@@ -207,6 +207,126 @@ void main() {
     },
   );
 
+  test(
+    'three seats use three protocols without crossing private context',
+    () async {
+      final configurations = [
+        (
+          entityId: 'openai-seat',
+          profileId: 'openai-profile',
+          providerKind: 'openai',
+          protocol: ProviderProtocol.openAiResponses,
+        ),
+        (
+          entityId: 'anthropic-seat',
+          profileId: 'anthropic-profile',
+          providerKind: 'anthropic',
+          protocol: ProviderProtocol.anthropicMessages,
+        ),
+        (
+          entityId: 'gemini-seat',
+          profileId: 'gemini-profile',
+          providerKind: 'gemini',
+          protocol: ProviderProtocol.geminiGenerateContent,
+        ),
+      ];
+      for (final configuration in configurations) {
+        await database.saveProviderProfile(
+          id: configuration.profileId,
+          name: configuration.profileId,
+          providerKind: configuration.providerKind,
+          baseUrl: 'https://${configuration.providerKind}.invalid',
+          defaultModel: '${configuration.providerKind}-model',
+          credentialAlias: null,
+          settings: const {},
+        );
+        await database.saveEntity(
+          WorldEntity(
+            id: configuration.entityId,
+            projectId: projectId,
+            typeId: 'faction',
+            name: configuration.entityId,
+            summary: '',
+            values: const {},
+            tags: const {},
+            seat: AgentSeat(
+              mode: ControllerMode.aiAuto,
+              providerProfileId: configuration.profileId,
+              model: '${configuration.providerKind}-model',
+            ),
+          ),
+        );
+        await database.upsertKnowledge(
+          KnowledgeFact(
+            id: 'knowledge-${configuration.entityId}',
+            projectId: projectId,
+            observerId: configuration.entityId,
+            factKey: 'private-plan',
+            content: 'SECRET-${configuration.entityId}',
+            confidence: 1,
+            visibility: VisibilityLevel.private,
+            discoveredAt: DateTime.utc(2026, 7, 25),
+          ),
+        );
+      }
+
+      final adapters = <String, _RecordedModelAdapter>{};
+      final protocols = <String, ProviderProtocol>{};
+      ModelProviderAdapter builder({
+        required ProviderPreset preset,
+        required String profileId,
+        required String displayName,
+        required String baseUrl,
+        required String? apiKey,
+        required Map<String, String> customHeaders,
+      }) {
+        protocols[profileId] = preset.protocol;
+        return adapters.putIfAbsent(
+          profileId,
+          () => _RecordedModelAdapter(
+            id: profileId,
+            response:
+                '{"actionType":"plan","intent":"执行 $profileId 计划",'
+                '"arguments":[],"targetIds":[],'
+                '"requestedResources":{},"visibility":"private"}',
+            customHeaders: customHeaders,
+          ),
+        );
+      }
+
+      final results = await AgentTurnRunner(
+        database: database,
+        credentials: credentials,
+        adapterBuilder: builder,
+      ).runEligibleSeats(projectId: projectId, maxConcurrent: 3);
+
+      expect(results, hasLength(3));
+      expect(results.every((result) => result.success), isTrue);
+      expect(
+        await database.loadPendingActions(
+          projectId: projectId,
+          branchId: project.currentBranchId,
+        ),
+        hasLength(3),
+      );
+      for (final configuration in configurations) {
+        expect(protocols[configuration.profileId], configuration.protocol);
+        final context = adapters[configuration.profileId]!
+            .requests
+            .single
+            .messages
+            .single
+            .content;
+        expect(context, contains('SECRET-${configuration.entityId}'));
+        for (final other in configurations.where(
+          (item) => item.entityId != configuration.entityId,
+        )) {
+          expect(context, isNot(contains('SECRET-${other.entityId}')));
+        }
+      }
+    },
+  );
+
   test('released seat resumes from its secret-safe handoff brief', () async {
     await database.saveEntityType(
       EntityTypeDefinition(

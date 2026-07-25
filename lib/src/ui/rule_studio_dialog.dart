@@ -369,6 +369,13 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   ),
                 ],
               ),
+              if (_trigger != RuleTrigger.actionSubmitted) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  '生命周期触发器会自动执行固定、公式或随机规则；'
+                  '需要 AI 建议或人类裁定的规则请使用“提交行动”。',
+                ),
+              ],
               if (_resolver == RuleResolver.formula) ...[
                 const SizedBox(height: 10),
                 TextField(
@@ -720,6 +727,11 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
     }
     if (_resolver == RuleResolver.formula && _formula.text.trim().isEmpty) {
       _showMessage('公式裁定需要填写表达式');
+      return;
+    }
+    if (_trigger != RuleTrigger.actionSubmitted &&
+        {RuleResolver.aiSuggested, RuleResolver.human}.contains(_resolver)) {
+      _showMessage('需要 AI 建议或人类裁定的规则只能使用“提交行动”触发器');
       return;
     }
     if (_conditions.any((draft) => draft.path.text.trim().isEmpty)) {

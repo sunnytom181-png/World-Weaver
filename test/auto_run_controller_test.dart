@@ -316,6 +316,102 @@ void main() {
   });
 
   test(
+    'scene auto-run stops before an event lifecycle rule needs adjudication',
+    () async {
+      await database.saveRule(
+        RuleDefinition(
+          id: 'manual-event-rule',
+          projectId: projectId,
+          name: '事件后人工确认',
+          trigger: RuleTrigger.eventCommitted,
+          resolver: RuleResolver.human,
+          conditions: const [],
+          effects: const [],
+        ),
+      );
+      final runId = await SimulationCoordinator(database).createScene(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        title: '人工事件规则场景',
+        participantIds: const ['actor'],
+      );
+      final adapter = _AutoRunAdapter();
+      final controller = AutoRunController(
+        database: database,
+        credentials: credentials,
+        adapterBuilder: _builderFor(adapter),
+      );
+
+      final autoRunId = await controller.start(
+        projectId: projectId,
+        simulationRunId: runId,
+        policy: const AutoRunPolicy(
+          maxSteps: 1,
+          maxTokens: 10000,
+          maxConcurrent: 1,
+        ),
+      );
+      final session = await _waitForTerminal(database, projectId, autoRunId);
+
+      expect(session.status, AutoRunStatus.stopped.name);
+      expect(session.stopReason, AutoRunStopReason.needsAdjudication.name);
+      expect(adapter.requests, 1);
+      expect(
+        await database.loadPendingActions(
+          projectId: projectId,
+          branchId: project.currentBranchId,
+          simulationRunId: runId,
+        ),
+        hasLength(1),
+      );
+      controller.dispose();
+    },
+  );
+
+  test('strategic auto-run stops before manual lifecycle rules', () async {
+    await database.saveRule(
+      RuleDefinition(
+        id: 'manual-turn-rule',
+        projectId: projectId,
+        name: '回合结束人工确认',
+        trigger: RuleTrigger.turnEnd,
+        resolver: RuleResolver.aiSuggested,
+        conditions: const [],
+        effects: const [],
+      ),
+    );
+    final runId = await SimulationCoordinator(database).createStrategicTurn(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+      title: '人工生命周期回合',
+      participantIds: const ['actor'],
+      timeUnit: '月',
+    );
+    final adapter = _AutoRunAdapter();
+    final controller = AutoRunController(
+      database: database,
+      credentials: credentials,
+      adapterBuilder: _builderFor(adapter),
+    );
+
+    final autoRunId = await controller.start(
+      projectId: projectId,
+      simulationRunId: runId,
+      policy: const AutoRunPolicy(
+        maxSteps: 1,
+        maxTokens: 10000,
+        maxConcurrent: 1,
+      ),
+    );
+    final session = await _waitForTerminal(database, projectId, autoRunId);
+
+    expect(session.status, AutoRunStatus.stopped.name);
+    expect(session.stopReason, AutoRunStopReason.needsAdjudication.name);
+    expect(adapter.requests, 0);
+    controller.dispose();
+  });
+
+  test(
     'authorized fallback reserves and records both model attempts',
     () async {
       await _savePrice(database);

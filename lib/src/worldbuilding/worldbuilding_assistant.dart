@@ -265,32 +265,44 @@ class WorldbuildingAssistant {
     required Set<int> selectedDocuments,
     required Set<int> selectedEntityTypes,
   }) async {
-    var sortOrder = (await database.loadCanonDocuments(projectId)).length;
-    for (final index in selectedDocuments) {
-      final document = proposal.documents[index];
-      await database.commitCanonDocument(
-        id: _uuid.v4(),
-        projectId: projectId,
-        title: document.title,
-        body:
-            '${document.body}\n\n'
-            '> AI 建议理由：${document.reason}',
-        status: CanonStatus.draft,
-        sortOrder: sortOrder++,
-      );
+    if (selectedDocuments.any(
+      (index) => index < 0 || index >= proposal.documents.length,
+    )) {
+      throw RangeError('至少一个设定文档选择超出草案范围');
     }
-    for (final index in selectedEntityTypes) {
-      final type = proposal.entityTypes[index];
-      await database.commitEntityType(
-        EntityTypeDefinition(
+    if (selectedEntityTypes.any(
+      (index) => index < 0 || index >= proposal.entityTypes.length,
+    )) {
+      throw RangeError('至少一个实体类型选择超出草案范围');
+    }
+    await database.transaction(() async {
+      var sortOrder = (await database.loadCanonDocuments(projectId)).length;
+      for (final index in selectedDocuments.toList()..sort()) {
+        final document = proposal.documents[index];
+        await database.commitCanonDocument(
           id: _uuid.v4(),
           projectId: projectId,
-          name: type.name,
-          icon: 'auto_awesome',
-          description: type.description,
-          fields: type.fields,
-        ),
-      );
-    }
+          title: document.title,
+          body:
+              '${document.body}\n\n'
+              '> AI 建议理由：${document.reason}',
+          status: CanonStatus.draft,
+          sortOrder: sortOrder++,
+        );
+      }
+      for (final index in selectedEntityTypes.toList()..sort()) {
+        final type = proposal.entityTypes[index];
+        await database.commitEntityType(
+          EntityTypeDefinition(
+            id: _uuid.v4(),
+            projectId: projectId,
+            name: type.name,
+            icon: 'auto_awesome',
+            description: type.description,
+            fields: type.fields,
+          ),
+        );
+      }
+    });
   }
 }

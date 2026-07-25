@@ -316,7 +316,10 @@ class AutoRunController {
           )
           .where(
             (rule) =>
-                rule.trigger == RuleTrigger.actionSubmitted &&
+                {
+                  RuleTrigger.actionSubmitted,
+                  RuleTrigger.eventCommitted,
+                }.contains(rule.trigger) &&
                 {
                   RuleResolver.aiSuggested,
                   RuleResolver.human,
@@ -398,6 +401,32 @@ class AutoRunController {
           status: AutoRunStatus.stopped,
           reason: AutoRunStopReason.needsAdjudication,
           detail: '宏观回合已有待处理命令',
+        );
+      }
+      final lifecycleAdjudicationRules =
+          (await database.loadEnabledRules(run.projectId))
+              .map(
+                (record) => RuleDefinition.fromJson(
+                  decodeJsonMap(record.definitionJson),
+                ),
+              )
+              .where(
+                (rule) =>
+                    {
+                      RuleTrigger.turnStart,
+                      RuleTrigger.turnEnd,
+                      RuleTrigger.eventCommitted,
+                    }.contains(rule.trigger) &&
+                    {
+                      RuleResolver.aiSuggested,
+                      RuleResolver.human,
+                    }.contains(rule.resolver),
+              );
+      if (lifecycleAdjudicationRules.isNotEmpty) {
+        return const _AutoRunStop(
+          status: AutoRunStatus.stopped,
+          reason: AutoRunStopReason.needsAdjudication,
+          detail: '宏观生命周期包含需要人工确认的规则，自动运行停止',
         );
       }
       final results =

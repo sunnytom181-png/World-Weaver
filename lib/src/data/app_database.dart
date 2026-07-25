@@ -1206,9 +1206,14 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<List<RuleRecord>> loadEnabledRules(String projectId) {
-    return (select(ruleRecords)..where(
-          (row) => row.projectId.equals(projectId) & row.enabled.equals(true),
-        ))
+    return (select(ruleRecords)
+          ..where(
+            (row) => row.projectId.equals(projectId) & row.enabled.equals(true),
+          )
+          ..orderBy([
+            (row) => OrderingTerm.asc(row.name),
+            (row) => OrderingTerm.asc(row.id),
+          ]))
         .get();
   }
 
@@ -1533,6 +1538,42 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  Future<List<int>> commitLifecycleEvents({
+    required String projectId,
+    required String branchId,
+    required List<SimulationEvent> events,
+    List<WorldEntity> materializedEntities = const [],
+    List<RelationEdge> materializedRelations = const [],
+  }) {
+    if (events.isEmpty) {
+      throw ArgumentError.value(events, 'events', '至少需要一个正式事件');
+    }
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null || project.currentBranchId != branchId) {
+        throw StateError('生命周期事件只能提交到当前历史分支');
+      }
+      if (events.any(
+        (event) =>
+            event.projectId != projectId ||
+            event.branchId != branchId ||
+            event.sourceActionId != null,
+      )) {
+        throw StateError('生命周期事件与目标世界或分支不一致');
+      }
+      await _materializeRuleChanges(
+        projectId: projectId,
+        entities: materializedEntities,
+        relations: materializedRelations,
+      );
+      final sequences = <int>[];
+      for (final event in events) {
+        sequences.add(await _appendEvent(event));
+      }
+      return sequences;
+    });
+  }
+
   Future<List<int>> commitAction({
     required String actionId,
     required List<SimulationEvent> events,
@@ -1714,6 +1755,9 @@ class AppDatabase extends _$AppDatabase {
     required String runId,
     required SimulationEvent event,
     List<KnowledgeFact> knowledge = const [],
+    List<SimulationEvent> generatedEvents = const [],
+    List<WorldEntity> materializedEntities = const [],
+    List<RelationEdge> materializedRelations = const [],
   }) {
     return transaction(() async {
       final run = await findSimulationRun(runId);
@@ -1729,6 +1773,14 @@ class AppDatabase extends _$AppDatabase {
           event.sourceActionId != null) {
         throw StateError('结束事件与推演不一致');
       }
+      if (generatedEvents.any(
+        (generated) =>
+            generated.projectId != run.projectId ||
+            generated.branchId != run.branchId ||
+            generated.sourceActionId != null,
+      )) {
+        throw StateError('规则生成事件与推演不一致');
+      }
       final pending =
           await (select(actionProposalRecords)..where(
                 (row) =>
@@ -1741,6 +1793,11 @@ class AppDatabase extends _$AppDatabase {
               ))
               .get();
       if (pending.isNotEmpty) throw StateError('仍有待裁定行动，不能结束推演');
+      await _materializeRuleChanges(
+        projectId: run.projectId,
+        entities: materializedEntities,
+        relations: materializedRelations,
+      );
       for (final fact in knowledge) {
         if (fact.projectId != run.projectId) {
           throw StateError('认知记录不属于推演所在世界');
@@ -1748,6 +1805,9 @@ class AppDatabase extends _$AppDatabase {
         await upsertKnowledge(fact);
       }
       final sequence = await _appendEvent(event);
+      for (final generated in generatedEvents) {
+        await _appendEvent(generated);
+      }
       await (update(
         simulationRunRecords,
       )..where((row) => row.id.equals(runId))).write(
@@ -1758,6 +1818,35 @@ class AppDatabase extends _$AppDatabase {
       );
       return sequence;
     });
+  }
+
+  Future<void> _materializeRuleChanges({
+    required String projectId,
+    required List<WorldEntity> entities,
+    required List<RelationEdge> relations,
+  }) async {
+    for (final entity in entities) {
+      if (entity.projectId != projectId) {
+        throw StateError('规则物化实体不属于目标世界');
+      }
+      final existing = await findEntity(entity.id);
+      if (existing == null || existing.projectId != projectId) {
+        throw StateError('规则物化实体不存在或不属于目标世界');
+      }
+      await saveEntity(entity);
+    }
+    for (final relation in relations) {
+      if (relation.projectId != projectId) {
+        throw StateError('规则物化关系不属于目标世界');
+      }
+      final existing = await (select(
+        relationRecords,
+      )..where((row) => row.id.equals(relation.id))).getSingleOrNull();
+      if (existing == null || existing.projectId != projectId) {
+        throw StateError('规则物化关系不存在或不属于目标世界');
+      }
+      await saveRelation(relation);
+    }
   }
 
   Future<int> _appendEvent(SimulationEvent event) async {

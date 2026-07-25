@@ -16,6 +16,7 @@ class ProviderCapabilities {
     this.structuredOutput = false,
     this.modelListing = true,
     this.usageReporting = false,
+    this.toolCalling = false,
     this.vision = false,
   });
 
@@ -23,6 +24,7 @@ class ProviderCapabilities {
   final bool structuredOutput;
   final bool modelListing;
   final bool usageReporting;
+  final bool toolCalling;
   final bool vision;
 }
 

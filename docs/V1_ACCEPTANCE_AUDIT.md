@@ -1,0 +1,71 @@
+# v1 跨里程碑验收审计
+
+审计日期：2026-07-25
+
+本文把详细实施计划中的 11 步端到端剧本映射到可重复执行的自动证据，并明确不能由当前开发机或离线测试代替的原生验收。它不是发布签字记录；候选安装包仍须执行 `BETA_RELEASE.md` 和 `ACCESSIBILITY_QA.md`。
+
+## 自动门禁
+
+当前 Windows 开发环境使用 Flutter 3.44.8、Dart 3.12.2。以下门禁必须同时通过：
+
+```bash
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+本次审计结果：格式检查零差异、静态分析零问题、97 项测试全部通过。
+
+## 端到端剧本证据
+
+| 步骤 | 自动证据 | 结论 |
+| --- | --- | --- |
+| 1. 从空白项目创建原创世界 | `widget_test.dart`、`app_database_test.dart` | 首页无需模型配置即可创建世界，数据库同时建立主分支与世界概览。 |
+| 2. AI 生成建议且只接受部分内容 | `worldbuilding_assistant_test.dart` | 只写入勾选的文档和实体类型，状态保持为草稿；非法选择在任何写入前失败。 |
+| 3. 创建多类实体和自定义规则 | `editor_content_event_replay_test.dart`、`editor_studio_widget_test.dart`、`rule_engine_test.dart` | 文档、类型、实体、关系和规则可编辑、审计、模拟与分支回放。 |
+| 4. 为多个席位分配不同模型 | `agent_turn_runner_test.dart`、`model_provider_contract_test.dart` | 三个席位分别走 OpenAI Responses、Anthropic Messages 和 Gemini 协议，私有认知不串席；五类协议均有离线流式契约。 |
+| 5. 运行带秘密命令的宏观回合 | `simulation_coordinator_test.dart` | 秘密行动、冲突、资源检查、人工规则决策和一次性事务提交已覆盖。 |
+| 6. 从宏观事件进入人物场景 | `simulation_coordinator_test.dart`、`simulation_service_test.dart` | 场景时间锚点、参与者、主动性队列、关闭回写和不重复推进世界时间已覆盖。 |
+| 7. 沉浸接管人物后交还 AI | `perspective_control_test.dart`、`immersive_workspace_widget_test.dart`、`long_term_memory_test.dart`、`agent_turn_runner_test.dart` | 视角绑定、界面过滤、接管/释放、秘密安全交接和 AI 续接已覆盖。 |
+| 8. 创作者接管裁定主持 | `editor_event_replay_test.dart`、`simulation_coordinator_test.dart` | 四类主持权独立审计、分支回放，宏观裁定可明确应用或跳过。 |
+| 9. 有限自动运行并中途暂停 | `auto_run_controller_test.dart`、`model_request_coordinator_test.dart` | 步骤、Token、费用、并发、备用模型、中央取消及未完成草稿不提交已覆盖。 |
+| 10. 回滚并创建新分支 | `checkpoint_test.dart`、`branch_comparison_test.dart`、`editor_content_event_replay_test.dart` | 任意事件分叉、检查点恢复、双分支差异和继续推演已覆盖。 |
+| 11. 加密导出、导入并继续 | `worldsim_archive_service_test.dart`、`attachment_archive_test.dart`、`project_snapshot_migration_test.dart` | 分支、规则、附件和事件完整迁移，ID 重映射；凭据与本机用量不迁移。 |
+
+这些证据共同覆盖一条逻辑上的完整用户旅程，但不会把多个平台、真实模型供应商和签名安装包伪装成已在本机执行的单次物理旅程。
+
+## 终审发现与修复
+
+### 规则生命周期
+
+审计发现编辑器原先暴露五种触发器，但引擎只执行 `actionSubmitted`。现已补齐：
+
+- `turnStart` 在宏观回合建立时执行。
+- `actionSubmitted` 在人物行动或宏观命令裁定时执行。
+- `eventCommitted` 对每个主生命周期事件执行一次，不对规则生成的子事件递归执行。
+- `turnEnd` 在宏观回合汇总提交前执行。
+- `sceneClosed` 在人物场景关闭时执行。
+
+生命周期规则按照触发器顺序和记录的随机种子计算。实体、既有关系属性、规则审计和规则生成事件在同一事务中提交；重放与加密导入从正式事件中的 `stateDiff`、`relationDiff` 恢复。编辑器只允许“提交行动”使用 AI 建议或人类裁定；若旧存档含有这类生命周期组合，规则不会自动改变状态，只记录为待裁定，有限自动运行也会停止。
+
+### AI 草案应用
+
+“部分接受”现按索引排序并在写入前验证全部选择。文档和实体类型作为一个事务写入；任何非法选择或写入失败都不会留下半批草稿。
+
+### 跨协议隔离
+
+新增三席位并行契约证明每个席位使用自己的服务配置、模型和私有认知。测试不发送真实网络请求，不产生模型费用。
+
+### 响应式证据
+
+除 390×844、200% 字号手机布局和 1280px 桌面工作台外，新增 1024×768 平板深色宽布局测试，确认使用侧栏导航且无布局异常。
+
+## 仍需候选安装包完成的验收
+
+- Android：用真实上传证书生成 APK/AAB，在至少一台真机验证安装、升级、文件选择器、安全存储和后台/前台切换。
+- iOS：生成分发签名 IPA、上传 TestFlight，并在真机完成导入导出、取消流式请求与 VoiceOver。
+- macOS：签名、公证或商店归档后验证 Keychain、文件权限和附件另存为。
+- Windows：生成签名安装器或商店包，运行 Windows App Certification Kit，并完成 Narrator 与干净用户目录测试。
+- 所有平台：检查数据库、日志、崩溃报告、导出文件和 CI 产物中不存在 API 密钥、私有请求头或发布证书。
+
+上述项目依赖当前仓库之外的原生工具链、签名身份、发布账户和真机。完成前，M0 与 M7 仍保持“部分完成”，不得宣称 v1 已发布。

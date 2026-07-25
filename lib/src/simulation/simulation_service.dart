@@ -136,13 +136,24 @@ class SimulationService {
     final pendingRuleIds = <String>[];
     final generatedRuleEvents = <Map<String, Object?>>[];
     final ruleRecords = await database.loadEnabledRules(action.projectId);
-    final rules = ruleRecords
-        .map(
-          (record) =>
-              RuleDefinition.fromJson(decodeJsonMap(record.definitionJson)),
-        )
-        .where((rule) => rule.trigger == RuleTrigger.actionSubmitted)
-        .toList(growable: false);
+    final rules =
+        ruleRecords
+            .map(
+              (record) =>
+                  RuleDefinition.fromJson(decodeJsonMap(record.definitionJson)),
+            )
+            .where(
+              (rule) => {
+                RuleTrigger.actionSubmitted,
+                RuleTrigger.eventCommitted,
+              }.contains(rule.trigger),
+            )
+            .toList()
+          ..sort(
+            (left, right) => _actionTriggerOrder(
+              left.trigger,
+            ).compareTo(_actionTriggerOrder(right.trigger)),
+          );
     const engine = RuleEngine();
     for (var index = 0; index < rules.length; index++) {
       final rule = rules[index];
@@ -163,6 +174,7 @@ class SimulationService {
       if (resolution.shouldApply) appliedRuleIds.add(rule.id);
       if (resolution.requiresAdjudication) pendingRuleIds.add(rule.id);
       ruleAudits.add({
+        'trigger': rule.trigger.name,
         'ruleId': rule.id,
         'ruleName': rule.name,
         'conditionsMatched': resolution.conditionsMatched,
@@ -248,6 +260,10 @@ class SimulationService {
           sourceActionId: action.id,
           truePayload: {
             'sourceRuleId': generated['sourceRuleId'],
+            'trigger': rules
+                .firstWhere((rule) => rule.id == generated['sourceRuleId'])
+                .trigger
+                .name,
             'payload': rawPayload,
           },
           publicNarrative: '',
@@ -432,6 +448,12 @@ class SimulationService {
     return requestedMode;
   }
 }
+
+int _actionTriggerOrder(RuleTrigger trigger) => switch (trigger) {
+  RuleTrigger.actionSubmitted => 0,
+  RuleTrigger.eventCommitted => 1,
+  _ => 2,
+};
 
 int _initiativeOf(WorldEntity actor) {
   for (final key in const ['initiative', '主动性']) {

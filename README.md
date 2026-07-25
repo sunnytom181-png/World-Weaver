@@ -23,7 +23,7 @@
 - Argon2id + AES-256-GCM 加密的 `.worldsim` 导入导出
 - 空世界三步引导、键盘操作、200% 动态字号布局与无障碍自动检查
 
-详细完成度与下一步见 [实施状态](docs/IMPLEMENTATION_STATUS.md)。构建候选安装包前请先阅读 [Beta 发布清单](docs/BETA_RELEASE.md) 与 [无障碍验收清单](docs/ACCESSIBILITY_QA.md)。
+详细完成度与下一步见 [实施状态](docs/IMPLEMENTATION_STATUS.md) 和 [v1 跨里程碑验收审计](docs/V1_ACCEPTANCE_AUDIT.md)。构建候选安装包前请先阅读 [Beta 发布清单](docs/BETA_RELEASE.md) 与 [无障碍验收清单](docs/ACCESSIBILITY_QA.md)。
 
 ## 本地开发
 

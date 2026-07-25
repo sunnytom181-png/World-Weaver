@@ -8,6 +8,7 @@ import '../data/mappers.dart';
 import '../domain/models.dart';
 import 'rule_engine.dart';
 import 'long_term_memory_service.dart';
+import 'rule_trigger_runner.dart';
 
 class StrategicConflict {
   const StrategicConflict({
@@ -173,15 +174,144 @@ class SimulationCoordinator {
       );
     }
     await _validateParticipants(projectId, participantIds);
-    return database.createSimulationRun(
+    final uniqueParticipants = participantIds.toSet().toList(growable: false);
+    return database.transaction(() async {
+      final runId = await database.createSimulationRun(
+        projectId: projectId,
+        branchId: branchId,
+        scale: SimulationScale.strategic,
+        title: title,
+        participantIds: uniqueParticipants,
+        timeUnit: timeUnit,
+        stepLimit: 1,
+      );
+      await _commitTurnStartRules(
+        projectId: projectId,
+        branchId: branchId,
+        runId: runId,
+        participantIds: uniqueParticipants,
+      );
+      return runId;
+    });
+  }
+
+  Future<void> _commitTurnStartRules({
+    required String projectId,
+    required String branchId,
+    required String runId,
+    required List<String> participantIds,
+  }) async {
+    final seed = Random.secure().nextInt(0x7fffffff);
+    final result = await _evaluateLifecycleRules(
+      projectId: projectId,
+      participantIds: participantIds,
+      triggers: const [RuleTrigger.turnStart, RuleTrigger.eventCommitted],
+      randomSeed: seed,
+    );
+    if (!result.hasEvaluations) return;
+    final now = DateTime.now().toUtc();
+    final event = SimulationEvent(
+      id: _uuid.v4(),
       projectId: projectId,
       branchId: branchId,
-      scale: SimulationScale.strategic,
-      title: title,
-      participantIds: participantIds.toSet().toList(growable: false),
-      timeUnit: timeUnit,
-      stepLimit: 1,
+      sequence: 0,
+      type: 'rule.trigger.turnStart',
+      truePayload: {
+        'simulationRunId': runId,
+        'ruleEvaluations': result.evaluations,
+        'appliedRuleIds': result.appliedRuleIds,
+        'pendingAdjudicationRuleIds': result.pendingRuleIds,
+        if (result.stateDiff.isNotEmpty) 'stateDiff': result.stateDiff,
+        if (result.relationDiff.isNotEmpty) 'relationDiff': result.relationDiff,
+      },
+      publicNarrative: '',
+      perceptionDeltas: const {},
+      createdAt: now,
+      randomSeed: seed,
     );
+    await database.commitLifecycleEvents(
+      projectId: projectId,
+      branchId: branchId,
+      events: [
+        event,
+        ..._generatedLifecycleEvents(
+          result,
+          projectId: projectId,
+          branchId: branchId,
+          simulationRunId: runId,
+          createdAt: now,
+        ),
+      ],
+      materializedEntities: result.changedEntities,
+      materializedRelations: result.changedRelations,
+    );
+  }
+
+  Future<RuleTriggerBatchResult> _evaluateLifecycleRules({
+    required String projectId,
+    required List<String> participantIds,
+    required List<RuleTrigger> triggers,
+    required int randomSeed,
+    List<WorldEntity>? entities,
+    List<RelationEdge>? relations,
+  }) async {
+    final resolvedEntities =
+        entities ??
+        (await database.loadEntities(projectId))
+            .where((record) => participantIds.contains(record.id))
+            .map(entityFromRecord)
+            .toList(growable: false);
+    if (resolvedEntities.length != participantIds.toSet().length) {
+      throw StateError('规则触发器至少有一个参与者不存在');
+    }
+    final resolvedRelations =
+        relations ??
+        (await database.loadRelations(
+          projectId,
+        )).map(relationFromRecord).toList(growable: false);
+    final rules = (await database.loadEnabledRules(projectId))
+        .map(
+          (record) =>
+              RuleDefinition.fromJson(decodeJsonMap(record.definitionJson)),
+        )
+        .toList(growable: false);
+    return const RuleTriggerRunner().run(
+      triggers: triggers,
+      rules: rules,
+      entities: resolvedEntities,
+      relations: resolvedRelations,
+      randomSeed: randomSeed,
+    );
+  }
+
+  List<SimulationEvent> _generatedLifecycleEvents(
+    RuleTriggerBatchResult result, {
+    required String projectId,
+    required String branchId,
+    required String simulationRunId,
+    required DateTime createdAt,
+  }) {
+    return [
+      for (final generated in result.generatedEventPayloads)
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: projectId,
+          branchId: branchId,
+          sequence: 0,
+          type: generated['type'] as String? ?? 'rule.effect',
+          actorId: generated['actorId'] as String?,
+          truePayload: {
+            'simulationRunId': simulationRunId,
+            'sourceRuleId': generated['sourceRuleId'],
+            'trigger': generated['trigger'],
+            'payload': generated['payload'],
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: createdAt,
+          randomSeed: generated['randomSeed'] as int?,
+        ),
+    ];
   }
 
   Future<void> pause(String runId) {
@@ -428,6 +558,35 @@ class SimulationCoordinator {
       };
     }
 
+    for (final participantId in run.participantIds) {
+      final actor =
+          currentActors[participantId] ??
+          await _loadActor(run.projectId, participantId);
+      initialActors.putIfAbsent(participantId, () => actor);
+      currentActors[participantId] = actor;
+    }
+    final lifecycleRules = await _evaluateLifecycleRules(
+      projectId: run.projectId,
+      participantIds: run.participantIds,
+      triggers: const [RuleTrigger.turnEnd, RuleTrigger.eventCommitted],
+      randomSeed: seed + ruleSeedOffset,
+      entities: currentActors.values.toList(growable: false),
+      relations: currentRelations,
+    );
+    for (final entity in lifecycleRules.entities) {
+      currentActors[entity.id] = entity;
+    }
+    currentRelations = lifecycleRules.relations;
+    generatedEvents.addAll(
+      _generatedLifecycleEvents(
+        lifecycleRules,
+        projectId: run.projectId,
+        branchId: run.branchId,
+        simulationRunId: run.id,
+        createdAt: now,
+      ),
+    );
+
     final stateDiff = <String, Object?>{};
     final changedEntities = <WorldEntity>[];
     for (final entry in currentActors.entries) {
@@ -476,6 +635,10 @@ class SimulationCoordinator {
         'timeUnit': run.timeUnit,
         'actions': actionSummaries,
         'conflicts': conflictPayloads,
+        if (lifecycleRules.evaluations.isNotEmpty)
+          'lifecycleRuleEvaluations': lifecycleRules.evaluations,
+        if (lifecycleRules.pendingRuleIds.isNotEmpty)
+          'pendingAdjudicationRuleIds': lifecycleRules.pendingRuleIds,
         if (stateDiff.isNotEmpty) 'stateDiff': stateDiff,
         if (relationDiff.isNotEmpty) 'relationDiff': relationDiff,
         'worldTime': afterClock.toJson(),
@@ -531,7 +694,7 @@ class SimulationCoordinator {
           .map((entity) => entity.id)
           .toList(growable: false),
       conflicts: preview.conflicts,
-      pendingAdjudicationRuleIds: const [],
+      pendingAdjudicationRuleIds: lifecycleRules.pendingRuleIds,
       adjudicatedRuleIds: adjudicatedRuleIds.toSet().toList(growable: false),
       worldTime: afterClock,
     );
@@ -665,6 +828,13 @@ class SimulationCoordinator {
     if (project == null || project.currentBranchId != run.branchId) {
       throw StateError('请切回场景所属历史分支后再关闭');
     }
+    final seed = Random.secure().nextInt(0x7fffffff);
+    final lifecycleRules = await _evaluateLifecycleRules(
+      projectId: run.projectId,
+      participantIds: run.participantIds,
+      triggers: const [RuleTrigger.sceneClosed, RuleTrigger.eventCommitted],
+      randomSeed: seed,
+    );
     final eventId = _uuid.v4();
     final now = DateTime.now().toUtc();
     final event = SimulationEvent(
@@ -686,6 +856,16 @@ class SimulationCoordinator {
           'step': run.anchorTimeStep,
           'unit': database.worldClockFromProject(project).unit,
         },
+        if (lifecycleRules.evaluations.isNotEmpty)
+          'ruleEvaluations': lifecycleRules.evaluations,
+        if (lifecycleRules.appliedRuleIds.isNotEmpty)
+          'appliedRuleIds': lifecycleRules.appliedRuleIds,
+        if (lifecycleRules.pendingRuleIds.isNotEmpty)
+          'pendingAdjudicationRuleIds': lifecycleRules.pendingRuleIds,
+        if (lifecycleRules.stateDiff.isNotEmpty)
+          'stateDiff': lifecycleRules.stateDiff,
+        if (lifecycleRules.relationDiff.isNotEmpty)
+          'relationDiff': lifecycleRules.relationDiff,
       },
       publicNarrative: publicNarrative,
       perceptionDeltas: {
@@ -693,6 +873,7 @@ class SimulationCoordinator {
           participantId: {'sceneOutcome': outcome, 'sceneId': run.id},
       },
       createdAt: now,
+      randomSeed: lifecycleRules.hasEvaluations ? seed : null,
     );
     final knowledge = [
       for (final participantId in run.participantIds)
@@ -712,6 +893,15 @@ class SimulationCoordinator {
       runId: run.id,
       event: event,
       knowledge: knowledge,
+      generatedEvents: _generatedLifecycleEvents(
+        lifecycleRules,
+        projectId: run.projectId,
+        branchId: run.branchId,
+        simulationRunId: run.id,
+        createdAt: now,
+      ),
+      materializedEntities: lifecycleRules.changedEntities,
+      materializedRelations: lifecycleRules.changedRelations,
     );
     await LongTermMemoryService(
       database,
