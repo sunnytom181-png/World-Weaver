@@ -1,0 +1,283 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
+import 'package:uuid/uuid.dart';
+
+import '../data/app_database.dart';
+import '../data/mappers.dart';
+import '../domain/models.dart';
+import 'rule_engine.dart';
+
+class ActionCommitResult {
+  const ActionCommitResult({
+    required this.eventIds,
+    required this.appliedRuleIds,
+    required this.pendingAdjudicationRuleIds,
+    required this.entityChanged,
+  });
+
+  final List<String> eventIds;
+  final List<String> appliedRuleIds;
+  final List<String> pendingAdjudicationRuleIds;
+  final bool entityChanged;
+}
+
+class SimulationService {
+  SimulationService(this.database, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+
+  final AppDatabase database;
+  final Uuid _uuid;
+
+  Future<String> submitAction({
+    required String projectId,
+    required String branchId,
+    required String actorId,
+    required String actionType,
+    required String intent,
+    String? simulationRunId,
+    List<String> arguments = const [],
+    List<String> targetIds = const [],
+    Map<String, num> requestedResources = const {},
+    VisibilityLevel visibility = VisibilityLevel.private,
+  }) async {
+    if (simulationRunId != null) {
+      final runRecord = await database.findSimulationRun(simulationRunId);
+      if (runRecord == null ||
+          runRecord.projectId != projectId ||
+          runRecord.branchId != branchId) {
+        throw StateError('行动所属推演不存在或不在当前历史分支');
+      }
+      final run = simulationRunFromRecord(runRecord);
+      if ({
+        SimulationRunStatus.completed,
+        SimulationRunStatus.cancelled,
+        SimulationRunStatus.paused,
+      }.contains(run.status)) {
+        throw StateError('当前推演不接受新行动');
+      }
+      if (run.participantIds.isNotEmpty &&
+          !run.participantIds.contains(actorId)) {
+        throw StateError('该实体不是当前推演的参与者');
+      }
+      if (run.scale == SimulationScale.scene &&
+          run.currentStep >= run.stepLimit) {
+        throw StateError('人物场景已达到步骤上限');
+      }
+    }
+    final action = ActionProposal(
+      id: _uuid.v4(),
+      projectId: projectId,
+      branchId: branchId,
+      simulationRunId: simulationRunId,
+      actorId: actorId,
+      actionType: actionType,
+      intent: intent,
+      arguments: arguments,
+      payload: const {},
+      targetIds: targetIds,
+      requestedResources: requestedResources,
+      visibility: visibility,
+      status: ActionStatus.awaitingApproval,
+      createdAt: DateTime.now().toUtc(),
+    );
+    await database.saveActionProposal(action);
+    return action.id;
+  }
+
+  Future<ActionCommitResult> approveAction(
+    ActionProposalRecord record, {
+    required String publicNarrative,
+    int? randomSeed,
+  }) async {
+    final action = actionFromRecord(record);
+    final project = await database.findProject(action.projectId);
+    if (project == null) throw StateError('行动所属世界不存在');
+    if (project.currentBranchId != action.branchId) {
+      throw StateError('行动属于其他历史分支；请切回该分支后再裁定');
+    }
+    if (action.simulationRunId != null) {
+      final runRecord = await database.findSimulationRun(
+        action.simulationRunId!,
+      );
+      if (runRecord == null) throw StateError('行动所属推演不存在');
+      final run = simulationRunFromRecord(runRecord);
+      if (run.scale == SimulationScale.strategic) {
+        throw StateError('宏观回合必须在所有命令就绪后统一结算');
+      }
+      if (run.status != SimulationRunStatus.active) {
+        throw StateError('人物场景当前不是可裁定状态');
+      }
+    }
+    final actorRecord = await database.findEntity(action.actorId);
+    if (actorRecord == null || actorRecord.projectId != action.projectId) {
+      throw StateError('行动者不存在或不属于当前世界');
+    }
+
+    final initialActor = entityFromRecord(actorRecord);
+    var materializedActor = initialActor;
+    final seed = randomSeed ?? Random.secure().nextInt(0x7fffffff);
+    final ruleAudits = <Map<String, Object?>>[];
+    final appliedRuleIds = <String>[];
+    final pendingRuleIds = <String>[];
+    final generatedRuleEvents = <Map<String, Object?>>[];
+    final ruleRecords = await database.loadEnabledRules(action.projectId);
+    final rules = ruleRecords
+        .map(
+          (record) =>
+              RuleDefinition.fromJson(decodeJsonMap(record.definitionJson)),
+        )
+        .where((rule) => rule.trigger == RuleTrigger.actionSubmitted)
+        .toList(growable: false);
+    const engine = RuleEngine();
+    for (var index = 0; index < rules.length; index++) {
+      final rule = rules[index];
+      final resolution = engine.resolve(
+        rule: rule,
+        actor: materializedActor,
+        randomSeed: seed + index,
+      );
+      final application = engine.apply(
+        resolution: resolution,
+        entity: materializedActor,
+      );
+      materializedActor = application.entity;
+      generatedRuleEvents.addAll(application.generatedEventPayloads);
+      if (resolution.shouldApply) appliedRuleIds.add(rule.id);
+      if (resolution.requiresAdjudication) pendingRuleIds.add(rule.id);
+      ruleAudits.add({
+        'ruleId': rule.id,
+        'ruleName': rule.name,
+        'conditionsMatched': resolution.conditionsMatched,
+        'requiresAdjudication': resolution.requiresAdjudication,
+        'succeeded': resolution.succeeded,
+        'applied': resolution.shouldApply,
+        'explanation': resolution.explanation,
+        if (resolution.probability != null)
+          'probability': resolution.probability,
+        if (resolution.roll != null) 'roll': resolution.roll,
+        'randomSeed': seed + index,
+      });
+    }
+
+    const deepEquality = DeepCollectionEquality();
+    const unorderedEquality = DeepCollectionEquality.unordered();
+    final entityChanged =
+        !deepEquality.equals(initialActor.values, materializedActor.values) ||
+        !unorderedEquality.equals(initialActor.tags, materializedActor.tags);
+    final eventId = _uuid.v4();
+    final now = DateTime.now().toUtc();
+    final event = SimulationEvent(
+      id: eventId,
+      projectId: action.projectId,
+      branchId: action.branchId,
+      sequence: 0,
+      type: action.actionType,
+      actorId: action.actorId,
+      sourceActionId: action.id,
+      truePayload: {
+        'intent': action.intent,
+        'arguments': action.arguments,
+        'targets': action.targetIds,
+        'resources': action.requestedResources,
+        'ruleEvaluations': ruleAudits,
+        if (entityChanged)
+          'stateDiff': {
+            action.actorId: {
+              'before': _stateSnapshot(initialActor),
+              'after': _stateSnapshot(materializedActor),
+            },
+          },
+      },
+      publicNarrative: action.visibility == VisibilityLevel.public
+          ? publicNarrative
+          : '',
+      perceptionDeltas: {
+        action.actorId: {'lastAction': action.intent, 'status': 'approved'},
+      },
+      createdAt: now,
+      randomSeed: rules.isEmpty ? null : seed,
+    );
+    final events = <SimulationEvent>[event];
+    for (final generated in generatedRuleEvents) {
+      final rawPayload = generated['payload'];
+      events.add(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: action.projectId,
+          branchId: action.branchId,
+          sequence: 0,
+          type: generated['type'] as String? ?? 'rule.effect',
+          actorId: action.actorId,
+          sourceActionId: action.id,
+          truePayload: {
+            'sourceRuleId': generated['sourceRuleId'],
+            'payload': rawPayload,
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: now,
+          randomSeed: seed,
+        ),
+      );
+    }
+    final knowledge = KnowledgeFact(
+      id: _uuid.v4(),
+      projectId: action.projectId,
+      observerId: action.actorId,
+      factKey: 'event:$eventId:own-action',
+      content: action.intent,
+      confidence: 1,
+      visibility: VisibilityLevel.private,
+      discoveredAt: now,
+      sourceEventId: eventId,
+    );
+    await database.commitAction(
+      actionId: action.id,
+      events: events,
+      materializedEntity: entityChanged ? materializedActor : null,
+      knowledge: [knowledge],
+    );
+    return ActionCommitResult(
+      eventIds: events.map((item) => item.id).toList(growable: false),
+      appliedRuleIds: appliedRuleIds,
+      pendingAdjudicationRuleIds: pendingRuleIds,
+      entityChanged: entityChanged,
+    );
+  }
+
+  Future<void> rejectAction(ActionProposalRecord record) {
+    return database.updateActionStatus(
+      actionId: record.id,
+      status: ActionStatus.rejected,
+    );
+  }
+
+  Future<int> setSeatMode({
+    required WorldEntityRecord record,
+    required ControllerMode mode,
+  }) {
+    final entity = entityFromRecord(record);
+    final seat = AgentSeat(
+      mode: mode,
+      providerProfileId: entity.seat.providerProfileId,
+      model: entity.seat.model,
+      systemPrompt: entity.seat.systemPrompt,
+      goals: entity.seat.goals,
+      maxOutputTokens: entity.seat.maxOutputTokens,
+      temperature: entity.seat.temperature,
+      fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
+      fallbackEnabled: entity.seat.fallbackEnabled,
+    );
+    return database.commitEntityChange(
+      entity.copyWith(seat: seat),
+      eventType: 'control.seat.changed',
+    );
+  }
+}
+
+Map<String, Object?> _stateSnapshot(WorldEntity entity) {
+  return {
+    'values': entity.values,
+    'tags': entity.tags.toList(growable: false)..sort(),
+  };
+}

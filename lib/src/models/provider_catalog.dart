@@ -1,0 +1,127 @@
+import 'model_provider.dart';
+
+class ProviderPreset {
+  const ProviderPreset({
+    required this.id,
+    required this.name,
+    required this.protocol,
+    required this.baseUrl,
+    this.suggestedModels = const [],
+    this.requiresApiKey = true,
+    this.note = '',
+  });
+
+  final String id;
+  final String name;
+  final ProviderProtocol protocol;
+  final String baseUrl;
+  final List<String> suggestedModels;
+  final bool requiresApiKey;
+  final String note;
+}
+
+abstract final class ProviderCatalog {
+  static const presets = <ProviderPreset>[
+    ProviderPreset(
+      id: 'openai',
+      name: 'OpenAI',
+      protocol: ProviderProtocol.openAiResponses,
+      baseUrl: 'https://api.openai.com/v1',
+    ),
+    ProviderPreset(
+      id: 'anthropic',
+      name: 'Anthropic Claude',
+      protocol: ProviderProtocol.anthropicMessages,
+      baseUrl: 'https://api.anthropic.com',
+    ),
+    ProviderPreset(
+      id: 'gemini',
+      name: 'Google Gemini',
+      protocol: ProviderProtocol.geminiGenerateContent,
+      baseUrl: 'https://generativelanguage.googleapis.com',
+    ),
+    ProviderPreset(
+      id: 'deepseek',
+      name: 'DeepSeek',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://api.deepseek.com',
+      suggestedModels: ['deepseek-v4-flash', 'deepseek-v4-pro'],
+    ),
+    ProviderPreset(
+      id: 'qwen',
+      name: '通义千问',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    ),
+    ProviderPreset(
+      id: 'doubao',
+      name: '豆包 / 火山方舟',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+      note: '模型字段填写方舟推理接入点 ID',
+    ),
+    ProviderPreset(
+      id: 'zhipu',
+      name: '智谱 GLM',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    ),
+    ProviderPreset(
+      id: 'moonshot',
+      name: 'Moonshot / Kimi',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://api.moonshot.cn/v1',
+    ),
+    ProviderPreset(
+      id: 'minimax',
+      name: 'MiniMax',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://api.minimax.chat/v1',
+    ),
+    ProviderPreset(
+      id: 'xai',
+      name: 'xAI Grok',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://api.x.ai/v1',
+    ),
+    ProviderPreset(
+      id: 'mistral',
+      name: 'Mistral',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://api.mistral.ai/v1',
+    ),
+    ProviderPreset(
+      id: 'openrouter',
+      name: 'OpenRouter',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://openrouter.ai/api/v1',
+    ),
+    ProviderPreset(
+      id: 'siliconflow',
+      name: '硅基流动',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: 'https://api.siliconflow.cn/v1',
+    ),
+    ProviderPreset(
+      id: 'ollama',
+      name: 'Ollama 本地模型',
+      protocol: ProviderProtocol.ollamaChat,
+      baseUrl: 'http://127.0.0.1:11434',
+      requiresApiKey: false,
+      note: '手机端连接桌面 Ollama 时需填写局域网地址',
+    ),
+    ProviderPreset(
+      id: 'custom_openai',
+      name: '自定义 OpenAI 兼容接口',
+      protocol: ProviderProtocol.openAiCompatible,
+      baseUrl: '',
+    ),
+  ];
+
+  static ProviderPreset byId(String id) {
+    return presets.firstWhere(
+      (preset) => preset.id == id,
+      orElse: () => presets.last,
+    );
+  }
+}

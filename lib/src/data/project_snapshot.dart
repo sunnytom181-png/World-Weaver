@@ -1,0 +1,566 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../domain/models.dart';
+import 'app_database.dart';
+
+extension ProjectSnapshotStore on AppDatabase {
+  Future<Map<String, Object?>> exportProjectSnapshot(String projectId) async {
+    final project = await findProject(projectId);
+    if (project == null) throw StateError('世界不存在');
+    final branches = await (select(
+      branchRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final documents = await (select(
+      canonDocumentRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final types = await (select(
+      entityTypeRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final entities = await (select(
+      worldEntityRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final relations = await (select(
+      relationRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final rules = await (select(
+      ruleRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final simulationRuns = await (select(
+      simulationRunRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final actions = await (select(
+      actionProposalRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final events = await (select(
+      worldEventRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final knowledge = await (select(
+      knowledgeRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+
+    return {
+      'snapshotVersion': 2,
+      'project': {
+        'id': project.id,
+        'name': project.name,
+        'description': project.description,
+        'currentBranchId': project.currentBranchId,
+        'settings': jsonDecode(project.settingsJson),
+        'createdAt': project.createdAt.toIso8601String(),
+        'updatedAt': project.updatedAt.toIso8601String(),
+      },
+      'branches': [
+        for (final row in branches)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'name': row.name,
+            'parentBranchId': row.parentBranchId,
+            'forkEventId': row.forkEventId,
+            'forkSequence': row.forkSequence,
+            'createdAt': row.createdAt.toIso8601String(),
+          },
+      ],
+      'canonDocuments': [
+        for (final row in documents)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'title': row.title,
+            'body': row.body,
+            'status': row.status,
+            'sortOrder': row.sortOrder,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'entityTypes': [
+        for (final row in types)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'name': row.name,
+            'icon': row.icon,
+            'description': row.description,
+            'fields': jsonDecode(row.fieldsJson),
+          },
+      ],
+      'entities': [
+        for (final row in entities)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'typeId': row.typeId,
+            'name': row.name,
+            'summary': row.summary,
+            'values': jsonDecode(row.valuesJson),
+            'tags': jsonDecode(row.tagsJson),
+            'seat': _sanitizedSeat(jsonDecode(row.seatJson)),
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'relations': [
+        for (final row in relations)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'sourceId': row.sourceId,
+            'targetId': row.targetId,
+            'type': row.type,
+            'values': jsonDecode(row.valuesJson),
+            'visibility': row.visibility,
+          },
+      ],
+      'rules': [
+        for (final row in rules)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'name': row.name,
+            'definition': jsonDecode(row.definitionJson),
+            'enabled': row.enabled,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'simulationRuns': [
+        for (final row in simulationRuns)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'scale': row.scale,
+            'title': row.title,
+            'status': row.status,
+            'participantIds': jsonDecode(row.participantIdsJson),
+            'locationId': row.locationId,
+            'linkedEventId': row.linkedEventId,
+            'timeUnit': row.timeUnit,
+            'stepLimit': row.stepLimit,
+            'currentStep': row.currentStep,
+            'createdAt': row.createdAt.toIso8601String(),
+            'completedAt': row.completedAt?.toIso8601String(),
+          },
+      ],
+      'actions': [
+        for (final row in actions)
+          if (row.status != ActionStatus.draft.name)
+            {
+              'id': row.id,
+              'projectId': row.projectId,
+              'branchId': row.branchId,
+              'simulationRunId': row.simulationRunId,
+              'actorId': row.actorId,
+              'actionType': row.actionType,
+              'status': row.status,
+              'proposal': jsonDecode(row.proposalJson),
+              'createdAt': row.createdAt.toIso8601String(),
+              'updatedAt': row.updatedAt.toIso8601String(),
+            },
+      ],
+      'events': [
+        for (final row in events)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'sequence': row.sequence,
+            'eventType': row.eventType,
+            'actorId': row.actorId,
+            'sourceActionId': row.sourceActionId,
+            'truePayload': _sanitizedEventPayload(
+              jsonDecode(row.truePayloadJson),
+            ),
+            'publicNarrative': row.publicNarrative,
+            'perceptionDeltas': jsonDecode(row.perceptionDeltasJson),
+            'randomSeed': row.randomSeed,
+            'createdAt': row.createdAt.toIso8601String(),
+          },
+      ],
+      'knowledge': [
+        for (final row in knowledge)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'observerId': row.observerId,
+            'factKey': row.factKey,
+            'content': row.content,
+            'confidence': row.confidence,
+            'visibility': row.visibility,
+            'sourceEventId': row.sourceEventId,
+            'discoveredAt': row.discoveredAt.toIso8601String(),
+          },
+      ],
+    };
+  }
+
+  Future<String> importProjectSnapshot(Map<String, Object?> snapshot) async {
+    final snapshotVersion = (snapshot['snapshotVersion'] as num?)?.toInt();
+    if (snapshotVersion != 1 && snapshotVersion != 2) {
+      throw const FormatException('不支持的项目快照版本');
+    }
+    final sourceProject = _map(snapshot['project'], 'project');
+    final sourceProjectId = _string(sourceProject['id'], 'project.id');
+    final sections = <String>[
+      'branches',
+      'canonDocuments',
+      'entityTypes',
+      'entities',
+      'relations',
+      'rules',
+      'simulationRuns',
+      'actions',
+      'events',
+      'knowledge',
+    ];
+    final records = <String, List<Map<String, Object?>>>{
+      for (final section in sections)
+        section: section == 'simulationRuns' && snapshotVersion == 1
+            ? const []
+            : _mapList(snapshot[section], section),
+    };
+    final uuid = const Uuid();
+    final idMap = <String, String>{sourceProjectId: uuid.v4()};
+    for (final section in sections) {
+      for (final record in records[section]!) {
+        final id = _string(record['id'], '$section.id');
+        if (idMap.containsKey(id)) {
+          throw FormatException('项目快照包含重复 ID：$id');
+        }
+        idMap[id] = uuid.v4();
+      }
+    }
+    for (final event in records['events']!) {
+      final payload = event['truePayload'];
+      if (payload is! Map<Object?, Object?>) continue;
+      final stateDiff = payload['stateDiff'];
+      if (stateDiff is! Map<Object?, Object?>) continue;
+      for (final entityId in stateDiff.keys.whereType<String>()) {
+        if (entityId.isNotEmpty) {
+          idMap.putIfAbsent(entityId, uuid.v4);
+        }
+      }
+    }
+    String mappedId(Object? value, String label) {
+      final source = _string(value, label);
+      final mapped = idMap[source];
+      if (mapped == null) throw FormatException('$label 引用了不存在的 ID');
+      return mapped;
+    }
+
+    final projectId = idMap[sourceProjectId]!;
+    final currentBranchId = mappedId(
+      sourceProject['currentBranchId'],
+      'project.currentBranchId',
+    );
+    final now = DateTime.now().toUtc();
+    await transaction(() async {
+      await into(projectRecords).insert(
+        ProjectRecordsCompanion.insert(
+          id: projectId,
+          name: _string(sourceProject['name'], 'project.name'),
+          description: Value(sourceProject['description'] as String? ?? ''),
+          currentBranchId: currentBranchId,
+          settingsJson: encodeJson(_remapIds(sourceProject['settings'], idMap)),
+          createdAt: _date(sourceProject['createdAt'], 'project.createdAt'),
+          updatedAt: now,
+        ),
+      );
+
+      for (final row in records['branches']!) {
+        await into(branchRecords).insert(
+          BranchRecordsCompanion.insert(
+            id: mappedId(row['id'], 'branches.id'),
+            projectId: projectId,
+            name: _string(row['name'], 'branches.name'),
+            parentBranchId: Value(
+              row['parentBranchId'] == null
+                  ? null
+                  : mappedId(row['parentBranchId'], 'branches.parentBranchId'),
+            ),
+            forkEventId: Value(
+              row['forkEventId'] == null
+                  ? null
+                  : mappedId(row['forkEventId'], 'branches.forkEventId'),
+            ),
+            forkSequence: Value((row['forkSequence'] as num?)?.toInt()),
+            createdAt: _date(row['createdAt'], 'branches.createdAt'),
+          ),
+        );
+      }
+
+      for (final row in records['canonDocuments']!) {
+        await into(canonDocumentRecords).insert(
+          CanonDocumentRecordsCompanion.insert(
+            id: mappedId(row['id'], 'canonDocuments.id'),
+            projectId: projectId,
+            title: _string(row['title'], 'canonDocuments.title'),
+            body: Value(row['body'] as String? ?? ''),
+            status: _string(row['status'], 'canonDocuments.status'),
+            sortOrder: Value((row['sortOrder'] as num?)?.toInt() ?? 0),
+            updatedAt: _date(row['updatedAt'], 'canonDocuments.updatedAt'),
+          ),
+        );
+      }
+
+      for (final row in records['entityTypes']!) {
+        await into(entityTypeRecords).insert(
+          EntityTypeRecordsCompanion.insert(
+            id: mappedId(row['id'], 'entityTypes.id'),
+            projectId: projectId,
+            name: _string(row['name'], 'entityTypes.name'),
+            icon: Value(row['icon'] as String? ?? 'category'),
+            description: Value(row['description'] as String? ?? ''),
+            fieldsJson: encodeJson(_remapIds(row['fields'], idMap)),
+          ),
+        );
+      }
+
+      for (final row in records['entities']!) {
+        final seat = _map(_remapIds(row['seat'], idMap), 'entities.seat');
+        seat['providerProfileId'] = null;
+        seat['fallbackProviderProfileId'] = null;
+        seat['fallbackEnabled'] = false;
+        await into(worldEntityRecords).insert(
+          WorldEntityRecordsCompanion.insert(
+            id: mappedId(row['id'], 'entities.id'),
+            projectId: projectId,
+            typeId: mappedId(row['typeId'], 'entities.typeId'),
+            name: _string(row['name'], 'entities.name'),
+            summary: Value(row['summary'] as String? ?? ''),
+            valuesJson: encodeJson(_remapIds(row['values'], idMap)),
+            tagsJson: encodeJson(row['tags'] ?? const []),
+            seatJson: encodeJson(seat),
+            updatedAt: _date(row['updatedAt'], 'entities.updatedAt'),
+          ),
+        );
+      }
+
+      for (final row in records['relations']!) {
+        await into(relationRecords).insert(
+          RelationRecordsCompanion.insert(
+            id: mappedId(row['id'], 'relations.id'),
+            projectId: projectId,
+            sourceId: mappedId(row['sourceId'], 'relations.sourceId'),
+            targetId: mappedId(row['targetId'], 'relations.targetId'),
+            type: _string(row['type'], 'relations.type'),
+            valuesJson: encodeJson(_remapIds(row['values'], idMap)),
+            visibility: _string(row['visibility'], 'relations.visibility'),
+          ),
+        );
+      }
+
+      for (final row in records['rules']!) {
+        await into(ruleRecords).insert(
+          RuleRecordsCompanion.insert(
+            id: mappedId(row['id'], 'rules.id'),
+            projectId: projectId,
+            name: _string(row['name'], 'rules.name'),
+            definitionJson: encodeJson(_remapIds(row['definition'], idMap)),
+            enabled: Value(row['enabled'] as bool? ?? true),
+            updatedAt: _date(row['updatedAt'], 'rules.updatedAt'),
+          ),
+        );
+      }
+
+      for (final row in records['simulationRuns']!) {
+        await into(simulationRunRecords).insert(
+          SimulationRunRecordsCompanion.insert(
+            id: mappedId(row['id'], 'simulationRuns.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'simulationRuns.branchId'),
+            scale: _string(row['scale'], 'simulationRuns.scale'),
+            title: _string(row['title'], 'simulationRuns.title'),
+            status: _string(row['status'], 'simulationRuns.status'),
+            participantIdsJson: encodeJson(
+              _remapIds(row['participantIds'], idMap),
+            ),
+            locationId: Value(
+              row['locationId'] == null
+                  ? null
+                  : idMap[_string(
+                          row['locationId'],
+                          'simulationRuns.locationId',
+                        )] ??
+                        row['locationId'] as String,
+            ),
+            linkedEventId: Value(
+              row['linkedEventId'] == null
+                  ? null
+                  : mappedId(
+                      row['linkedEventId'],
+                      'simulationRuns.linkedEventId',
+                    ),
+            ),
+            timeUnit: Value(row['timeUnit'] as String?),
+            stepLimit:
+                (row['stepLimit'] as num?)?.toInt() ??
+                (throw const FormatException('simulationRuns.stepLimit 无效')),
+            currentStep: Value((row['currentStep'] as num?)?.toInt() ?? 0),
+            createdAt: _date(row['createdAt'], 'simulationRuns.createdAt'),
+            completedAt: Value(
+              row['completedAt'] == null
+                  ? null
+                  : _date(row['completedAt'], 'simulationRuns.completedAt'),
+            ),
+          ),
+        );
+      }
+
+      for (final row in records['actions']!) {
+        await into(actionProposalRecords).insert(
+          ActionProposalRecordsCompanion.insert(
+            id: mappedId(row['id'], 'actions.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'actions.branchId'),
+            simulationRunId: Value(
+              row['simulationRunId'] == null
+                  ? null
+                  : mappedId(row['simulationRunId'], 'actions.simulationRunId'),
+            ),
+            actorId: mappedId(row['actorId'], 'actions.actorId'),
+            actionType: _string(row['actionType'], 'actions.actionType'),
+            status: _string(row['status'], 'actions.status'),
+            proposalJson: encodeJson(_remapIds(row['proposal'], idMap)),
+            createdAt: _date(row['createdAt'], 'actions.createdAt'),
+            updatedAt: _date(row['updatedAt'], 'actions.updatedAt'),
+          ),
+        );
+      }
+
+      for (final row in records['events']!) {
+        await into(worldEventRecords).insert(
+          WorldEventRecordsCompanion.insert(
+            id: mappedId(row['id'], 'events.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'events.branchId'),
+            sequence:
+                (row['sequence'] as num?)?.toInt() ??
+                (throw const FormatException('events.sequence 无效')),
+            eventType: _string(row['eventType'], 'events.eventType'),
+            actorId: Value(
+              row['actorId'] == null
+                  ? null
+                  : mappedId(row['actorId'], 'events.actorId'),
+            ),
+            sourceActionId: Value(
+              row['sourceActionId'] == null
+                  ? null
+                  : mappedId(row['sourceActionId'], 'events.sourceActionId'),
+            ),
+            truePayloadJson: encodeJson(_remapIds(row['truePayload'], idMap)),
+            publicNarrative: Value(row['publicNarrative'] as String? ?? ''),
+            perceptionDeltasJson: encodeJson(
+              _remapIds(row['perceptionDeltas'], idMap),
+            ),
+            randomSeed: Value((row['randomSeed'] as num?)?.toInt()),
+            createdAt: _date(row['createdAt'], 'events.createdAt'),
+          ),
+        );
+      }
+
+      for (final row in records['knowledge']!) {
+        await into(knowledgeRecords).insert(
+          KnowledgeRecordsCompanion.insert(
+            id: mappedId(row['id'], 'knowledge.id'),
+            projectId: projectId,
+            observerId: mappedId(row['observerId'], 'knowledge.observerId'),
+            factKey: _string(row['factKey'], 'knowledge.factKey'),
+            content: _string(row['content'], 'knowledge.content'),
+            confidence: Value((row['confidence'] as num?)?.toDouble() ?? 1),
+            visibility: _string(row['visibility'], 'knowledge.visibility'),
+            sourceEventId: Value(
+              row['sourceEventId'] == null
+                  ? null
+                  : mappedId(row['sourceEventId'], 'knowledge.sourceEventId'),
+            ),
+            discoveredAt: _date(row['discoveredAt'], 'knowledge.discoveredAt'),
+          ),
+        );
+      }
+    });
+    return projectId;
+  }
+}
+
+Map<String, Object?> _sanitizedSeat(Object? rawSeat) {
+  final seat = _map(rawSeat, 'seat');
+  seat['providerProfileId'] = null;
+  seat['fallbackProviderProfileId'] = null;
+  seat['fallbackEnabled'] = false;
+  return seat;
+}
+
+Object? _sanitizedEventPayload(Object? rawPayload) {
+  if (rawPayload is! Map<Object?, Object?>) return rawPayload;
+  final payload = rawPayload.map(
+    (key, value) => MapEntry(key.toString(), value),
+  );
+  final rawStateDiff = payload['stateDiff'];
+  if (rawStateDiff is! Map<Object?, Object?>) return payload;
+
+  payload['stateDiff'] = rawStateDiff.map((entityId, rawEntityDiff) {
+    if (rawEntityDiff is! Map<Object?, Object?>) {
+      return MapEntry(entityId.toString(), rawEntityDiff);
+    }
+    final entityDiff = rawEntityDiff.map(
+      (key, value) => MapEntry(key.toString(), value),
+    );
+    for (final snapshotKey in const ['before', 'after']) {
+      final rawSnapshot = entityDiff[snapshotKey];
+      if (rawSnapshot is! Map<Object?, Object?>) continue;
+      final snapshot = rawSnapshot.map(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+      if (snapshot['seat'] is Map<Object?, Object?>) {
+        snapshot['seat'] = _sanitizedSeat(snapshot['seat']);
+      }
+      entityDiff[snapshotKey] = snapshot;
+    }
+    return MapEntry(entityId.toString(), entityDiff);
+  });
+  return payload;
+}
+
+Map<String, Object?> _map(Object? value, String label) {
+  if (value is! Map<Object?, Object?>) {
+    throw FormatException('$label 必须是对象');
+  }
+  return value.map((key, item) => MapEntry(key.toString(), item));
+}
+
+List<Map<String, Object?>> _mapList(Object? value, String label) {
+  if (value is! List<Object?>) throw FormatException('$label 必须是数组');
+  return value.map((item) => _map(item, label)).toList(growable: false);
+}
+
+String _string(Object? value, String label) {
+  if (value is! String || value.isEmpty) {
+    throw FormatException('$label 必须是非空字符串');
+  }
+  return value;
+}
+
+DateTime _date(Object? value, String label) {
+  if (value is! String) throw FormatException('$label 不是有效时间');
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null) throw FormatException('$label 不是有效时间');
+  return parsed.toUtc();
+}
+
+Object? _remapIds(Object? value, Map<String, String> idMap) {
+  if (value is String) return idMap[value] ?? value;
+  if (value is List<Object?>) {
+    return value.map((item) => _remapIds(item, idMap)).toList(growable: false);
+  }
+  if (value is Map<Object?, Object?>) {
+    return value.map(
+      (key, item) => MapEntry(
+        key is String ? idMap[key] ?? key : key.toString(),
+        _remapIds(item, idMap),
+      ),
+    );
+  }
+  return value;
+}

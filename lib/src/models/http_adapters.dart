@@ -1,0 +1,697 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
+import 'model_provider.dart';
+
+abstract class HttpModelProviderBase implements ModelProviderAdapter {
+  HttpModelProviderBase({
+    required this.id,
+    required this.displayName,
+    required this.baseUrl,
+    required this.apiKey,
+    Dio? dio,
+  }) : dio = dio ?? Dio();
+
+  @override
+  final String id;
+  @override
+  final String displayName;
+  final String baseUrl;
+  final String? apiKey;
+  final Dio dio;
+  final Map<String, CancelToken> _cancelTokens = {};
+
+  CancelToken tokenFor(String requestId) {
+    final token = CancelToken();
+    _cancelTokens[requestId] = token;
+    return token;
+  }
+
+  void finish(String requestId) {
+    _cancelTokens.remove(requestId);
+  }
+
+  @override
+  void cancel(String requestId) {
+    _cancelTokens.remove(requestId)?.cancel('用户取消');
+  }
+
+  @override
+  Future<ModelUsage> estimateUsage(ModelRequest request) async {
+    final input = StringBuffer(request.systemPrompt);
+    for (final message in request.messages) {
+      input
+        ..write('\n')
+        ..write(message.content);
+    }
+    if (request.responseSchema != null) {
+      input.write(jsonEncode(request.responseSchema));
+    }
+    final inputTokens = _estimateTokens(input.toString());
+    return ModelUsage(
+      inputTokens: inputTokens,
+      outputTokens: request.maxOutputTokens,
+      totalTokens: inputTokens + request.maxOutputTokens,
+    );
+  }
+
+  @override
+  Future<StructuredModelResult> generateStructured(ModelRequest request) async {
+    var currentRequest = request;
+    Object? lastError;
+    for (var attempt = 0; attempt <= 2; attempt++) {
+      final buffer = StringBuffer();
+      await for (final delta in streamText(currentRequest)) {
+        buffer.write(delta.text);
+      }
+      final raw = buffer.toString();
+      try {
+        final value = parseJsonObject(raw);
+        final schema = request.responseSchema;
+        if (schema != null) validateJsonSchema(value, schema);
+        return StructuredModelResult(
+          value: value,
+          rawText: raw,
+          repairAttempts: attempt,
+        );
+      } on FormatException catch (error) {
+        lastError = error;
+        if (attempt == 2) break;
+        currentRequest = ModelRequest(
+          requestId: '${request.requestId}.repair.${attempt + 1}',
+          model: request.model,
+          systemPrompt:
+              '你是 JSON 修复器。只输出一个有效 JSON 对象，不要输出 '
+              'Markdown、解释或额外文本。',
+          messages: [
+            ModelMessage(
+              role: ModelRole.user,
+              content:
+                  '以下输出无法通过解析或结构校验：\n'
+                  '$raw\n\n'
+                  '错误：$error\n'
+                  '必须符合的 JSON Schema：'
+                  '${jsonEncode(request.responseSchema ?? const {})}',
+            ),
+          ],
+          temperature: 0,
+          maxOutputTokens: request.maxOutputTokens,
+          responseSchema: request.responseSchema,
+        );
+      }
+    }
+    throw FormatException('结构化输出在两次修复后仍然无效：$lastError');
+  }
+
+  @override
+  Future<ProviderConnectionResult> testConnection() async {
+    try {
+      final models = await listModels();
+      return ProviderConnectionResult(
+        success: true,
+        message: models.isEmpty ? '连接成功' : '连接成功，发现 ${models.length} 个模型',
+        models: models,
+      );
+    } on Object catch (error) {
+      return ProviderConnectionResult(
+        success: false,
+        message: _friendlyError(error),
+      );
+    }
+  }
+
+  Stream<String> responseLines(ResponseBody body) {
+    return body.stream
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+  }
+
+  String _friendlyError(Object error) {
+    if (error is DioException) {
+      if (error.type == DioExceptionType.cancel) return '连接已取消';
+      final status = error.response?.statusCode;
+      if (status == 401 || status == 403) return '凭据无效或没有访问权限';
+      if (status == 429) return '请求过于频繁或额度不足';
+      if (status != null) return '服务返回 HTTP $status';
+      return error.message ?? '网络连接失败';
+    }
+    return error.toString();
+  }
+}
+
+int _estimateTokens(String value) {
+  var cjkCharacters = 0;
+  var otherCharacters = 0;
+  for (final rune in value.runes) {
+    if ((rune >= 0x3400 && rune <= 0x9fff) ||
+        (rune >= 0x3040 && rune <= 0x30ff) ||
+        (rune >= 0xac00 && rune <= 0xd7af)) {
+      cjkCharacters++;
+    } else {
+      otherCharacters++;
+    }
+  }
+  return cjkCharacters + (otherCharacters / 4).ceil();
+}
+
+class OpenAiCompatibleAdapter extends HttpModelProviderBase {
+  OpenAiCompatibleAdapter({
+    required super.id,
+    required super.displayName,
+    required super.baseUrl,
+    required super.apiKey,
+    super.dio,
+  });
+
+  @override
+  ProviderProtocol get protocol => ProviderProtocol.openAiCompatible;
+
+  @override
+  ProviderCapabilities get capabilities =>
+      const ProviderCapabilities(structuredOutput: true, usageReporting: true);
+
+  @override
+  Future<List<String>> listModels() async {
+    final response = await dio.get<Map<String, Object?>>(
+      '$baseUrl/models',
+      options: Options(headers: _headers),
+    );
+    final data = response.data?['data'];
+    if (data is! List<Object?>) return const [];
+    return data
+        .whereType<Map<String, Object?>>()
+        .map((item) => item['id'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
+
+  @override
+  Stream<ModelDelta> streamText(ModelRequest request) async* {
+    final cancelToken = tokenFor(request.requestId);
+    try {
+      final messages = <Map<String, Object?>>[
+        if (request.systemPrompt.isNotEmpty)
+          {'role': 'system', 'content': request.systemPrompt},
+        ...request.messages.map(
+          (message) => {
+            'role': message.role == ModelRole.user ? 'user' : 'assistant',
+            'content': message.content,
+          },
+        ),
+      ];
+      if (request.responseSchema != null) {
+        messages.insert(1, {
+          'role': 'system',
+          'content':
+              '只输出符合以下 JSON Schema 的 JSON 对象：'
+              '${jsonEncode(request.responseSchema)}',
+        });
+      }
+
+      final response = await dio.post<ResponseBody>(
+        '$baseUrl/chat/completions',
+        data: {
+          'model': request.model,
+          'messages': messages,
+          'temperature': request.temperature,
+          'max_tokens': request.maxOutputTokens,
+          'stream': true,
+          'stream_options': {'include_usage': true},
+          if (request.responseSchema != null)
+            'response_format': {'type': 'json_object'},
+        },
+        options: Options(headers: _headers, responseType: ResponseType.stream),
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null) throw const FormatException('模型没有返回数据流');
+      await for (final line in responseLines(body)) {
+        if (!line.startsWith('data:')) continue;
+        final payload = line.substring(5).trim();
+        if (payload == '[DONE]') {
+          yield const ModelDelta(done: true);
+          break;
+        }
+        final json = jsonDecode(payload);
+        if (json is! Map<String, Object?>) continue;
+        final choices = json['choices'];
+        if (choices is List<Object?> && choices.isNotEmpty) {
+          final choice = choices.first;
+          if (choice is Map<String, Object?>) {
+            final delta = choice['delta'];
+            if (delta is Map<String, Object?>) {
+              final content = delta['content'];
+              if (content is String && content.isNotEmpty) {
+                yield ModelDelta(text: content);
+              }
+            }
+            final finishReason = choice['finish_reason'];
+            if (finishReason is String) {
+              yield ModelDelta(finishReason: finishReason);
+            }
+          }
+        }
+        final usage = json['usage'];
+        if (usage is Map<String, Object?>) {
+          yield ModelDelta(
+            usage: ModelUsage(
+              inputTokens: (usage['prompt_tokens'] as num?)?.toInt() ?? 0,
+              outputTokens: (usage['completion_tokens'] as num?)?.toInt() ?? 0,
+              totalTokens: (usage['total_tokens'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+      }
+    } finally {
+      finish(request.requestId);
+    }
+  }
+
+  Map<String, String> get _headers => {
+    'Content-Type': 'application/json',
+    if (apiKey != null && apiKey!.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+  };
+}
+
+class OpenAiResponsesAdapter extends HttpModelProviderBase {
+  OpenAiResponsesAdapter({
+    required super.id,
+    required super.displayName,
+    required super.baseUrl,
+    required super.apiKey,
+    super.dio,
+  });
+
+  @override
+  ProviderProtocol get protocol => ProviderProtocol.openAiResponses;
+
+  @override
+  ProviderCapabilities get capabilities => const ProviderCapabilities(
+    structuredOutput: true,
+    usageReporting: true,
+    vision: true,
+  );
+
+  Map<String, String> get _headers => {
+    'Content-Type': 'application/json',
+    if (apiKey != null && apiKey!.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+  };
+
+  @override
+  Future<List<String>> listModels() async {
+    final response = await dio.get<Map<String, Object?>>(
+      '$baseUrl/models',
+      options: Options(headers: _headers),
+    );
+    final data = response.data?['data'];
+    if (data is! List<Object?>) return const [];
+    return data
+        .whereType<Map<String, Object?>>()
+        .map((item) => item['id'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
+
+  @override
+  Stream<ModelDelta> streamText(ModelRequest request) async* {
+    final cancelToken = tokenFor(request.requestId);
+    try {
+      final response = await dio.post<ResponseBody>(
+        '$baseUrl/responses',
+        data: {
+          'model': request.model,
+          'instructions': request.systemPrompt,
+          'input': request.messages
+              .map(
+                (message) => {
+                  'role': message.role == ModelRole.user ? 'user' : 'assistant',
+                  'content': message.content,
+                },
+              )
+              .toList(growable: false),
+          'max_output_tokens': request.maxOutputTokens,
+          'temperature': request.temperature,
+          'stream': true,
+          'store': false,
+          if (request.responseSchema != null)
+            'text': {
+              'format': {
+                'type': 'json_schema',
+                'name': 'world_weaver_output',
+                'schema': request.responseSchema,
+                'strict': true,
+              },
+            },
+        },
+        options: Options(headers: _headers, responseType: ResponseType.stream),
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null) throw const FormatException('模型没有返回数据流');
+      await for (final line in responseLines(body)) {
+        if (!line.startsWith('data:')) continue;
+        final payload = line.substring(5).trim();
+        if (payload.isEmpty || payload == '[DONE]') continue;
+        final json = jsonDecode(payload);
+        if (json is! Map<String, Object?>) continue;
+        switch (json['type']) {
+          case 'response.output_text.delta':
+            final delta = json['delta'];
+            if (delta is String) yield ModelDelta(text: delta);
+          case 'response.completed':
+            final responseValue = json['response'];
+            if (responseValue is Map<String, Object?>) {
+              final usage = responseValue['usage'];
+              if (usage is Map<String, Object?>) {
+                yield ModelDelta(
+                  done: true,
+                  usage: ModelUsage(
+                    inputTokens: (usage['input_tokens'] as num?)?.toInt() ?? 0,
+                    outputTokens:
+                        (usage['output_tokens'] as num?)?.toInt() ?? 0,
+                    totalTokens: (usage['total_tokens'] as num?)?.toInt() ?? 0,
+                  ),
+                );
+              } else {
+                yield const ModelDelta(done: true);
+              }
+            }
+          case 'response.failed':
+            throw StateError('OpenAI 响应生成失败');
+        }
+      }
+    } finally {
+      finish(request.requestId);
+    }
+  }
+}
+
+class AnthropicMessagesAdapter extends HttpModelProviderBase {
+  AnthropicMessagesAdapter({
+    required super.id,
+    required super.displayName,
+    required super.baseUrl,
+    required super.apiKey,
+    super.dio,
+  });
+
+  @override
+  ProviderProtocol get protocol => ProviderProtocol.anthropicMessages;
+
+  @override
+  ProviderCapabilities get capabilities =>
+      const ProviderCapabilities(usageReporting: true, vision: true);
+
+  Map<String, String> get _headers => {
+    'Content-Type': 'application/json',
+    'anthropic-version': '2023-06-01',
+    if (apiKey != null && apiKey!.isNotEmpty) 'x-api-key': apiKey!,
+  };
+
+  @override
+  Future<List<String>> listModels() async {
+    final response = await dio.get<Map<String, Object?>>(
+      '$baseUrl/v1/models',
+      options: Options(headers: _headers),
+    );
+    final data = response.data?['data'];
+    if (data is! List<Object?>) return const [];
+    return data
+        .whereType<Map<String, Object?>>()
+        .map((item) => item['id'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
+
+  @override
+  Stream<ModelDelta> streamText(ModelRequest request) async* {
+    final cancelToken = tokenFor(request.requestId);
+    try {
+      final structuredInstruction = request.responseSchema == null
+          ? ''
+          : '\n只输出符合此 JSON Schema 的 JSON 对象：'
+                '${jsonEncode(request.responseSchema)}';
+      final response = await dio.post<ResponseBody>(
+        '$baseUrl/v1/messages',
+        data: {
+          'model': request.model,
+          'system': '${request.systemPrompt}$structuredInstruction',
+          'messages': request.messages
+              .map(
+                (message) => {
+                  'role': message.role == ModelRole.user ? 'user' : 'assistant',
+                  'content': message.content,
+                },
+              )
+              .toList(growable: false),
+          'temperature': request.temperature,
+          'max_tokens': request.maxOutputTokens,
+          'stream': true,
+        },
+        options: Options(headers: _headers, responseType: ResponseType.stream),
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null) throw const FormatException('模型没有返回数据流');
+      await for (final line in responseLines(body)) {
+        if (!line.startsWith('data:')) continue;
+        final payload = line.substring(5).trim();
+        if (payload.isEmpty || payload == '[DONE]') continue;
+        final json = jsonDecode(payload);
+        if (json is! Map<String, Object?>) continue;
+        if (json['type'] == 'content_block_delta') {
+          final delta = json['delta'];
+          if (delta is Map<String, Object?> && delta['text'] is String) {
+            yield ModelDelta(text: delta['text']! as String);
+          }
+        }
+        if (json['type'] == 'message_delta') {
+          final usage = json['usage'];
+          final delta = json['delta'];
+          yield ModelDelta(
+            done: delta is Map<String, Object?> && delta['stop_reason'] != null,
+            finishReason: delta is Map<String, Object?>
+                ? delta['stop_reason'] as String?
+                : null,
+            usage: usage is Map<String, Object?>
+                ? ModelUsage(
+                    outputTokens:
+                        (usage['output_tokens'] as num?)?.toInt() ?? 0,
+                  )
+                : null,
+          );
+        }
+      }
+    } finally {
+      finish(request.requestId);
+    }
+  }
+}
+
+class GeminiAdapter extends HttpModelProviderBase {
+  GeminiAdapter({
+    required super.id,
+    required super.displayName,
+    required super.baseUrl,
+    required super.apiKey,
+    super.dio,
+  });
+
+  @override
+  ProviderProtocol get protocol => ProviderProtocol.geminiGenerateContent;
+
+  @override
+  ProviderCapabilities get capabilities => const ProviderCapabilities(
+    structuredOutput: true,
+    usageReporting: true,
+    vision: true,
+  );
+
+  Map<String, String> get _headers => {
+    'Content-Type': 'application/json',
+    if (apiKey != null && apiKey!.isNotEmpty) 'x-goog-api-key': apiKey!,
+  };
+
+  @override
+  Future<List<String>> listModels() async {
+    final response = await dio.get<Map<String, Object?>>(
+      '$baseUrl/v1beta/models',
+      options: Options(headers: _headers),
+    );
+    final models = response.data?['models'];
+    if (models is! List<Object?>) return const [];
+    return models
+        .whereType<Map<String, Object?>>()
+        .map((item) => item['name'])
+        .whereType<String>()
+        .map((name) => name.replaceFirst('models/', ''))
+        .toList(growable: false);
+  }
+
+  @override
+  Stream<ModelDelta> streamText(ModelRequest request) async* {
+    final cancelToken = tokenFor(request.requestId);
+    try {
+      final response = await dio.post<ResponseBody>(
+        '$baseUrl/v1beta/models/${request.model}:streamGenerateContent'
+        '?alt=sse',
+        data: {
+          'systemInstruction': {
+            'parts': [
+              {'text': request.systemPrompt},
+            ],
+          },
+          'contents': request.messages
+              .map(
+                (message) => {
+                  'role': message.role == ModelRole.user ? 'user' : 'model',
+                  'parts': [
+                    {'text': message.content},
+                  ],
+                },
+              )
+              .toList(growable: false),
+          'generationConfig': {
+            'temperature': request.temperature,
+            'maxOutputTokens': request.maxOutputTokens,
+            if (request.responseSchema != null) ...{
+              'responseMimeType': 'application/json',
+              'responseJsonSchema': request.responseSchema,
+            },
+          },
+        },
+        options: Options(headers: _headers, responseType: ResponseType.stream),
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null) throw const FormatException('模型没有返回数据流');
+      await for (final line in responseLines(body)) {
+        if (!line.startsWith('data:')) continue;
+        final payload = line.substring(5).trim();
+        if (payload.isEmpty) continue;
+        final json = jsonDecode(payload);
+        if (json is! Map<String, Object?>) continue;
+        final candidates = json['candidates'];
+        if (candidates is List<Object?> && candidates.isNotEmpty) {
+          final candidate = candidates.first;
+          if (candidate is Map<String, Object?>) {
+            final content = candidate['content'];
+            if (content is Map<String, Object?>) {
+              final parts = content['parts'];
+              if (parts is List<Object?>) {
+                for (final part in parts.whereType<Map<String, Object?>>()) {
+                  final text = part['text'];
+                  if (text is String) yield ModelDelta(text: text);
+                }
+              }
+            }
+            final finishReason = candidate['finishReason'];
+            if (finishReason is String) {
+              yield ModelDelta(done: true, finishReason: finishReason);
+            }
+          }
+        }
+        final usage = json['usageMetadata'];
+        if (usage is Map<String, Object?>) {
+          yield ModelDelta(
+            usage: ModelUsage(
+              inputTokens: (usage['promptTokenCount'] as num?)?.toInt() ?? 0,
+              outputTokens:
+                  (usage['candidatesTokenCount'] as num?)?.toInt() ?? 0,
+              totalTokens: (usage['totalTokenCount'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+      }
+    } finally {
+      finish(request.requestId);
+    }
+  }
+}
+
+class OllamaAdapter extends HttpModelProviderBase {
+  OllamaAdapter({
+    required super.id,
+    required super.displayName,
+    required super.baseUrl,
+    super.dio,
+  }) : super(apiKey: null);
+
+  @override
+  ProviderProtocol get protocol => ProviderProtocol.ollamaChat;
+
+  @override
+  ProviderCapabilities get capabilities =>
+      const ProviderCapabilities(structuredOutput: true, usageReporting: true);
+
+  @override
+  Future<List<String>> listModels() async {
+    final response = await dio.get<Map<String, Object?>>('$baseUrl/api/tags');
+    final models = response.data?['models'];
+    if (models is! List<Object?>) return const [];
+    return models
+        .whereType<Map<String, Object?>>()
+        .map((item) => item['name'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
+
+  @override
+  Stream<ModelDelta> streamText(ModelRequest request) async* {
+    final cancelToken = tokenFor(request.requestId);
+    try {
+      final response = await dio.post<ResponseBody>(
+        '$baseUrl/api/chat',
+        data: {
+          'model': request.model,
+          'stream': true,
+          'messages': [
+            if (request.systemPrompt.isNotEmpty)
+              {'role': 'system', 'content': request.systemPrompt},
+            ...request.messages.map(
+              (message) => {
+                'role': message.role == ModelRole.user ? 'user' : 'assistant',
+                'content': message.content,
+              },
+            ),
+          ],
+          'options': {
+            'temperature': request.temperature,
+            'num_predict': request.maxOutputTokens,
+          },
+          if (request.responseSchema != null) 'format': request.responseSchema,
+        },
+        options: Options(responseType: ResponseType.stream),
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null) throw const FormatException('模型没有返回数据流');
+      await for (final line in responseLines(body)) {
+        if (line.trim().isEmpty) continue;
+        final json = jsonDecode(line);
+        if (json is! Map<String, Object?>) continue;
+        final message = json['message'];
+        if (message is Map<String, Object?> && message['content'] is String) {
+          yield ModelDelta(text: message['content']! as String);
+        }
+        if (json['done'] == true) {
+          final input = (json['prompt_eval_count'] as num?)?.toInt() ?? 0;
+          final output = (json['eval_count'] as num?)?.toInt() ?? 0;
+          yield ModelDelta(
+            done: true,
+            usage: ModelUsage(
+              inputTokens: input,
+              outputTokens: output,
+              totalTokens: input + output,
+            ),
+          );
+        }
+      }
+    } finally {
+      finish(request.requestId);
+    }
+  }
+}

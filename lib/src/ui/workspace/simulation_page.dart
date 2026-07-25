@@ -1,0 +1,1101 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/app_database.dart';
+import '../../data/mappers.dart';
+import '../../domain/models.dart';
+import '../../simulation/agent_turn_runner.dart';
+import '../../simulation/simulation_coordinator.dart';
+import '../../simulation/simulation_service.dart';
+import '../../state/providers.dart';
+
+class SimulationPage extends ConsumerWidget {
+  const SimulationPage({super.key, required this.projectId});
+
+  final String projectId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final project = ref.watch(projectProvider(projectId)).value;
+    if (project == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final entities = ref.watch(entitiesProvider(projectId)).value ?? const [];
+    final runs = ref.watch(simulationRunsProvider(projectId));
+    final activeRunRecord = (runs.value ?? const <SimulationRunRecord>[])
+        .where(
+          (run) =>
+              run.branchId == project.currentBranchId &&
+              !{
+                SimulationRunStatus.completed.name,
+                SimulationRunStatus.cancelled.name,
+              }.contains(run.status),
+        )
+        .firstOrNull;
+    final activeRun = activeRunRecord == null
+        ? null
+        : simulationRunFromRecord(activeRunRecord);
+    final settings = decodeJsonMap(project.settingsJson);
+    final selectedScale =
+        activeRun?.scale ??
+        enumByName(
+          SimulationScale.values,
+          settings['scale'],
+          SimulationScale.strategic,
+        );
+    final eligibleAgents = entities.where((record) {
+      final entity = entityFromRecord(record);
+      final seat = entity.seat;
+      return (seat.mode == ControllerMode.aiAuto ||
+              seat.mode == ControllerMode.aiAssist) &&
+          seat.providerProfileId != null &&
+          seat.model != null &&
+          (activeRun == null ||
+              activeRun.participantIds.isEmpty ||
+              activeRun.participantIds.contains(entity.id));
+    }).length;
+    final pending = ref.watch(pendingActionsProvider(projectId));
+    final pendingItems = pending.value ?? const <ActionProposalRecord>[];
+    final events = ref.watch(branchEventsProvider(project.currentBranchId));
+    final isWide = MediaQuery.sizeOf(context).width >= 860;
+    final runPaused = activeRun?.status == SimulationRunStatus.paused;
+
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: MediaQuery.sizeOf(context).width >= 650 ? 360 : 250,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '推演桌',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('行动先成为提案；场景逐步裁定，宏观命令统一结算。'),
+                  ],
+                ),
+              ),
+              _ScaleSegment(
+                scale: selectedScale,
+                enabled: activeRun == null,
+                onChanged: (scale) =>
+                    _updateScale(ref, project, settings, scale),
+              ),
+              if (activeRun == null)
+                FilledButton.tonalIcon(
+                  onPressed: entities.isEmpty
+                      ? null
+                      : () => _createRun(
+                          context,
+                          ref,
+                          project,
+                          entities,
+                          selectedScale,
+                        ),
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: Text(
+                    selectedScale == SimulationScale.strategic
+                        ? '开始宏观回合'
+                        : '创建人物场景',
+                  ),
+                )
+              else ...[
+                Chip(
+                  avatar: Icon(
+                    activeRun.scale == SimulationScale.strategic
+                        ? Icons.public
+                        : Icons.forum_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    '${activeRun.title} · '
+                    '${_runStatusLabel(activeRun.status)} · '
+                    '${activeRun.currentStep}/${activeRun.stepLimit}',
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: runPaused ? '恢复推演' : '暂停推演',
+                  onPressed: () => _togglePause(context, ref, activeRun),
+                  icon: Icon(runPaused ? Icons.play_arrow : Icons.pause),
+                ),
+                if (activeRun.scale == SimulationScale.strategic)
+                  FilledButton.icon(
+                    onPressed: pendingItems.isEmpty || runPaused
+                        ? null
+                        : () => _commitStrategicTurn(
+                            context,
+                            ref,
+                            activeRun,
+                            pendingItems,
+                          ),
+                    icon: const Icon(Icons.gavel_outlined),
+                    label: Text('统一结算（${pendingItems.length}）'),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: () =>
+                        _closeScene(context, ref, project, activeRun),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                    label: const Text('关闭场景'),
+                  ),
+              ],
+              FilledButton.tonalIcon(
+                onPressed: eligibleAgents == 0 || activeRun == null || runPaused
+                    ? null
+                    : () => _runAgents(context, ref, activeRun),
+                icon: const Icon(Icons.smart_toy_outlined),
+                label: Text('让 AI 行动（$eligibleAgents）'),
+              ),
+              FilledButton.icon(
+                onPressed: entities.isEmpty || activeRun == null || runPaused
+                    ? null
+                    : () => _submitAction(
+                        context,
+                        ref,
+                        project,
+                        entities,
+                        activeRun,
+                      ),
+                icon: const Icon(Icons.send_outlined),
+                label: const Text('提交行动'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: isWide
+                ? Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: _EventFeed(
+                          events: events,
+                          onZoom: activeRun == null
+                              ? (event) => _createRun(
+                                  context,
+                                  ref,
+                                  project,
+                                  entities,
+                                  SimulationScale.scene,
+                                  linkedEventId: event.id,
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        flex: 4,
+                        child: _AdjudicationInbox(
+                          actions: pending,
+                          batchMode:
+                              activeRun?.scale == SimulationScale.strategic,
+                          onApprove:
+                              activeRun?.scale == SimulationScale.strategic
+                              ? null
+                              : (record) => _approve(context, ref, record),
+                          onReject: (record) => SimulationService(
+                            ref.read(databaseProvider),
+                          ).rejectAction(record),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      Expanded(
+                        child: _EventFeed(
+                          events: events,
+                          onZoom: activeRun == null
+                              ? (event) => _createRun(
+                                  context,
+                                  ref,
+                                  project,
+                                  entities,
+                                  SimulationScale.scene,
+                                  linkedEventId: event.id,
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 280,
+                        child: _AdjudicationInbox(
+                          actions: pending,
+                          batchMode:
+                              activeRun?.scale == SimulationScale.strategic,
+                          onApprove:
+                              activeRun?.scale == SimulationScale.strategic
+                              ? null
+                              : (record) => _approve(context, ref, record),
+                          onReject: (record) => SimulationService(
+                            ref.read(databaseProvider),
+                          ).rejectAction(record),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _updateScale(
+    WidgetRef ref,
+    ProjectRecord project,
+    Map<String, Object?> settings,
+    SimulationScale scale,
+  ) {
+    final updated = Map<String, Object?>.from(settings)..['scale'] = scale.name;
+    return ref
+        .read(databaseProvider)
+        .updateProjectSettings(projectId: project.id, settings: updated);
+  }
+
+  Future<void> _createRun(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectRecord project,
+    List<WorldEntityRecord> entities,
+    SimulationScale scale, {
+    String? linkedEventId,
+  }) async {
+    final title = TextEditingController(
+      text: scale == SimulationScale.strategic ? '新宏观回合' : '新人物场景',
+    );
+    final timeUnit = TextEditingController(text: '月');
+    final location = TextEditingController();
+    final stepLimit = TextEditingController(text: '20');
+    final participantIds = entities.map((entity) => entity.id).toSet();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(scale == SimulationScale.strategic ? '开始宏观回合' : '创建人物场景'),
+          content: SizedBox(
+            width: 620,
+            height: 560,
+            child: Column(
+              children: [
+                TextField(
+                  controller: title,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: '名称'),
+                ),
+                const SizedBox(height: 12),
+                if (scale == SimulationScale.strategic)
+                  TextField(
+                    controller: timeUnit,
+                    decoration: const InputDecoration(
+                      labelText: '本回合代表的时间',
+                      hintText: '天、月、季度、年或自定义单位',
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: location,
+                          decoration: const InputDecoration(
+                            labelText: '地点（可留空）',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: stepLimit,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: '场景步骤上限',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (linkedEventId != null) ...[
+                  const SizedBox(height: 10),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('此场景将从所选历史事件放大，宏观时间保持暂停。'),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '参与者',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final entity in entities)
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: participantIds.contains(entity.id),
+                          title: Text(entity.name),
+                          onChanged: (selected) {
+                            setDialogState(() {
+                              if (selected == true) {
+                                participantIds.add(entity.id);
+                              } else {
+                                participantIds.remove(entity.id);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: title.text.trim().isEmpty || participantIds.isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: const Text('创建'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      final coordinator = SimulationCoordinator(ref.read(databaseProvider));
+      if (scale == SimulationScale.strategic) {
+        await coordinator.createStrategicTurn(
+          projectId: project.id,
+          branchId: project.currentBranchId,
+          title: title.text.trim(),
+          participantIds: participantIds.toList(growable: false),
+          timeUnit: timeUnit.text.trim().isEmpty ? '回合' : timeUnit.text.trim(),
+        );
+      } else {
+        await coordinator.createScene(
+          projectId: project.id,
+          branchId: project.currentBranchId,
+          title: title.text.trim(),
+          participantIds: participantIds.toList(growable: false),
+          locationId: location.text.trim().isEmpty
+              ? null
+              : location.text.trim(),
+          linkedEventId: linkedEventId,
+          stepLimit: int.tryParse(stepLimit.text) ?? 20,
+        );
+      }
+      await _updateScale(
+        ref,
+        project,
+        decodeJsonMap(project.settingsJson),
+        scale,
+      );
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _togglePause(
+    BuildContext context,
+    WidgetRef ref,
+    SimulationRun run,
+  ) async {
+    try {
+      final coordinator = SimulationCoordinator(ref.read(databaseProvider));
+      if (run.status == SimulationRunStatus.paused) {
+        await coordinator.resume(run.id);
+      } else {
+        await coordinator.pause(run.id);
+      }
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _submitAction(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectRecord project,
+    List<WorldEntityRecord> allEntities,
+    SimulationRun run,
+  ) async {
+    final entities = allEntities
+        .where(
+          (entity) =>
+              run.participantIds.isEmpty ||
+              run.participantIds.contains(entity.id),
+        )
+        .toList(growable: false);
+    if (entities.isEmpty) return;
+    var actorId = entities.first.id;
+    var visibility = VisibilityLevel.private;
+    final targetIds = <String>{};
+    final actionType = TextEditingController(
+      text: run.scale == SimulationScale.scene ? '发言或行动' : '宏观命令',
+    );
+    final intent = TextEditingController();
+    final arguments = TextEditingController();
+    final resources = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('提交到「${run.title}」'),
+          content: SizedBox(
+            width: 650,
+            height: 600,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: actorId,
+                    decoration: const InputDecoration(labelText: '行动者'),
+                    items: entities
+                        .map(
+                          (entity) => DropdownMenuItem(
+                            value: entity.id,
+                            child: Text(entity.name),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          actorId = value;
+                          targetIds.remove(value);
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: actionType,
+                    decoration: const InputDecoration(labelText: '行动类型'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: intent,
+                    autofocus: true,
+                    minLines: 3,
+                    maxLines: 5,
+                    decoration: const InputDecoration(
+                      labelText: '行动意图',
+                      hintText: '描述想做什么，不要直接宣布已经成功。',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: arguments,
+                    decoration: const InputDecoration(labelText: '依据（每行一条）'),
+                    minLines: 2,
+                    maxLines: 4,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: resources,
+                    decoration: const InputDecoration(
+                      labelText: '申请资源（每行 key=数量，可留空）',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final entity in allEntities)
+                          if (entity.id != actorId)
+                            FilterChip(
+                              label: Text(entity.name),
+                              selected: targetIds.contains(entity.id),
+                              onSelected: (selected) {
+                                setDialogState(() {
+                                  if (selected) {
+                                    targetIds.add(entity.id);
+                                  } else {
+                                    targetIds.remove(entity.id);
+                                  }
+                                });
+                              },
+                            ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<VisibilityLevel>(
+                    initialValue: visibility,
+                    decoration: const InputDecoration(labelText: '保密等级'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: VisibilityLevel.private,
+                        child: Text('私密'),
+                      ),
+                      DropdownMenuItem(
+                        value: VisibilityLevel.restricted,
+                        child: Text('部分相关方可知'),
+                      ),
+                      DropdownMenuItem(
+                        value: VisibilityLevel.public,
+                        child: Text('公开'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => visibility = value);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (intent.text.trim().isNotEmpty) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: const Text('送交裁定'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await SimulationService(ref.read(databaseProvider)).submitAction(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        simulationRunId: run.id,
+        actorId: actorId,
+        actionType: actionType.text.trim(),
+        intent: intent.text.trim(),
+        arguments: _nonEmptyLines(arguments.text),
+        targetIds: targetIds.toList(growable: false),
+        requestedResources: _parseResources(resources.text),
+        visibility: visibility,
+      );
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _approve(
+    BuildContext context,
+    WidgetRef ref,
+    ActionProposalRecord record,
+  ) async {
+    final action = actionFromRecord(record);
+    final narrative = TextEditingController(text: action.intent);
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('裁定并提交场景事件'),
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                action.intent,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              if (action.arguments.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                for (final item in action.arguments) Text('• $item'),
+              ],
+              const SizedBox(height: 18),
+              TextField(
+                controller: narrative,
+                minLines: 3,
+                maxLines: 6,
+                decoration: const InputDecoration(
+                  labelText: '公开叙事',
+                  helperText: '私密行动不会向其他席位公开这段文字。',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('返回'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认发生'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await SimulationService(
+        ref.read(databaseProvider),
+      ).approveAction(record, publicNarrative: narrative.text.trim());
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _commitStrategicTurn(
+    BuildContext context,
+    WidgetRef ref,
+    SimulationRun run,
+    List<ActionProposalRecord> actions,
+  ) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('统一结算 · ${run.title}'),
+        content: SizedBox(
+          width: 620,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Text('所有命令会在同一事务中完成规则检查、冲突识别和事件提交。'),
+              const SizedBox(height: 12),
+              for (final record in actions)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.lock_clock_outlined),
+                  title: Text(record.actionType),
+                  subtitle: Text(actionFromRecord(record).intent),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('返回'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认全部结果'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      final result = await SimulationCoordinator(
+        ref.read(databaseProvider),
+      ).commitStrategicTurn(runId: run.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '已统一提交 ${result.actionCount} 项命令；'
+            '识别到 ${result.conflicts.length} 组冲突。',
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _closeScene(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectRecord project,
+    SimulationRun run,
+  ) async {
+    final outcome = TextEditingController();
+    final narrative = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('关闭场景 · ${run.title}'),
+          content: SizedBox(
+            width: 600,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: outcome,
+                  autofocus: true,
+                  minLines: 3,
+                  maxLines: 6,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: '真实结果',
+                    helperText: '参与者会把结果写入各自认知；宏观时间不会重复推进。',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: narrative,
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: '公开叙事（可留空）'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('返回'),
+            ),
+            FilledButton(
+              onPressed: outcome.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: const Text('提交并关闭'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await SimulationCoordinator(ref.read(databaseProvider)).closeScene(
+        runId: run.id,
+        outcome: outcome.text.trim(),
+        publicNarrative: narrative.text.trim(),
+      );
+      await _updateScale(
+        ref,
+        project,
+        decodeJsonMap(project.settingsJson),
+        SimulationScale.strategic,
+      );
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _runAgents(
+    BuildContext context,
+    WidgetRef ref,
+    SimulationRun run,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('正在让有资格的 AI 席位分别思考…')));
+    final results = await AgentTurnRunner(
+      database: ref.read(databaseProvider),
+      credentials: ref.read(credentialStoreProvider),
+    ).runEligibleSeats(projectId: projectId, simulationRunId: run.id);
+    if (!context.mounted) return;
+    messenger.hideCurrentSnackBar();
+    final succeeded = results.where((result) => result.success).length;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('AI 行动完成 · $succeeded/${results.length}'),
+        content: SizedBox(
+          width: 560,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final result in results)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    result.success
+                        ? Icons.check_circle_outline
+                        : Icons.error_outline,
+                    color: result.success
+                        ? Theme.of(context).colorScheme.secondary
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(result.entityName),
+                  subtitle: Text(result.message),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('查看裁定收件箱'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScaleSegment extends StatelessWidget {
+  const _ScaleSegment({
+    required this.scale,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final SimulationScale scale;
+  final bool enabled;
+  final ValueChanged<SimulationScale> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<SimulationScale>(
+      segments: const [
+        ButtonSegment(
+          value: SimulationScale.strategic,
+          icon: Icon(Icons.public),
+          label: Text('宏观回合'),
+        ),
+        ButtonSegment(
+          value: SimulationScale.scene,
+          icon: Icon(Icons.forum_outlined),
+          label: Text('人物场景'),
+        ),
+      ],
+      selected: {scale},
+      onSelectionChanged: enabled ? (value) => onChanged(value.first) : null,
+    );
+  }
+}
+
+class _EventFeed extends StatelessWidget {
+  const _EventFeed({required this.events, this.onZoom});
+
+  final AsyncValue<List<WorldEventRecord>> events;
+  final ValueChanged<WorldEventRecord>? onZoom;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: events.when(
+        data: (items) {
+          if (items.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.history_toggle_off, size: 48),
+                    SizedBox(height: 12),
+                    Text('历史尚未开始'),
+                    SizedBox(height: 4),
+                    Text('创建一次推演并提交结果，第一条世界事件会出现在这里。'),
+                  ],
+                ),
+              ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: items.length,
+            separatorBuilder: (context, index) => const Divider(height: 24),
+            itemBuilder: (context, index) {
+              final event = items[index];
+              final domain = eventFromRecord(event);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(radius: 18, child: Text('${event.sequence}')),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          domain.type,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          domain.publicNarrative.isEmpty
+                              ? '这是一项未公开事件。'
+                              : domain.publicNarrative,
+                        ),
+                        if (onZoom != null &&
+                            domain.type != 'scene.closed') ...[
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: () => onZoom!(event),
+                            icon: const Icon(Icons.zoom_in_map_outlined),
+                            label: const Text('放大到人物场景'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(child: Text(error.toString())),
+      ),
+    );
+  }
+}
+
+class _AdjudicationInbox extends StatelessWidget {
+  const _AdjudicationInbox({
+    required this.actions,
+    required this.onReject,
+    this.onApprove,
+    this.batchMode = false,
+  });
+
+  final AsyncValue<List<ActionProposalRecord>> actions;
+  final ValueChanged<ActionProposalRecord>? onApprove;
+  final ValueChanged<ActionProposalRecord> onReject;
+  final bool batchMode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
+            child: Row(
+              children: [
+                Text(
+                  batchMode ? '秘密命令箱' : '裁定收件箱',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const Spacer(),
+                Icon(
+                  batchMode ? Icons.inventory_2_outlined : Icons.gavel_outlined,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: actions.when(
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: Text(batchMode ? '等待各方提交命令' : '没有待处理行动'),
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.all(10),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final action = actionFromRecord(item);
+                    return Card(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withValues(alpha: 0.45),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              action.actionType,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              action.intent,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                TextButton(
+                                  onPressed: () => onReject(item),
+                                  child: const Text('拒绝'),
+                                ),
+                                const Spacer(),
+                                FilledButton.tonal(
+                                  onPressed: onApprove == null
+                                      ? null
+                                      : () => onApprove!(item),
+                                  child: Text(batchMode ? '等待统一结算' : '裁定'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) =>
+                  Center(child: Text(error.toString())),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+List<String> _nonEmptyLines(String value) {
+  return value
+      .split('\n')
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
+}
+
+Map<String, num> _parseResources(String value) {
+  final result = <String, num>{};
+  for (final line in _nonEmptyLines(value)) {
+    final separator = line.indexOf('=');
+    if (separator <= 0) continue;
+    final key = line.substring(0, separator).trim();
+    final amount = num.tryParse(line.substring(separator + 1).trim());
+    if (key.isNotEmpty && amount != null && amount >= 0) {
+      result[key] = amount;
+    }
+  }
+  return result;
+}
+
+String _runStatusLabel(SimulationRunStatus status) => switch (status) {
+  SimulationRunStatus.active => '进行中',
+  SimulationRunStatus.collecting => '收集命令',
+  SimulationRunStatus.adjudicating => '裁定中',
+  SimulationRunStatus.paused => '已暂停',
+  SimulationRunStatus.completed => '已完成',
+  SimulationRunStatus.cancelled => '已取消',
+};
+
+void _showError(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(error.toString()),
+      backgroundColor: Theme.of(context).colorScheme.error,
+    ),
+  );
+}

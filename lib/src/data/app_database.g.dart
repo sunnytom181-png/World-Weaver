@@ -1,0 +1,10096 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'app_database.dart';
+
+// ignore_for_file: type=lint
+class $ProjectRecordsTable extends ProjectRecords
+    with TableInfo<$ProjectRecordsTable, ProjectRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProjectRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _currentBranchIdMeta = const VerificationMeta(
+    'currentBranchId',
+  );
+  @override
+  late final GeneratedColumn<String> currentBranchId = GeneratedColumn<String>(
+    'current_branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _settingsJsonMeta = const VerificationMeta(
+    'settingsJson',
+  );
+  @override
+  late final GeneratedColumn<String> settingsJson = GeneratedColumn<String>(
+    'settings_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    description,
+    currentBranchId,
+    settingsJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'project_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProjectRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('current_branch_id')) {
+      context.handle(
+        _currentBranchIdMeta,
+        currentBranchId.isAcceptableOrUnknown(
+          data['current_branch_id']!,
+          _currentBranchIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currentBranchIdMeta);
+    }
+    if (data.containsKey('settings_json')) {
+      context.handle(
+        _settingsJsonMeta,
+        settingsJson.isAcceptableOrUnknown(
+          data['settings_json']!,
+          _settingsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_settingsJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProjectRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProjectRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      currentBranchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}current_branch_id'],
+      )!,
+      settingsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}settings_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProjectRecordsTable createAlias(String alias) {
+    return $ProjectRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
+  final String id;
+  final String name;
+  final String description;
+  final String currentBranchId;
+  final String settingsJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ProjectRecord({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.currentBranchId,
+    required this.settingsJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['description'] = Variable<String>(description);
+    map['current_branch_id'] = Variable<String>(currentBranchId);
+    map['settings_json'] = Variable<String>(settingsJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ProjectRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProjectRecordsCompanion(
+      id: Value(id),
+      name: Value(name),
+      description: Value(description),
+      currentBranchId: Value(currentBranchId),
+      settingsJson: Value(settingsJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ProjectRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProjectRecord(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      description: serializer.fromJson<String>(json['description']),
+      currentBranchId: serializer.fromJson<String>(json['currentBranchId']),
+      settingsJson: serializer.fromJson<String>(json['settingsJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'description': serializer.toJson<String>(description),
+      'currentBranchId': serializer.toJson<String>(currentBranchId),
+      'settingsJson': serializer.toJson<String>(settingsJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ProjectRecord copyWith({
+    String? id,
+    String? name,
+    String? description,
+    String? currentBranchId,
+    String? settingsJson,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => ProjectRecord(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    currentBranchId: currentBranchId ?? this.currentBranchId,
+    settingsJson: settingsJson ?? this.settingsJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ProjectRecord copyWithCompanion(ProjectRecordsCompanion data) {
+    return ProjectRecord(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      currentBranchId: data.currentBranchId.present
+          ? data.currentBranchId.value
+          : this.currentBranchId,
+      settingsJson: data.settingsJson.present
+          ? data.settingsJson.value
+          : this.settingsJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectRecord(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('currentBranchId: $currentBranchId, ')
+          ..write('settingsJson: $settingsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    description,
+    currentBranchId,
+    settingsJson,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProjectRecord &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.description == this.description &&
+          other.currentBranchId == this.currentBranchId &&
+          other.settingsJson == this.settingsJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ProjectRecordsCompanion extends UpdateCompanion<ProjectRecord> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> description;
+  final Value<String> currentBranchId;
+  final Value<String> settingsJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ProjectRecordsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.description = const Value.absent(),
+    this.currentBranchId = const Value.absent(),
+    this.settingsJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProjectRecordsCompanion.insert({
+    required String id,
+    required String name,
+    this.description = const Value.absent(),
+    required String currentBranchId,
+    required String settingsJson,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       currentBranchId = Value(currentBranchId),
+       settingsJson = Value(settingsJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<ProjectRecord> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? description,
+    Expression<String>? currentBranchId,
+    Expression<String>? settingsJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (description != null) 'description': description,
+      if (currentBranchId != null) 'current_branch_id': currentBranchId,
+      if (settingsJson != null) 'settings_json': settingsJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProjectRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? description,
+    Value<String>? currentBranchId,
+    Value<String>? settingsJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ProjectRecordsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      currentBranchId: currentBranchId ?? this.currentBranchId,
+      settingsJson: settingsJson ?? this.settingsJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (currentBranchId.present) {
+      map['current_branch_id'] = Variable<String>(currentBranchId.value);
+    }
+    if (settingsJson.present) {
+      map['settings_json'] = Variable<String>(settingsJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('currentBranchId: $currentBranchId, ')
+          ..write('settingsJson: $settingsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BranchRecordsTable extends BranchRecords
+    with TableInfo<$BranchRecordsTable, BranchRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BranchRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _parentBranchIdMeta = const VerificationMeta(
+    'parentBranchId',
+  );
+  @override
+  late final GeneratedColumn<String> parentBranchId = GeneratedColumn<String>(
+    'parent_branch_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _forkEventIdMeta = const VerificationMeta(
+    'forkEventId',
+  );
+  @override
+  late final GeneratedColumn<String> forkEventId = GeneratedColumn<String>(
+    'fork_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _forkSequenceMeta = const VerificationMeta(
+    'forkSequence',
+  );
+  @override
+  late final GeneratedColumn<int> forkSequence = GeneratedColumn<int>(
+    'fork_sequence',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    name,
+    parentBranchId,
+    forkEventId,
+    forkSequence,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'branch_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BranchRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('parent_branch_id')) {
+      context.handle(
+        _parentBranchIdMeta,
+        parentBranchId.isAcceptableOrUnknown(
+          data['parent_branch_id']!,
+          _parentBranchIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fork_event_id')) {
+      context.handle(
+        _forkEventIdMeta,
+        forkEventId.isAcceptableOrUnknown(
+          data['fork_event_id']!,
+          _forkEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fork_sequence')) {
+      context.handle(
+        _forkSequenceMeta,
+        forkSequence.isAcceptableOrUnknown(
+          data['fork_sequence']!,
+          _forkSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BranchRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BranchRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      parentBranchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_branch_id'],
+      ),
+      forkEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fork_event_id'],
+      ),
+      forkSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fork_sequence'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BranchRecordsTable createAlias(String alias) {
+    return $BranchRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class BranchRecord extends DataClass implements Insertable<BranchRecord> {
+  final String id;
+  final String projectId;
+  final String name;
+  final String? parentBranchId;
+  final String? forkEventId;
+  final int? forkSequence;
+  final DateTime createdAt;
+  const BranchRecord({
+    required this.id,
+    required this.projectId,
+    required this.name,
+    this.parentBranchId,
+    this.forkEventId,
+    this.forkSequence,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || parentBranchId != null) {
+      map['parent_branch_id'] = Variable<String>(parentBranchId);
+    }
+    if (!nullToAbsent || forkEventId != null) {
+      map['fork_event_id'] = Variable<String>(forkEventId);
+    }
+    if (!nullToAbsent || forkSequence != null) {
+      map['fork_sequence'] = Variable<int>(forkSequence);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  BranchRecordsCompanion toCompanion(bool nullToAbsent) {
+    return BranchRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      name: Value(name),
+      parentBranchId: parentBranchId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentBranchId),
+      forkEventId: forkEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(forkEventId),
+      forkSequence: forkSequence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(forkSequence),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory BranchRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BranchRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      name: serializer.fromJson<String>(json['name']),
+      parentBranchId: serializer.fromJson<String?>(json['parentBranchId']),
+      forkEventId: serializer.fromJson<String?>(json['forkEventId']),
+      forkSequence: serializer.fromJson<int?>(json['forkSequence']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'name': serializer.toJson<String>(name),
+      'parentBranchId': serializer.toJson<String?>(parentBranchId),
+      'forkEventId': serializer.toJson<String?>(forkEventId),
+      'forkSequence': serializer.toJson<int?>(forkSequence),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  BranchRecord copyWith({
+    String? id,
+    String? projectId,
+    String? name,
+    Value<String?> parentBranchId = const Value.absent(),
+    Value<String?> forkEventId = const Value.absent(),
+    Value<int?> forkSequence = const Value.absent(),
+    DateTime? createdAt,
+  }) => BranchRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    name: name ?? this.name,
+    parentBranchId: parentBranchId.present
+        ? parentBranchId.value
+        : this.parentBranchId,
+    forkEventId: forkEventId.present ? forkEventId.value : this.forkEventId,
+    forkSequence: forkSequence.present ? forkSequence.value : this.forkSequence,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  BranchRecord copyWithCompanion(BranchRecordsCompanion data) {
+    return BranchRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      name: data.name.present ? data.name.value : this.name,
+      parentBranchId: data.parentBranchId.present
+          ? data.parentBranchId.value
+          : this.parentBranchId,
+      forkEventId: data.forkEventId.present
+          ? data.forkEventId.value
+          : this.forkEventId,
+      forkSequence: data.forkSequence.present
+          ? data.forkSequence.value
+          : this.forkSequence,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BranchRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('name: $name, ')
+          ..write('parentBranchId: $parentBranchId, ')
+          ..write('forkEventId: $forkEventId, ')
+          ..write('forkSequence: $forkSequence, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    name,
+    parentBranchId,
+    forkEventId,
+    forkSequence,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BranchRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.name == this.name &&
+          other.parentBranchId == this.parentBranchId &&
+          other.forkEventId == this.forkEventId &&
+          other.forkSequence == this.forkSequence &&
+          other.createdAt == this.createdAt);
+}
+
+class BranchRecordsCompanion extends UpdateCompanion<BranchRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> name;
+  final Value<String?> parentBranchId;
+  final Value<String?> forkEventId;
+  final Value<int?> forkSequence;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const BranchRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.parentBranchId = const Value.absent(),
+    this.forkEventId = const Value.absent(),
+    this.forkSequence = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BranchRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String name,
+    this.parentBranchId = const Value.absent(),
+    this.forkEventId = const Value.absent(),
+    this.forkSequence = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<BranchRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? name,
+    Expression<String>? parentBranchId,
+    Expression<String>? forkEventId,
+    Expression<int>? forkSequence,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (name != null) 'name': name,
+      if (parentBranchId != null) 'parent_branch_id': parentBranchId,
+      if (forkEventId != null) 'fork_event_id': forkEventId,
+      if (forkSequence != null) 'fork_sequence': forkSequence,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BranchRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? name,
+    Value<String?>? parentBranchId,
+    Value<String?>? forkEventId,
+    Value<int?>? forkSequence,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return BranchRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      name: name ?? this.name,
+      parentBranchId: parentBranchId ?? this.parentBranchId,
+      forkEventId: forkEventId ?? this.forkEventId,
+      forkSequence: forkSequence ?? this.forkSequence,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (parentBranchId.present) {
+      map['parent_branch_id'] = Variable<String>(parentBranchId.value);
+    }
+    if (forkEventId.present) {
+      map['fork_event_id'] = Variable<String>(forkEventId.value);
+    }
+    if (forkSequence.present) {
+      map['fork_sequence'] = Variable<int>(forkSequence.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BranchRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('name: $name, ')
+          ..write('parentBranchId: $parentBranchId, ')
+          ..write('forkEventId: $forkEventId, ')
+          ..write('forkSequence: $forkSequence, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CanonDocumentRecordsTable extends CanonDocumentRecords
+    with TableInfo<$CanonDocumentRecordsTable, CanonDocumentRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CanonDocumentRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    title,
+    body,
+    status,
+    sortOrder,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'canon_document_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CanonDocumentRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CanonDocumentRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CanonDocumentRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CanonDocumentRecordsTable createAlias(String alias) {
+    return $CanonDocumentRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class CanonDocumentRecord extends DataClass
+    implements Insertable<CanonDocumentRecord> {
+  final String id;
+  final String projectId;
+  final String title;
+  final String body;
+  final String status;
+  final int sortOrder;
+  final DateTime updatedAt;
+  const CanonDocumentRecord({
+    required this.id,
+    required this.projectId,
+    required this.title,
+    required this.body,
+    required this.status,
+    required this.sortOrder,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    map['status'] = Variable<String>(status);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  CanonDocumentRecordsCompanion toCompanion(bool nullToAbsent) {
+    return CanonDocumentRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      title: Value(title),
+      body: Value(body),
+      status: Value(status),
+      sortOrder: Value(sortOrder),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CanonDocumentRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CanonDocumentRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      status: serializer.fromJson<String>(json['status']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'status': serializer.toJson<String>(status),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  CanonDocumentRecord copyWith({
+    String? id,
+    String? projectId,
+    String? title,
+    String? body,
+    String? status,
+    int? sortOrder,
+    DateTime? updatedAt,
+  }) => CanonDocumentRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    status: status ?? this.status,
+    sortOrder: sortOrder ?? this.sortOrder,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CanonDocumentRecord copyWithCompanion(CanonDocumentRecordsCompanion data) {
+    return CanonDocumentRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      status: data.status.present ? data.status.value : this.status,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CanonDocumentRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('status: $status, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, projectId, title, body, status, sortOrder, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CanonDocumentRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.status == this.status &&
+          other.sortOrder == this.sortOrder &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CanonDocumentRecordsCompanion
+    extends UpdateCompanion<CanonDocumentRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<String> status;
+  final Value<int> sortOrder;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const CanonDocumentRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.status = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CanonDocumentRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String title,
+    this.body = const Value.absent(),
+    required String status,
+    this.sortOrder = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       title = Value(title),
+       status = Value(status),
+       updatedAt = Value(updatedAt);
+  static Insertable<CanonDocumentRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? status,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (status != null) 'status': status,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CanonDocumentRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? title,
+    Value<String>? body,
+    Value<String>? status,
+    Value<int>? sortOrder,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CanonDocumentRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      status: status ?? this.status,
+      sortOrder: sortOrder ?? this.sortOrder,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CanonDocumentRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('status: $status, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EntityTypeRecordsTable extends EntityTypeRecords
+    with TableInfo<$EntityTypeRecordsTable, EntityTypeRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EntityTypeRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('category'),
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _fieldsJsonMeta = const VerificationMeta(
+    'fieldsJson',
+  );
+  @override
+  late final GeneratedColumn<String> fieldsJson = GeneratedColumn<String>(
+    'fields_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    name,
+    icon,
+    description,
+    fieldsJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'entity_type_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EntityTypeRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fields_json')) {
+      context.handle(
+        _fieldsJsonMeta,
+        fieldsJson.isAcceptableOrUnknown(data['fields_json']!, _fieldsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fieldsJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EntityTypeRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EntityTypeRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      fieldsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fields_json'],
+      )!,
+    );
+  }
+
+  @override
+  $EntityTypeRecordsTable createAlias(String alias) {
+    return $EntityTypeRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class EntityTypeRecord extends DataClass
+    implements Insertable<EntityTypeRecord> {
+  final String id;
+  final String projectId;
+  final String name;
+  final String icon;
+  final String description;
+  final String fieldsJson;
+  const EntityTypeRecord({
+    required this.id,
+    required this.projectId,
+    required this.name,
+    required this.icon,
+    required this.description,
+    required this.fieldsJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['name'] = Variable<String>(name);
+    map['icon'] = Variable<String>(icon);
+    map['description'] = Variable<String>(description);
+    map['fields_json'] = Variable<String>(fieldsJson);
+    return map;
+  }
+
+  EntityTypeRecordsCompanion toCompanion(bool nullToAbsent) {
+    return EntityTypeRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      name: Value(name),
+      icon: Value(icon),
+      description: Value(description),
+      fieldsJson: Value(fieldsJson),
+    );
+  }
+
+  factory EntityTypeRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EntityTypeRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      name: serializer.fromJson<String>(json['name']),
+      icon: serializer.fromJson<String>(json['icon']),
+      description: serializer.fromJson<String>(json['description']),
+      fieldsJson: serializer.fromJson<String>(json['fieldsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'name': serializer.toJson<String>(name),
+      'icon': serializer.toJson<String>(icon),
+      'description': serializer.toJson<String>(description),
+      'fieldsJson': serializer.toJson<String>(fieldsJson),
+    };
+  }
+
+  EntityTypeRecord copyWith({
+    String? id,
+    String? projectId,
+    String? name,
+    String? icon,
+    String? description,
+    String? fieldsJson,
+  }) => EntityTypeRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    name: name ?? this.name,
+    icon: icon ?? this.icon,
+    description: description ?? this.description,
+    fieldsJson: fieldsJson ?? this.fieldsJson,
+  );
+  EntityTypeRecord copyWithCompanion(EntityTypeRecordsCompanion data) {
+    return EntityTypeRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      name: data.name.present ? data.name.value : this.name,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      fieldsJson: data.fieldsJson.present
+          ? data.fieldsJson.value
+          : this.fieldsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntityTypeRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('name: $name, ')
+          ..write('icon: $icon, ')
+          ..write('description: $description, ')
+          ..write('fieldsJson: $fieldsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, projectId, name, icon, description, fieldsJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EntityTypeRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.name == this.name &&
+          other.icon == this.icon &&
+          other.description == this.description &&
+          other.fieldsJson == this.fieldsJson);
+}
+
+class EntityTypeRecordsCompanion extends UpdateCompanion<EntityTypeRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> name;
+  final Value<String> icon;
+  final Value<String> description;
+  final Value<String> fieldsJson;
+  final Value<int> rowid;
+  const EntityTypeRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.description = const Value.absent(),
+    this.fieldsJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EntityTypeRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String name,
+    this.icon = const Value.absent(),
+    this.description = const Value.absent(),
+    required String fieldsJson,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       name = Value(name),
+       fieldsJson = Value(fieldsJson);
+  static Insertable<EntityTypeRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? name,
+    Expression<String>? icon,
+    Expression<String>? description,
+    Expression<String>? fieldsJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (name != null) 'name': name,
+      if (icon != null) 'icon': icon,
+      if (description != null) 'description': description,
+      if (fieldsJson != null) 'fields_json': fieldsJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EntityTypeRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? name,
+    Value<String>? icon,
+    Value<String>? description,
+    Value<String>? fieldsJson,
+    Value<int>? rowid,
+  }) {
+    return EntityTypeRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      name: name ?? this.name,
+      icon: icon ?? this.icon,
+      description: description ?? this.description,
+      fieldsJson: fieldsJson ?? this.fieldsJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (fieldsJson.present) {
+      map['fields_json'] = Variable<String>(fieldsJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntityTypeRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('name: $name, ')
+          ..write('icon: $icon, ')
+          ..write('description: $description, ')
+          ..write('fieldsJson: $fieldsJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WorldEntityRecordsTable extends WorldEntityRecords
+    with TableInfo<$WorldEntityRecordsTable, WorldEntityRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WorldEntityRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeIdMeta = const VerificationMeta('typeId');
+  @override
+  late final GeneratedColumn<String> typeId = GeneratedColumn<String>(
+    'type_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _valuesJsonMeta = const VerificationMeta(
+    'valuesJson',
+  );
+  @override
+  late final GeneratedColumn<String> valuesJson = GeneratedColumn<String>(
+    'values_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tagsJsonMeta = const VerificationMeta(
+    'tagsJson',
+  );
+  @override
+  late final GeneratedColumn<String> tagsJson = GeneratedColumn<String>(
+    'tags_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seatJsonMeta = const VerificationMeta(
+    'seatJson',
+  );
+  @override
+  late final GeneratedColumn<String> seatJson = GeneratedColumn<String>(
+    'seat_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    typeId,
+    name,
+    summary,
+    valuesJson,
+    tagsJson,
+    seatJson,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'world_entity_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WorldEntityRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('type_id')) {
+      context.handle(
+        _typeIdMeta,
+        typeId.isAcceptableOrUnknown(data['type_id']!, _typeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
+    if (data.containsKey('values_json')) {
+      context.handle(
+        _valuesJsonMeta,
+        valuesJson.isAcceptableOrUnknown(data['values_json']!, _valuesJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valuesJsonMeta);
+    }
+    if (data.containsKey('tags_json')) {
+      context.handle(
+        _tagsJsonMeta,
+        tagsJson.isAcceptableOrUnknown(data['tags_json']!, _tagsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tagsJsonMeta);
+    }
+    if (data.containsKey('seat_json')) {
+      context.handle(
+        _seatJsonMeta,
+        seatJson.isAcceptableOrUnknown(data['seat_json']!, _seatJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seatJsonMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WorldEntityRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WorldEntityRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      typeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      )!,
+      valuesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}values_json'],
+      )!,
+      tagsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tags_json'],
+      )!,
+      seatJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}seat_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WorldEntityRecordsTable createAlias(String alias) {
+    return $WorldEntityRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class WorldEntityRecord extends DataClass
+    implements Insertable<WorldEntityRecord> {
+  final String id;
+  final String projectId;
+  final String typeId;
+  final String name;
+  final String summary;
+  final String valuesJson;
+  final String tagsJson;
+  final String seatJson;
+  final DateTime updatedAt;
+  const WorldEntityRecord({
+    required this.id,
+    required this.projectId,
+    required this.typeId,
+    required this.name,
+    required this.summary,
+    required this.valuesJson,
+    required this.tagsJson,
+    required this.seatJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['type_id'] = Variable<String>(typeId);
+    map['name'] = Variable<String>(name);
+    map['summary'] = Variable<String>(summary);
+    map['values_json'] = Variable<String>(valuesJson);
+    map['tags_json'] = Variable<String>(tagsJson);
+    map['seat_json'] = Variable<String>(seatJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  WorldEntityRecordsCompanion toCompanion(bool nullToAbsent) {
+    return WorldEntityRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      typeId: Value(typeId),
+      name: Value(name),
+      summary: Value(summary),
+      valuesJson: Value(valuesJson),
+      tagsJson: Value(tagsJson),
+      seatJson: Value(seatJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory WorldEntityRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WorldEntityRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      typeId: serializer.fromJson<String>(json['typeId']),
+      name: serializer.fromJson<String>(json['name']),
+      summary: serializer.fromJson<String>(json['summary']),
+      valuesJson: serializer.fromJson<String>(json['valuesJson']),
+      tagsJson: serializer.fromJson<String>(json['tagsJson']),
+      seatJson: serializer.fromJson<String>(json['seatJson']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'typeId': serializer.toJson<String>(typeId),
+      'name': serializer.toJson<String>(name),
+      'summary': serializer.toJson<String>(summary),
+      'valuesJson': serializer.toJson<String>(valuesJson),
+      'tagsJson': serializer.toJson<String>(tagsJson),
+      'seatJson': serializer.toJson<String>(seatJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  WorldEntityRecord copyWith({
+    String? id,
+    String? projectId,
+    String? typeId,
+    String? name,
+    String? summary,
+    String? valuesJson,
+    String? tagsJson,
+    String? seatJson,
+    DateTime? updatedAt,
+  }) => WorldEntityRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    typeId: typeId ?? this.typeId,
+    name: name ?? this.name,
+    summary: summary ?? this.summary,
+    valuesJson: valuesJson ?? this.valuesJson,
+    tagsJson: tagsJson ?? this.tagsJson,
+    seatJson: seatJson ?? this.seatJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  WorldEntityRecord copyWithCompanion(WorldEntityRecordsCompanion data) {
+    return WorldEntityRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      typeId: data.typeId.present ? data.typeId.value : this.typeId,
+      name: data.name.present ? data.name.value : this.name,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      valuesJson: data.valuesJson.present
+          ? data.valuesJson.value
+          : this.valuesJson,
+      tagsJson: data.tagsJson.present ? data.tagsJson.value : this.tagsJson,
+      seatJson: data.seatJson.present ? data.seatJson.value : this.seatJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorldEntityRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('typeId: $typeId, ')
+          ..write('name: $name, ')
+          ..write('summary: $summary, ')
+          ..write('valuesJson: $valuesJson, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('seatJson: $seatJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    typeId,
+    name,
+    summary,
+    valuesJson,
+    tagsJson,
+    seatJson,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WorldEntityRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.typeId == this.typeId &&
+          other.name == this.name &&
+          other.summary == this.summary &&
+          other.valuesJson == this.valuesJson &&
+          other.tagsJson == this.tagsJson &&
+          other.seatJson == this.seatJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> typeId;
+  final Value<String> name;
+  final Value<String> summary;
+  final Value<String> valuesJson;
+  final Value<String> tagsJson;
+  final Value<String> seatJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const WorldEntityRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.typeId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.valuesJson = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.seatJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorldEntityRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String typeId,
+    required String name,
+    this.summary = const Value.absent(),
+    required String valuesJson,
+    required String tagsJson,
+    required String seatJson,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       typeId = Value(typeId),
+       name = Value(name),
+       valuesJson = Value(valuesJson),
+       tagsJson = Value(tagsJson),
+       seatJson = Value(seatJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<WorldEntityRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? typeId,
+    Expression<String>? name,
+    Expression<String>? summary,
+    Expression<String>? valuesJson,
+    Expression<String>? tagsJson,
+    Expression<String>? seatJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (typeId != null) 'type_id': typeId,
+      if (name != null) 'name': name,
+      if (summary != null) 'summary': summary,
+      if (valuesJson != null) 'values_json': valuesJson,
+      if (tagsJson != null) 'tags_json': tagsJson,
+      if (seatJson != null) 'seat_json': seatJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorldEntityRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? typeId,
+    Value<String>? name,
+    Value<String>? summary,
+    Value<String>? valuesJson,
+    Value<String>? tagsJson,
+    Value<String>? seatJson,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return WorldEntityRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      typeId: typeId ?? this.typeId,
+      name: name ?? this.name,
+      summary: summary ?? this.summary,
+      valuesJson: valuesJson ?? this.valuesJson,
+      tagsJson: tagsJson ?? this.tagsJson,
+      seatJson: seatJson ?? this.seatJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (typeId.present) {
+      map['type_id'] = Variable<String>(typeId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (valuesJson.present) {
+      map['values_json'] = Variable<String>(valuesJson.value);
+    }
+    if (tagsJson.present) {
+      map['tags_json'] = Variable<String>(tagsJson.value);
+    }
+    if (seatJson.present) {
+      map['seat_json'] = Variable<String>(seatJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorldEntityRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('typeId: $typeId, ')
+          ..write('name: $name, ')
+          ..write('summary: $summary, ')
+          ..write('valuesJson: $valuesJson, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('seatJson: $seatJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RelationRecordsTable extends RelationRecords
+    with TableInfo<$RelationRecordsTable, RelationRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RelationRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valuesJsonMeta = const VerificationMeta(
+    'valuesJson',
+  );
+  @override
+  late final GeneratedColumn<String> valuesJson = GeneratedColumn<String>(
+    'values_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    sourceId,
+    targetId,
+    type,
+    valuesJson,
+    visibility,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'relation_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RelationRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('values_json')) {
+      context.handle(
+        _valuesJsonMeta,
+        valuesJson.isAcceptableOrUnknown(data['values_json']!, _valuesJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valuesJsonMeta);
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visibilityMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RelationRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RelationRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      valuesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}values_json'],
+      )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+    );
+  }
+
+  @override
+  $RelationRecordsTable createAlias(String alias) {
+    return $RelationRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class RelationRecord extends DataClass implements Insertable<RelationRecord> {
+  final String id;
+  final String projectId;
+  final String sourceId;
+  final String targetId;
+  final String type;
+  final String valuesJson;
+  final String visibility;
+  const RelationRecord({
+    required this.id,
+    required this.projectId,
+    required this.sourceId,
+    required this.targetId,
+    required this.type,
+    required this.valuesJson,
+    required this.visibility,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['source_id'] = Variable<String>(sourceId);
+    map['target_id'] = Variable<String>(targetId);
+    map['type'] = Variable<String>(type);
+    map['values_json'] = Variable<String>(valuesJson);
+    map['visibility'] = Variable<String>(visibility);
+    return map;
+  }
+
+  RelationRecordsCompanion toCompanion(bool nullToAbsent) {
+    return RelationRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      sourceId: Value(sourceId),
+      targetId: Value(targetId),
+      type: Value(type),
+      valuesJson: Value(valuesJson),
+      visibility: Value(visibility),
+    );
+  }
+
+  factory RelationRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RelationRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      type: serializer.fromJson<String>(json['type']),
+      valuesJson: serializer.fromJson<String>(json['valuesJson']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'targetId': serializer.toJson<String>(targetId),
+      'type': serializer.toJson<String>(type),
+      'valuesJson': serializer.toJson<String>(valuesJson),
+      'visibility': serializer.toJson<String>(visibility),
+    };
+  }
+
+  RelationRecord copyWith({
+    String? id,
+    String? projectId,
+    String? sourceId,
+    String? targetId,
+    String? type,
+    String? valuesJson,
+    String? visibility,
+  }) => RelationRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    sourceId: sourceId ?? this.sourceId,
+    targetId: targetId ?? this.targetId,
+    type: type ?? this.type,
+    valuesJson: valuesJson ?? this.valuesJson,
+    visibility: visibility ?? this.visibility,
+  );
+  RelationRecord copyWithCompanion(RelationRecordsCompanion data) {
+    return RelationRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      type: data.type.present ? data.type.value : this.type,
+      valuesJson: data.valuesJson.present
+          ? data.valuesJson.value
+          : this.valuesJson,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RelationRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('targetId: $targetId, ')
+          ..write('type: $type, ')
+          ..write('valuesJson: $valuesJson, ')
+          ..write('visibility: $visibility')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    sourceId,
+    targetId,
+    type,
+    valuesJson,
+    visibility,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RelationRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.sourceId == this.sourceId &&
+          other.targetId == this.targetId &&
+          other.type == this.type &&
+          other.valuesJson == this.valuesJson &&
+          other.visibility == this.visibility);
+}
+
+class RelationRecordsCompanion extends UpdateCompanion<RelationRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> sourceId;
+  final Value<String> targetId;
+  final Value<String> type;
+  final Value<String> valuesJson;
+  final Value<String> visibility;
+  final Value<int> rowid;
+  const RelationRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.valuesJson = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RelationRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String sourceId,
+    required String targetId,
+    required String type,
+    required String valuesJson,
+    required String visibility,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       sourceId = Value(sourceId),
+       targetId = Value(targetId),
+       type = Value(type),
+       valuesJson = Value(valuesJson),
+       visibility = Value(visibility);
+  static Insertable<RelationRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? sourceId,
+    Expression<String>? targetId,
+    Expression<String>? type,
+    Expression<String>? valuesJson,
+    Expression<String>? visibility,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (sourceId != null) 'source_id': sourceId,
+      if (targetId != null) 'target_id': targetId,
+      if (type != null) 'type': type,
+      if (valuesJson != null) 'values_json': valuesJson,
+      if (visibility != null) 'visibility': visibility,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RelationRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? sourceId,
+    Value<String>? targetId,
+    Value<String>? type,
+    Value<String>? valuesJson,
+    Value<String>? visibility,
+    Value<int>? rowid,
+  }) {
+    return RelationRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      sourceId: sourceId ?? this.sourceId,
+      targetId: targetId ?? this.targetId,
+      type: type ?? this.type,
+      valuesJson: valuesJson ?? this.valuesJson,
+      visibility: visibility ?? this.visibility,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (valuesJson.present) {
+      map['values_json'] = Variable<String>(valuesJson.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RelationRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('targetId: $targetId, ')
+          ..write('type: $type, ')
+          ..write('valuesJson: $valuesJson, ')
+          ..write('visibility: $visibility, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RuleRecordsTable extends RuleRecords
+    with TableInfo<$RuleRecordsTable, RuleRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RuleRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _definitionJsonMeta = const VerificationMeta(
+    'definitionJson',
+  );
+  @override
+  late final GeneratedColumn<String> definitionJson = GeneratedColumn<String>(
+    'definition_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    name,
+    definitionJson,
+    enabled,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'rule_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RuleRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('definition_json')) {
+      context.handle(
+        _definitionJsonMeta,
+        definitionJson.isAcceptableOrUnknown(
+          data['definition_json']!,
+          _definitionJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_definitionJsonMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RuleRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RuleRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      definitionJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}definition_json'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RuleRecordsTable createAlias(String alias) {
+    return $RuleRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class RuleRecord extends DataClass implements Insertable<RuleRecord> {
+  final String id;
+  final String projectId;
+  final String name;
+  final String definitionJson;
+  final bool enabled;
+  final DateTime updatedAt;
+  const RuleRecord({
+    required this.id,
+    required this.projectId,
+    required this.name,
+    required this.definitionJson,
+    required this.enabled,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['name'] = Variable<String>(name);
+    map['definition_json'] = Variable<String>(definitionJson);
+    map['enabled'] = Variable<bool>(enabled);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  RuleRecordsCompanion toCompanion(bool nullToAbsent) {
+    return RuleRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      name: Value(name),
+      definitionJson: Value(definitionJson),
+      enabled: Value(enabled),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory RuleRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RuleRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      name: serializer.fromJson<String>(json['name']),
+      definitionJson: serializer.fromJson<String>(json['definitionJson']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'name': serializer.toJson<String>(name),
+      'definitionJson': serializer.toJson<String>(definitionJson),
+      'enabled': serializer.toJson<bool>(enabled),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  RuleRecord copyWith({
+    String? id,
+    String? projectId,
+    String? name,
+    String? definitionJson,
+    bool? enabled,
+    DateTime? updatedAt,
+  }) => RuleRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    name: name ?? this.name,
+    definitionJson: definitionJson ?? this.definitionJson,
+    enabled: enabled ?? this.enabled,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  RuleRecord copyWithCompanion(RuleRecordsCompanion data) {
+    return RuleRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      name: data.name.present ? data.name.value : this.name,
+      definitionJson: data.definitionJson.present
+          ? data.definitionJson.value
+          : this.definitionJson,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RuleRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('name: $name, ')
+          ..write('definitionJson: $definitionJson, ')
+          ..write('enabled: $enabled, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, projectId, name, definitionJson, enabled, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RuleRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.name == this.name &&
+          other.definitionJson == this.definitionJson &&
+          other.enabled == this.enabled &&
+          other.updatedAt == this.updatedAt);
+}
+
+class RuleRecordsCompanion extends UpdateCompanion<RuleRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> name;
+  final Value<String> definitionJson;
+  final Value<bool> enabled;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const RuleRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.definitionJson = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RuleRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String name,
+    required String definitionJson,
+    this.enabled = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       name = Value(name),
+       definitionJson = Value(definitionJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<RuleRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? name,
+    Expression<String>? definitionJson,
+    Expression<bool>? enabled,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (name != null) 'name': name,
+      if (definitionJson != null) 'definition_json': definitionJson,
+      if (enabled != null) 'enabled': enabled,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RuleRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? name,
+    Value<String>? definitionJson,
+    Value<bool>? enabled,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return RuleRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      name: name ?? this.name,
+      definitionJson: definitionJson ?? this.definitionJson,
+      enabled: enabled ?? this.enabled,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (definitionJson.present) {
+      map['definition_json'] = Variable<String>(definitionJson.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RuleRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('name: $name, ')
+          ..write('definitionJson: $definitionJson, ')
+          ..write('enabled: $enabled, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SimulationRunRecordsTable extends SimulationRunRecords
+    with TableInfo<$SimulationRunRecordsTable, SimulationRunRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SimulationRunRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scaleMeta = const VerificationMeta('scale');
+  @override
+  late final GeneratedColumn<String> scale = GeneratedColumn<String>(
+    'scale',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _participantIdsJsonMeta =
+      const VerificationMeta('participantIdsJson');
+  @override
+  late final GeneratedColumn<String> participantIdsJson =
+      GeneratedColumn<String>(
+        'participant_ids_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _locationIdMeta = const VerificationMeta(
+    'locationId',
+  );
+  @override
+  late final GeneratedColumn<String> locationId = GeneratedColumn<String>(
+    'location_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkedEventIdMeta = const VerificationMeta(
+    'linkedEventId',
+  );
+  @override
+  late final GeneratedColumn<String> linkedEventId = GeneratedColumn<String>(
+    'linked_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeUnitMeta = const VerificationMeta(
+    'timeUnit',
+  );
+  @override
+  late final GeneratedColumn<String> timeUnit = GeneratedColumn<String>(
+    'time_unit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stepLimitMeta = const VerificationMeta(
+    'stepLimit',
+  );
+  @override
+  late final GeneratedColumn<int> stepLimit = GeneratedColumn<int>(
+    'step_limit',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currentStepMeta = const VerificationMeta(
+    'currentStep',
+  );
+  @override
+  late final GeneratedColumn<int> currentStep = GeneratedColumn<int>(
+    'current_step',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    scale,
+    title,
+    status,
+    participantIdsJson,
+    locationId,
+    linkedEventId,
+    timeUnit,
+    stepLimit,
+    currentStep,
+    createdAt,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'simulation_run_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SimulationRunRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('scale')) {
+      context.handle(
+        _scaleMeta,
+        scale.isAcceptableOrUnknown(data['scale']!, _scaleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scaleMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('participant_ids_json')) {
+      context.handle(
+        _participantIdsJsonMeta,
+        participantIdsJson.isAcceptableOrUnknown(
+          data['participant_ids_json']!,
+          _participantIdsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_participantIdsJsonMeta);
+    }
+    if (data.containsKey('location_id')) {
+      context.handle(
+        _locationIdMeta,
+        locationId.isAcceptableOrUnknown(data['location_id']!, _locationIdMeta),
+      );
+    }
+    if (data.containsKey('linked_event_id')) {
+      context.handle(
+        _linkedEventIdMeta,
+        linkedEventId.isAcceptableOrUnknown(
+          data['linked_event_id']!,
+          _linkedEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('time_unit')) {
+      context.handle(
+        _timeUnitMeta,
+        timeUnit.isAcceptableOrUnknown(data['time_unit']!, _timeUnitMeta),
+      );
+    }
+    if (data.containsKey('step_limit')) {
+      context.handle(
+        _stepLimitMeta,
+        stepLimit.isAcceptableOrUnknown(data['step_limit']!, _stepLimitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stepLimitMeta);
+    }
+    if (data.containsKey('current_step')) {
+      context.handle(
+        _currentStepMeta,
+        currentStep.isAcceptableOrUnknown(
+          data['current_step']!,
+          _currentStepMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SimulationRunRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SimulationRunRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      scale: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scale'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      participantIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}participant_ids_json'],
+      )!,
+      locationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location_id'],
+      ),
+      linkedEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_event_id'],
+      ),
+      timeUnit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_unit'],
+      ),
+      stepLimit: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}step_limit'],
+      )!,
+      currentStep: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}current_step'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $SimulationRunRecordsTable createAlias(String alias) {
+    return $SimulationRunRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SimulationRunRecord extends DataClass
+    implements Insertable<SimulationRunRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String scale;
+  final String title;
+  final String status;
+  final String participantIdsJson;
+  final String? locationId;
+  final String? linkedEventId;
+  final String? timeUnit;
+  final int stepLimit;
+  final int currentStep;
+  final DateTime createdAt;
+  final DateTime? completedAt;
+  const SimulationRunRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.scale,
+    required this.title,
+    required this.status,
+    required this.participantIdsJson,
+    this.locationId,
+    this.linkedEventId,
+    this.timeUnit,
+    required this.stepLimit,
+    required this.currentStep,
+    required this.createdAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    map['scale'] = Variable<String>(scale);
+    map['title'] = Variable<String>(title);
+    map['status'] = Variable<String>(status);
+    map['participant_ids_json'] = Variable<String>(participantIdsJson);
+    if (!nullToAbsent || locationId != null) {
+      map['location_id'] = Variable<String>(locationId);
+    }
+    if (!nullToAbsent || linkedEventId != null) {
+      map['linked_event_id'] = Variable<String>(linkedEventId);
+    }
+    if (!nullToAbsent || timeUnit != null) {
+      map['time_unit'] = Variable<String>(timeUnit);
+    }
+    map['step_limit'] = Variable<int>(stepLimit);
+    map['current_step'] = Variable<int>(currentStep);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  SimulationRunRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SimulationRunRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      scale: Value(scale),
+      title: Value(title),
+      status: Value(status),
+      participantIdsJson: Value(participantIdsJson),
+      locationId: locationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(locationId),
+      linkedEventId: linkedEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedEventId),
+      timeUnit: timeUnit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeUnit),
+      stepLimit: Value(stepLimit),
+      currentStep: Value(currentStep),
+      createdAt: Value(createdAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory SimulationRunRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SimulationRunRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      scale: serializer.fromJson<String>(json['scale']),
+      title: serializer.fromJson<String>(json['title']),
+      status: serializer.fromJson<String>(json['status']),
+      participantIdsJson: serializer.fromJson<String>(
+        json['participantIdsJson'],
+      ),
+      locationId: serializer.fromJson<String?>(json['locationId']),
+      linkedEventId: serializer.fromJson<String?>(json['linkedEventId']),
+      timeUnit: serializer.fromJson<String?>(json['timeUnit']),
+      stepLimit: serializer.fromJson<int>(json['stepLimit']),
+      currentStep: serializer.fromJson<int>(json['currentStep']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'scale': serializer.toJson<String>(scale),
+      'title': serializer.toJson<String>(title),
+      'status': serializer.toJson<String>(status),
+      'participantIdsJson': serializer.toJson<String>(participantIdsJson),
+      'locationId': serializer.toJson<String?>(locationId),
+      'linkedEventId': serializer.toJson<String?>(linkedEventId),
+      'timeUnit': serializer.toJson<String?>(timeUnit),
+      'stepLimit': serializer.toJson<int>(stepLimit),
+      'currentStep': serializer.toJson<int>(currentStep),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  SimulationRunRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    String? scale,
+    String? title,
+    String? status,
+    String? participantIdsJson,
+    Value<String?> locationId = const Value.absent(),
+    Value<String?> linkedEventId = const Value.absent(),
+    Value<String?> timeUnit = const Value.absent(),
+    int? stepLimit,
+    int? currentStep,
+    DateTime? createdAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => SimulationRunRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    scale: scale ?? this.scale,
+    title: title ?? this.title,
+    status: status ?? this.status,
+    participantIdsJson: participantIdsJson ?? this.participantIdsJson,
+    locationId: locationId.present ? locationId.value : this.locationId,
+    linkedEventId: linkedEventId.present
+        ? linkedEventId.value
+        : this.linkedEventId,
+    timeUnit: timeUnit.present ? timeUnit.value : this.timeUnit,
+    stepLimit: stepLimit ?? this.stepLimit,
+    currentStep: currentStep ?? this.currentStep,
+    createdAt: createdAt ?? this.createdAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  SimulationRunRecord copyWithCompanion(SimulationRunRecordsCompanion data) {
+    return SimulationRunRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      scale: data.scale.present ? data.scale.value : this.scale,
+      title: data.title.present ? data.title.value : this.title,
+      status: data.status.present ? data.status.value : this.status,
+      participantIdsJson: data.participantIdsJson.present
+          ? data.participantIdsJson.value
+          : this.participantIdsJson,
+      locationId: data.locationId.present
+          ? data.locationId.value
+          : this.locationId,
+      linkedEventId: data.linkedEventId.present
+          ? data.linkedEventId.value
+          : this.linkedEventId,
+      timeUnit: data.timeUnit.present ? data.timeUnit.value : this.timeUnit,
+      stepLimit: data.stepLimit.present ? data.stepLimit.value : this.stepLimit,
+      currentStep: data.currentStep.present
+          ? data.currentStep.value
+          : this.currentStep,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SimulationRunRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('scale: $scale, ')
+          ..write('title: $title, ')
+          ..write('status: $status, ')
+          ..write('participantIdsJson: $participantIdsJson, ')
+          ..write('locationId: $locationId, ')
+          ..write('linkedEventId: $linkedEventId, ')
+          ..write('timeUnit: $timeUnit, ')
+          ..write('stepLimit: $stepLimit, ')
+          ..write('currentStep: $currentStep, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    scale,
+    title,
+    status,
+    participantIdsJson,
+    locationId,
+    linkedEventId,
+    timeUnit,
+    stepLimit,
+    currentStep,
+    createdAt,
+    completedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SimulationRunRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.scale == this.scale &&
+          other.title == this.title &&
+          other.status == this.status &&
+          other.participantIdsJson == this.participantIdsJson &&
+          other.locationId == this.locationId &&
+          other.linkedEventId == this.linkedEventId &&
+          other.timeUnit == this.timeUnit &&
+          other.stepLimit == this.stepLimit &&
+          other.currentStep == this.currentStep &&
+          other.createdAt == this.createdAt &&
+          other.completedAt == this.completedAt);
+}
+
+class SimulationRunRecordsCompanion
+    extends UpdateCompanion<SimulationRunRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String> scale;
+  final Value<String> title;
+  final Value<String> status;
+  final Value<String> participantIdsJson;
+  final Value<String?> locationId;
+  final Value<String?> linkedEventId;
+  final Value<String?> timeUnit;
+  final Value<int> stepLimit;
+  final Value<int> currentStep;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> completedAt;
+  final Value<int> rowid;
+  const SimulationRunRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.scale = const Value.absent(),
+    this.title = const Value.absent(),
+    this.status = const Value.absent(),
+    this.participantIdsJson = const Value.absent(),
+    this.locationId = const Value.absent(),
+    this.linkedEventId = const Value.absent(),
+    this.timeUnit = const Value.absent(),
+    this.stepLimit = const Value.absent(),
+    this.currentStep = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SimulationRunRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    required String scale,
+    required String title,
+    required String status,
+    required String participantIdsJson,
+    this.locationId = const Value.absent(),
+    this.linkedEventId = const Value.absent(),
+    this.timeUnit = const Value.absent(),
+    required int stepLimit,
+    this.currentStep = const Value.absent(),
+    required DateTime createdAt,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       scale = Value(scale),
+       title = Value(title),
+       status = Value(status),
+       participantIdsJson = Value(participantIdsJson),
+       stepLimit = Value(stepLimit),
+       createdAt = Value(createdAt);
+  static Insertable<SimulationRunRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? scale,
+    Expression<String>? title,
+    Expression<String>? status,
+    Expression<String>? participantIdsJson,
+    Expression<String>? locationId,
+    Expression<String>? linkedEventId,
+    Expression<String>? timeUnit,
+    Expression<int>? stepLimit,
+    Expression<int>? currentStep,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (scale != null) 'scale': scale,
+      if (title != null) 'title': title,
+      if (status != null) 'status': status,
+      if (participantIdsJson != null)
+        'participant_ids_json': participantIdsJson,
+      if (locationId != null) 'location_id': locationId,
+      if (linkedEventId != null) 'linked_event_id': linkedEventId,
+      if (timeUnit != null) 'time_unit': timeUnit,
+      if (stepLimit != null) 'step_limit': stepLimit,
+      if (currentStep != null) 'current_step': currentStep,
+      if (createdAt != null) 'created_at': createdAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SimulationRunRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String>? scale,
+    Value<String>? title,
+    Value<String>? status,
+    Value<String>? participantIdsJson,
+    Value<String?>? locationId,
+    Value<String?>? linkedEventId,
+    Value<String?>? timeUnit,
+    Value<int>? stepLimit,
+    Value<int>? currentStep,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return SimulationRunRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      scale: scale ?? this.scale,
+      title: title ?? this.title,
+      status: status ?? this.status,
+      participantIdsJson: participantIdsJson ?? this.participantIdsJson,
+      locationId: locationId ?? this.locationId,
+      linkedEventId: linkedEventId ?? this.linkedEventId,
+      timeUnit: timeUnit ?? this.timeUnit,
+      stepLimit: stepLimit ?? this.stepLimit,
+      currentStep: currentStep ?? this.currentStep,
+      createdAt: createdAt ?? this.createdAt,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (scale.present) {
+      map['scale'] = Variable<String>(scale.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (participantIdsJson.present) {
+      map['participant_ids_json'] = Variable<String>(participantIdsJson.value);
+    }
+    if (locationId.present) {
+      map['location_id'] = Variable<String>(locationId.value);
+    }
+    if (linkedEventId.present) {
+      map['linked_event_id'] = Variable<String>(linkedEventId.value);
+    }
+    if (timeUnit.present) {
+      map['time_unit'] = Variable<String>(timeUnit.value);
+    }
+    if (stepLimit.present) {
+      map['step_limit'] = Variable<int>(stepLimit.value);
+    }
+    if (currentStep.present) {
+      map['current_step'] = Variable<int>(currentStep.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SimulationRunRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('scale: $scale, ')
+          ..write('title: $title, ')
+          ..write('status: $status, ')
+          ..write('participantIdsJson: $participantIdsJson, ')
+          ..write('locationId: $locationId, ')
+          ..write('linkedEventId: $linkedEventId, ')
+          ..write('timeUnit: $timeUnit, ')
+          ..write('stepLimit: $stepLimit, ')
+          ..write('currentStep: $currentStep, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ActionProposalRecordsTable extends ActionProposalRecords
+    with TableInfo<$ActionProposalRecordsTable, ActionProposalRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActionProposalRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _simulationRunIdMeta = const VerificationMeta(
+    'simulationRunId',
+  );
+  @override
+  late final GeneratedColumn<String> simulationRunId = GeneratedColumn<String>(
+    'simulation_run_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _actorIdMeta = const VerificationMeta(
+    'actorId',
+  );
+  @override
+  late final GeneratedColumn<String> actorId = GeneratedColumn<String>(
+    'actor_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actionTypeMeta = const VerificationMeta(
+    'actionType',
+  );
+  @override
+  late final GeneratedColumn<String> actionType = GeneratedColumn<String>(
+    'action_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proposalJsonMeta = const VerificationMeta(
+    'proposalJson',
+  );
+  @override
+  late final GeneratedColumn<String> proposalJson = GeneratedColumn<String>(
+    'proposal_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    simulationRunId,
+    actorId,
+    actionType,
+    status,
+    proposalJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'action_proposal_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ActionProposalRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('simulation_run_id')) {
+      context.handle(
+        _simulationRunIdMeta,
+        simulationRunId.isAcceptableOrUnknown(
+          data['simulation_run_id']!,
+          _simulationRunIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('actor_id')) {
+      context.handle(
+        _actorIdMeta,
+        actorId.isAcceptableOrUnknown(data['actor_id']!, _actorIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actorIdMeta);
+    }
+    if (data.containsKey('action_type')) {
+      context.handle(
+        _actionTypeMeta,
+        actionType.isAcceptableOrUnknown(data['action_type']!, _actionTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actionTypeMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('proposal_json')) {
+      context.handle(
+        _proposalJsonMeta,
+        proposalJson.isAcceptableOrUnknown(
+          data['proposal_json']!,
+          _proposalJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_proposalJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ActionProposalRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ActionProposalRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      simulationRunId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}simulation_run_id'],
+      ),
+      actorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor_id'],
+      )!,
+      actionType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action_type'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      proposalJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proposal_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ActionProposalRecordsTable createAlias(String alias) {
+    return $ActionProposalRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ActionProposalRecord extends DataClass
+    implements Insertable<ActionProposalRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String? simulationRunId;
+  final String actorId;
+  final String actionType;
+  final String status;
+  final String proposalJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ActionProposalRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    this.simulationRunId,
+    required this.actorId,
+    required this.actionType,
+    required this.status,
+    required this.proposalJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    if (!nullToAbsent || simulationRunId != null) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId);
+    }
+    map['actor_id'] = Variable<String>(actorId);
+    map['action_type'] = Variable<String>(actionType);
+    map['status'] = Variable<String>(status);
+    map['proposal_json'] = Variable<String>(proposalJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ActionProposalRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ActionProposalRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      simulationRunId: simulationRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(simulationRunId),
+      actorId: Value(actorId),
+      actionType: Value(actionType),
+      status: Value(status),
+      proposalJson: Value(proposalJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ActionProposalRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ActionProposalRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      simulationRunId: serializer.fromJson<String?>(json['simulationRunId']),
+      actorId: serializer.fromJson<String>(json['actorId']),
+      actionType: serializer.fromJson<String>(json['actionType']),
+      status: serializer.fromJson<String>(json['status']),
+      proposalJson: serializer.fromJson<String>(json['proposalJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'simulationRunId': serializer.toJson<String?>(simulationRunId),
+      'actorId': serializer.toJson<String>(actorId),
+      'actionType': serializer.toJson<String>(actionType),
+      'status': serializer.toJson<String>(status),
+      'proposalJson': serializer.toJson<String>(proposalJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ActionProposalRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    Value<String?> simulationRunId = const Value.absent(),
+    String? actorId,
+    String? actionType,
+    String? status,
+    String? proposalJson,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => ActionProposalRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    simulationRunId: simulationRunId.present
+        ? simulationRunId.value
+        : this.simulationRunId,
+    actorId: actorId ?? this.actorId,
+    actionType: actionType ?? this.actionType,
+    status: status ?? this.status,
+    proposalJson: proposalJson ?? this.proposalJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ActionProposalRecord copyWithCompanion(ActionProposalRecordsCompanion data) {
+    return ActionProposalRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      simulationRunId: data.simulationRunId.present
+          ? data.simulationRunId.value
+          : this.simulationRunId,
+      actorId: data.actorId.present ? data.actorId.value : this.actorId,
+      actionType: data.actionType.present
+          ? data.actionType.value
+          : this.actionType,
+      status: data.status.present ? data.status.value : this.status,
+      proposalJson: data.proposalJson.present
+          ? data.proposalJson.value
+          : this.proposalJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActionProposalRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('actorId: $actorId, ')
+          ..write('actionType: $actionType, ')
+          ..write('status: $status, ')
+          ..write('proposalJson: $proposalJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    simulationRunId,
+    actorId,
+    actionType,
+    status,
+    proposalJson,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActionProposalRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.simulationRunId == this.simulationRunId &&
+          other.actorId == this.actorId &&
+          other.actionType == this.actionType &&
+          other.status == this.status &&
+          other.proposalJson == this.proposalJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ActionProposalRecordsCompanion
+    extends UpdateCompanion<ActionProposalRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String?> simulationRunId;
+  final Value<String> actorId;
+  final Value<String> actionType;
+  final Value<String> status;
+  final Value<String> proposalJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ActionProposalRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.simulationRunId = const Value.absent(),
+    this.actorId = const Value.absent(),
+    this.actionType = const Value.absent(),
+    this.status = const Value.absent(),
+    this.proposalJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ActionProposalRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    this.simulationRunId = const Value.absent(),
+    required String actorId,
+    required String actionType,
+    required String status,
+    required String proposalJson,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       actorId = Value(actorId),
+       actionType = Value(actionType),
+       status = Value(status),
+       proposalJson = Value(proposalJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<ActionProposalRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? simulationRunId,
+    Expression<String>? actorId,
+    Expression<String>? actionType,
+    Expression<String>? status,
+    Expression<String>? proposalJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (simulationRunId != null) 'simulation_run_id': simulationRunId,
+      if (actorId != null) 'actor_id': actorId,
+      if (actionType != null) 'action_type': actionType,
+      if (status != null) 'status': status,
+      if (proposalJson != null) 'proposal_json': proposalJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ActionProposalRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String?>? simulationRunId,
+    Value<String>? actorId,
+    Value<String>? actionType,
+    Value<String>? status,
+    Value<String>? proposalJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ActionProposalRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      simulationRunId: simulationRunId ?? this.simulationRunId,
+      actorId: actorId ?? this.actorId,
+      actionType: actionType ?? this.actionType,
+      status: status ?? this.status,
+      proposalJson: proposalJson ?? this.proposalJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (simulationRunId.present) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId.value);
+    }
+    if (actorId.present) {
+      map['actor_id'] = Variable<String>(actorId.value);
+    }
+    if (actionType.present) {
+      map['action_type'] = Variable<String>(actionType.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (proposalJson.present) {
+      map['proposal_json'] = Variable<String>(proposalJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActionProposalRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('actorId: $actorId, ')
+          ..write('actionType: $actionType, ')
+          ..write('status: $status, ')
+          ..write('proposalJson: $proposalJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WorldEventRecordsTable extends WorldEventRecords
+    with TableInfo<$WorldEventRecordsTable, WorldEventRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WorldEventRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventTypeMeta = const VerificationMeta(
+    'eventType',
+  );
+  @override
+  late final GeneratedColumn<String> eventType = GeneratedColumn<String>(
+    'event_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actorIdMeta = const VerificationMeta(
+    'actorId',
+  );
+  @override
+  late final GeneratedColumn<String> actorId = GeneratedColumn<String>(
+    'actor_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceActionIdMeta = const VerificationMeta(
+    'sourceActionId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceActionId = GeneratedColumn<String>(
+    'source_action_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _truePayloadJsonMeta = const VerificationMeta(
+    'truePayloadJson',
+  );
+  @override
+  late final GeneratedColumn<String> truePayloadJson = GeneratedColumn<String>(
+    'true_payload_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _publicNarrativeMeta = const VerificationMeta(
+    'publicNarrative',
+  );
+  @override
+  late final GeneratedColumn<String> publicNarrative = GeneratedColumn<String>(
+    'public_narrative',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _perceptionDeltasJsonMeta =
+      const VerificationMeta('perceptionDeltasJson');
+  @override
+  late final GeneratedColumn<String> perceptionDeltasJson =
+      GeneratedColumn<String>(
+        'perception_deltas_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _randomSeedMeta = const VerificationMeta(
+    'randomSeed',
+  );
+  @override
+  late final GeneratedColumn<int> randomSeed = GeneratedColumn<int>(
+    'random_seed',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    sequence,
+    eventType,
+    actorId,
+    sourceActionId,
+    truePayloadJson,
+    publicNarrative,
+    perceptionDeltasJson,
+    randomSeed,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'world_event_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WorldEventRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sequenceMeta);
+    }
+    if (data.containsKey('event_type')) {
+      context.handle(
+        _eventTypeMeta,
+        eventType.isAcceptableOrUnknown(data['event_type']!, _eventTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventTypeMeta);
+    }
+    if (data.containsKey('actor_id')) {
+      context.handle(
+        _actorIdMeta,
+        actorId.isAcceptableOrUnknown(data['actor_id']!, _actorIdMeta),
+      );
+    }
+    if (data.containsKey('source_action_id')) {
+      context.handle(
+        _sourceActionIdMeta,
+        sourceActionId.isAcceptableOrUnknown(
+          data['source_action_id']!,
+          _sourceActionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('true_payload_json')) {
+      context.handle(
+        _truePayloadJsonMeta,
+        truePayloadJson.isAcceptableOrUnknown(
+          data['true_payload_json']!,
+          _truePayloadJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_truePayloadJsonMeta);
+    }
+    if (data.containsKey('public_narrative')) {
+      context.handle(
+        _publicNarrativeMeta,
+        publicNarrative.isAcceptableOrUnknown(
+          data['public_narrative']!,
+          _publicNarrativeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('perception_deltas_json')) {
+      context.handle(
+        _perceptionDeltasJsonMeta,
+        perceptionDeltasJson.isAcceptableOrUnknown(
+          data['perception_deltas_json']!,
+          _perceptionDeltasJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_perceptionDeltasJsonMeta);
+    }
+    if (data.containsKey('random_seed')) {
+      context.handle(
+        _randomSeedMeta,
+        randomSeed.isAcceptableOrUnknown(data['random_seed']!, _randomSeedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {branchId, sequence},
+  ];
+  @override
+  WorldEventRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WorldEventRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sequence'],
+      )!,
+      eventType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_type'],
+      )!,
+      actorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor_id'],
+      ),
+      sourceActionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_action_id'],
+      ),
+      truePayloadJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}true_payload_json'],
+      )!,
+      publicNarrative: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}public_narrative'],
+      )!,
+      perceptionDeltasJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}perception_deltas_json'],
+      )!,
+      randomSeed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}random_seed'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WorldEventRecordsTable createAlias(String alias) {
+    return $WorldEventRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class WorldEventRecord extends DataClass
+    implements Insertable<WorldEventRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final int sequence;
+  final String eventType;
+  final String? actorId;
+  final String? sourceActionId;
+  final String truePayloadJson;
+  final String publicNarrative;
+  final String perceptionDeltasJson;
+  final int? randomSeed;
+  final DateTime createdAt;
+  const WorldEventRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.sequence,
+    required this.eventType,
+    this.actorId,
+    this.sourceActionId,
+    required this.truePayloadJson,
+    required this.publicNarrative,
+    required this.perceptionDeltasJson,
+    this.randomSeed,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    map['sequence'] = Variable<int>(sequence);
+    map['event_type'] = Variable<String>(eventType);
+    if (!nullToAbsent || actorId != null) {
+      map['actor_id'] = Variable<String>(actorId);
+    }
+    if (!nullToAbsent || sourceActionId != null) {
+      map['source_action_id'] = Variable<String>(sourceActionId);
+    }
+    map['true_payload_json'] = Variable<String>(truePayloadJson);
+    map['public_narrative'] = Variable<String>(publicNarrative);
+    map['perception_deltas_json'] = Variable<String>(perceptionDeltasJson);
+    if (!nullToAbsent || randomSeed != null) {
+      map['random_seed'] = Variable<int>(randomSeed);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  WorldEventRecordsCompanion toCompanion(bool nullToAbsent) {
+    return WorldEventRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      sequence: Value(sequence),
+      eventType: Value(eventType),
+      actorId: actorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actorId),
+      sourceActionId: sourceActionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceActionId),
+      truePayloadJson: Value(truePayloadJson),
+      publicNarrative: Value(publicNarrative),
+      perceptionDeltasJson: Value(perceptionDeltasJson),
+      randomSeed: randomSeed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(randomSeed),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory WorldEventRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WorldEventRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      eventType: serializer.fromJson<String>(json['eventType']),
+      actorId: serializer.fromJson<String?>(json['actorId']),
+      sourceActionId: serializer.fromJson<String?>(json['sourceActionId']),
+      truePayloadJson: serializer.fromJson<String>(json['truePayloadJson']),
+      publicNarrative: serializer.fromJson<String>(json['publicNarrative']),
+      perceptionDeltasJson: serializer.fromJson<String>(
+        json['perceptionDeltasJson'],
+      ),
+      randomSeed: serializer.fromJson<int?>(json['randomSeed']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'sequence': serializer.toJson<int>(sequence),
+      'eventType': serializer.toJson<String>(eventType),
+      'actorId': serializer.toJson<String?>(actorId),
+      'sourceActionId': serializer.toJson<String?>(sourceActionId),
+      'truePayloadJson': serializer.toJson<String>(truePayloadJson),
+      'publicNarrative': serializer.toJson<String>(publicNarrative),
+      'perceptionDeltasJson': serializer.toJson<String>(perceptionDeltasJson),
+      'randomSeed': serializer.toJson<int?>(randomSeed),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  WorldEventRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    int? sequence,
+    String? eventType,
+    Value<String?> actorId = const Value.absent(),
+    Value<String?> sourceActionId = const Value.absent(),
+    String? truePayloadJson,
+    String? publicNarrative,
+    String? perceptionDeltasJson,
+    Value<int?> randomSeed = const Value.absent(),
+    DateTime? createdAt,
+  }) => WorldEventRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    sequence: sequence ?? this.sequence,
+    eventType: eventType ?? this.eventType,
+    actorId: actorId.present ? actorId.value : this.actorId,
+    sourceActionId: sourceActionId.present
+        ? sourceActionId.value
+        : this.sourceActionId,
+    truePayloadJson: truePayloadJson ?? this.truePayloadJson,
+    publicNarrative: publicNarrative ?? this.publicNarrative,
+    perceptionDeltasJson: perceptionDeltasJson ?? this.perceptionDeltasJson,
+    randomSeed: randomSeed.present ? randomSeed.value : this.randomSeed,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  WorldEventRecord copyWithCompanion(WorldEventRecordsCompanion data) {
+    return WorldEventRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      eventType: data.eventType.present ? data.eventType.value : this.eventType,
+      actorId: data.actorId.present ? data.actorId.value : this.actorId,
+      sourceActionId: data.sourceActionId.present
+          ? data.sourceActionId.value
+          : this.sourceActionId,
+      truePayloadJson: data.truePayloadJson.present
+          ? data.truePayloadJson.value
+          : this.truePayloadJson,
+      publicNarrative: data.publicNarrative.present
+          ? data.publicNarrative.value
+          : this.publicNarrative,
+      perceptionDeltasJson: data.perceptionDeltasJson.present
+          ? data.perceptionDeltasJson.value
+          : this.perceptionDeltasJson,
+      randomSeed: data.randomSeed.present
+          ? data.randomSeed.value
+          : this.randomSeed,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorldEventRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('sequence: $sequence, ')
+          ..write('eventType: $eventType, ')
+          ..write('actorId: $actorId, ')
+          ..write('sourceActionId: $sourceActionId, ')
+          ..write('truePayloadJson: $truePayloadJson, ')
+          ..write('publicNarrative: $publicNarrative, ')
+          ..write('perceptionDeltasJson: $perceptionDeltasJson, ')
+          ..write('randomSeed: $randomSeed, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    sequence,
+    eventType,
+    actorId,
+    sourceActionId,
+    truePayloadJson,
+    publicNarrative,
+    perceptionDeltasJson,
+    randomSeed,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WorldEventRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.sequence == this.sequence &&
+          other.eventType == this.eventType &&
+          other.actorId == this.actorId &&
+          other.sourceActionId == this.sourceActionId &&
+          other.truePayloadJson == this.truePayloadJson &&
+          other.publicNarrative == this.publicNarrative &&
+          other.perceptionDeltasJson == this.perceptionDeltasJson &&
+          other.randomSeed == this.randomSeed &&
+          other.createdAt == this.createdAt);
+}
+
+class WorldEventRecordsCompanion extends UpdateCompanion<WorldEventRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<int> sequence;
+  final Value<String> eventType;
+  final Value<String?> actorId;
+  final Value<String?> sourceActionId;
+  final Value<String> truePayloadJson;
+  final Value<String> publicNarrative;
+  final Value<String> perceptionDeltasJson;
+  final Value<int?> randomSeed;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const WorldEventRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.eventType = const Value.absent(),
+    this.actorId = const Value.absent(),
+    this.sourceActionId = const Value.absent(),
+    this.truePayloadJson = const Value.absent(),
+    this.publicNarrative = const Value.absent(),
+    this.perceptionDeltasJson = const Value.absent(),
+    this.randomSeed = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorldEventRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    required int sequence,
+    required String eventType,
+    this.actorId = const Value.absent(),
+    this.sourceActionId = const Value.absent(),
+    required String truePayloadJson,
+    this.publicNarrative = const Value.absent(),
+    required String perceptionDeltasJson,
+    this.randomSeed = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       sequence = Value(sequence),
+       eventType = Value(eventType),
+       truePayloadJson = Value(truePayloadJson),
+       perceptionDeltasJson = Value(perceptionDeltasJson),
+       createdAt = Value(createdAt);
+  static Insertable<WorldEventRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<int>? sequence,
+    Expression<String>? eventType,
+    Expression<String>? actorId,
+    Expression<String>? sourceActionId,
+    Expression<String>? truePayloadJson,
+    Expression<String>? publicNarrative,
+    Expression<String>? perceptionDeltasJson,
+    Expression<int>? randomSeed,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (sequence != null) 'sequence': sequence,
+      if (eventType != null) 'event_type': eventType,
+      if (actorId != null) 'actor_id': actorId,
+      if (sourceActionId != null) 'source_action_id': sourceActionId,
+      if (truePayloadJson != null) 'true_payload_json': truePayloadJson,
+      if (publicNarrative != null) 'public_narrative': publicNarrative,
+      if (perceptionDeltasJson != null)
+        'perception_deltas_json': perceptionDeltasJson,
+      if (randomSeed != null) 'random_seed': randomSeed,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorldEventRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<int>? sequence,
+    Value<String>? eventType,
+    Value<String?>? actorId,
+    Value<String?>? sourceActionId,
+    Value<String>? truePayloadJson,
+    Value<String>? publicNarrative,
+    Value<String>? perceptionDeltasJson,
+    Value<int?>? randomSeed,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return WorldEventRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      sequence: sequence ?? this.sequence,
+      eventType: eventType ?? this.eventType,
+      actorId: actorId ?? this.actorId,
+      sourceActionId: sourceActionId ?? this.sourceActionId,
+      truePayloadJson: truePayloadJson ?? this.truePayloadJson,
+      publicNarrative: publicNarrative ?? this.publicNarrative,
+      perceptionDeltasJson: perceptionDeltasJson ?? this.perceptionDeltasJson,
+      randomSeed: randomSeed ?? this.randomSeed,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (eventType.present) {
+      map['event_type'] = Variable<String>(eventType.value);
+    }
+    if (actorId.present) {
+      map['actor_id'] = Variable<String>(actorId.value);
+    }
+    if (sourceActionId.present) {
+      map['source_action_id'] = Variable<String>(sourceActionId.value);
+    }
+    if (truePayloadJson.present) {
+      map['true_payload_json'] = Variable<String>(truePayloadJson.value);
+    }
+    if (publicNarrative.present) {
+      map['public_narrative'] = Variable<String>(publicNarrative.value);
+    }
+    if (perceptionDeltasJson.present) {
+      map['perception_deltas_json'] = Variable<String>(
+        perceptionDeltasJson.value,
+      );
+    }
+    if (randomSeed.present) {
+      map['random_seed'] = Variable<int>(randomSeed.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorldEventRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('sequence: $sequence, ')
+          ..write('eventType: $eventType, ')
+          ..write('actorId: $actorId, ')
+          ..write('sourceActionId: $sourceActionId, ')
+          ..write('truePayloadJson: $truePayloadJson, ')
+          ..write('publicNarrative: $publicNarrative, ')
+          ..write('perceptionDeltasJson: $perceptionDeltasJson, ')
+          ..write('randomSeed: $randomSeed, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KnowledgeRecordsTable extends KnowledgeRecords
+    with TableInfo<$KnowledgeRecordsTable, KnowledgeRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnowledgeRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _observerIdMeta = const VerificationMeta(
+    'observerId',
+  );
+  @override
+  late final GeneratedColumn<String> observerId = GeneratedColumn<String>(
+    'observer_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _factKeyMeta = const VerificationMeta(
+    'factKey',
+  );
+  @override
+  late final GeneratedColumn<String> factKey = GeneratedColumn<String>(
+    'fact_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+    'confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceEventIdMeta = const VerificationMeta(
+    'sourceEventId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceEventId = GeneratedColumn<String>(
+    'source_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discoveredAtMeta = const VerificationMeta(
+    'discoveredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> discoveredAt = GeneratedColumn<DateTime>(
+    'discovered_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    observerId,
+    factKey,
+    content,
+    confidence,
+    visibility,
+    sourceEventId,
+    discoveredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'knowledge_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KnowledgeRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('observer_id')) {
+      context.handle(
+        _observerIdMeta,
+        observerId.isAcceptableOrUnknown(data['observer_id']!, _observerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_observerIdMeta);
+    }
+    if (data.containsKey('fact_key')) {
+      context.handle(
+        _factKeyMeta,
+        factKey.isAcceptableOrUnknown(data['fact_key']!, _factKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_factKeyMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visibilityMeta);
+    }
+    if (data.containsKey('source_event_id')) {
+      context.handle(
+        _sourceEventIdMeta,
+        sourceEventId.isAcceptableOrUnknown(
+          data['source_event_id']!,
+          _sourceEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('discovered_at')) {
+      context.handle(
+        _discoveredAtMeta,
+        discoveredAt.isAcceptableOrUnknown(
+          data['discovered_at']!,
+          _discoveredAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_discoveredAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {projectId, observerId, factKey},
+  ];
+  @override
+  KnowledgeRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KnowledgeRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      observerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}observer_id'],
+      )!,
+      factKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fact_key'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}confidence'],
+      )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      sourceEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_event_id'],
+      ),
+      discoveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}discovered_at'],
+      )!,
+    );
+  }
+
+  @override
+  $KnowledgeRecordsTable createAlias(String alias) {
+    return $KnowledgeRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class KnowledgeRecord extends DataClass implements Insertable<KnowledgeRecord> {
+  final String id;
+  final String projectId;
+  final String observerId;
+  final String factKey;
+  final String content;
+  final double confidence;
+  final String visibility;
+  final String? sourceEventId;
+  final DateTime discoveredAt;
+  const KnowledgeRecord({
+    required this.id,
+    required this.projectId,
+    required this.observerId,
+    required this.factKey,
+    required this.content,
+    required this.confidence,
+    required this.visibility,
+    this.sourceEventId,
+    required this.discoveredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['observer_id'] = Variable<String>(observerId);
+    map['fact_key'] = Variable<String>(factKey);
+    map['content'] = Variable<String>(content);
+    map['confidence'] = Variable<double>(confidence);
+    map['visibility'] = Variable<String>(visibility);
+    if (!nullToAbsent || sourceEventId != null) {
+      map['source_event_id'] = Variable<String>(sourceEventId);
+    }
+    map['discovered_at'] = Variable<DateTime>(discoveredAt);
+    return map;
+  }
+
+  KnowledgeRecordsCompanion toCompanion(bool nullToAbsent) {
+    return KnowledgeRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      observerId: Value(observerId),
+      factKey: Value(factKey),
+      content: Value(content),
+      confidence: Value(confidence),
+      visibility: Value(visibility),
+      sourceEventId: sourceEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceEventId),
+      discoveredAt: Value(discoveredAt),
+    );
+  }
+
+  factory KnowledgeRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KnowledgeRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      observerId: serializer.fromJson<String>(json['observerId']),
+      factKey: serializer.fromJson<String>(json['factKey']),
+      content: serializer.fromJson<String>(json['content']),
+      confidence: serializer.fromJson<double>(json['confidence']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      sourceEventId: serializer.fromJson<String?>(json['sourceEventId']),
+      discoveredAt: serializer.fromJson<DateTime>(json['discoveredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'observerId': serializer.toJson<String>(observerId),
+      'factKey': serializer.toJson<String>(factKey),
+      'content': serializer.toJson<String>(content),
+      'confidence': serializer.toJson<double>(confidence),
+      'visibility': serializer.toJson<String>(visibility),
+      'sourceEventId': serializer.toJson<String?>(sourceEventId),
+      'discoveredAt': serializer.toJson<DateTime>(discoveredAt),
+    };
+  }
+
+  KnowledgeRecord copyWith({
+    String? id,
+    String? projectId,
+    String? observerId,
+    String? factKey,
+    String? content,
+    double? confidence,
+    String? visibility,
+    Value<String?> sourceEventId = const Value.absent(),
+    DateTime? discoveredAt,
+  }) => KnowledgeRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    observerId: observerId ?? this.observerId,
+    factKey: factKey ?? this.factKey,
+    content: content ?? this.content,
+    confidence: confidence ?? this.confidence,
+    visibility: visibility ?? this.visibility,
+    sourceEventId: sourceEventId.present
+        ? sourceEventId.value
+        : this.sourceEventId,
+    discoveredAt: discoveredAt ?? this.discoveredAt,
+  );
+  KnowledgeRecord copyWithCompanion(KnowledgeRecordsCompanion data) {
+    return KnowledgeRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      observerId: data.observerId.present
+          ? data.observerId.value
+          : this.observerId,
+      factKey: data.factKey.present ? data.factKey.value : this.factKey,
+      content: data.content.present ? data.content.value : this.content,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      sourceEventId: data.sourceEventId.present
+          ? data.sourceEventId.value
+          : this.sourceEventId,
+      discoveredAt: data.discoveredAt.present
+          ? data.discoveredAt.value
+          : this.discoveredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('observerId: $observerId, ')
+          ..write('factKey: $factKey, ')
+          ..write('content: $content, ')
+          ..write('confidence: $confidence, ')
+          ..write('visibility: $visibility, ')
+          ..write('sourceEventId: $sourceEventId, ')
+          ..write('discoveredAt: $discoveredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    observerId,
+    factKey,
+    content,
+    confidence,
+    visibility,
+    sourceEventId,
+    discoveredAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KnowledgeRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.observerId == this.observerId &&
+          other.factKey == this.factKey &&
+          other.content == this.content &&
+          other.confidence == this.confidence &&
+          other.visibility == this.visibility &&
+          other.sourceEventId == this.sourceEventId &&
+          other.discoveredAt == this.discoveredAt);
+}
+
+class KnowledgeRecordsCompanion extends UpdateCompanion<KnowledgeRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> observerId;
+  final Value<String> factKey;
+  final Value<String> content;
+  final Value<double> confidence;
+  final Value<String> visibility;
+  final Value<String?> sourceEventId;
+  final Value<DateTime> discoveredAt;
+  final Value<int> rowid;
+  const KnowledgeRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.observerId = const Value.absent(),
+    this.factKey = const Value.absent(),
+    this.content = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.sourceEventId = const Value.absent(),
+    this.discoveredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KnowledgeRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String observerId,
+    required String factKey,
+    required String content,
+    this.confidence = const Value.absent(),
+    required String visibility,
+    this.sourceEventId = const Value.absent(),
+    required DateTime discoveredAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       observerId = Value(observerId),
+       factKey = Value(factKey),
+       content = Value(content),
+       visibility = Value(visibility),
+       discoveredAt = Value(discoveredAt);
+  static Insertable<KnowledgeRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? observerId,
+    Expression<String>? factKey,
+    Expression<String>? content,
+    Expression<double>? confidence,
+    Expression<String>? visibility,
+    Expression<String>? sourceEventId,
+    Expression<DateTime>? discoveredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (observerId != null) 'observer_id': observerId,
+      if (factKey != null) 'fact_key': factKey,
+      if (content != null) 'content': content,
+      if (confidence != null) 'confidence': confidence,
+      if (visibility != null) 'visibility': visibility,
+      if (sourceEventId != null) 'source_event_id': sourceEventId,
+      if (discoveredAt != null) 'discovered_at': discoveredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KnowledgeRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? observerId,
+    Value<String>? factKey,
+    Value<String>? content,
+    Value<double>? confidence,
+    Value<String>? visibility,
+    Value<String?>? sourceEventId,
+    Value<DateTime>? discoveredAt,
+    Value<int>? rowid,
+  }) {
+    return KnowledgeRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      observerId: observerId ?? this.observerId,
+      factKey: factKey ?? this.factKey,
+      content: content ?? this.content,
+      confidence: confidence ?? this.confidence,
+      visibility: visibility ?? this.visibility,
+      sourceEventId: sourceEventId ?? this.sourceEventId,
+      discoveredAt: discoveredAt ?? this.discoveredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (observerId.present) {
+      map['observer_id'] = Variable<String>(observerId.value);
+    }
+    if (factKey.present) {
+      map['fact_key'] = Variable<String>(factKey.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (sourceEventId.present) {
+      map['source_event_id'] = Variable<String>(sourceEventId.value);
+    }
+    if (discoveredAt.present) {
+      map['discovered_at'] = Variable<DateTime>(discoveredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnowledgeRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('observerId: $observerId, ')
+          ..write('factKey: $factKey, ')
+          ..write('content: $content, ')
+          ..write('confidence: $confidence, ')
+          ..write('visibility: $visibility, ')
+          ..write('sourceEventId: $sourceEventId, ')
+          ..write('discoveredAt: $discoveredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProviderProfileRecordsTable extends ProviderProfileRecords
+    with TableInfo<$ProviderProfileRecordsTable, ProviderProfileRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProviderProfileRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerKindMeta = const VerificationMeta(
+    'providerKind',
+  );
+  @override
+  late final GeneratedColumn<String> providerKind = GeneratedColumn<String>(
+    'provider_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _baseUrlMeta = const VerificationMeta(
+    'baseUrl',
+  );
+  @override
+  late final GeneratedColumn<String> baseUrl = GeneratedColumn<String>(
+    'base_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _defaultModelMeta = const VerificationMeta(
+    'defaultModel',
+  );
+  @override
+  late final GeneratedColumn<String> defaultModel = GeneratedColumn<String>(
+    'default_model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _credentialAliasMeta = const VerificationMeta(
+    'credentialAlias',
+  );
+  @override
+  late final GeneratedColumn<String> credentialAlias = GeneratedColumn<String>(
+    'credential_alias',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _settingsJsonMeta = const VerificationMeta(
+    'settingsJson',
+  );
+  @override
+  late final GeneratedColumn<String> settingsJson = GeneratedColumn<String>(
+    'settings_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    providerKind,
+    baseUrl,
+    defaultModel,
+    credentialAlias,
+    settingsJson,
+    enabled,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'provider_profile_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProviderProfileRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('provider_kind')) {
+      context.handle(
+        _providerKindMeta,
+        providerKind.isAcceptableOrUnknown(
+          data['provider_kind']!,
+          _providerKindMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_providerKindMeta);
+    }
+    if (data.containsKey('base_url')) {
+      context.handle(
+        _baseUrlMeta,
+        baseUrl.isAcceptableOrUnknown(data['base_url']!, _baseUrlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_baseUrlMeta);
+    }
+    if (data.containsKey('default_model')) {
+      context.handle(
+        _defaultModelMeta,
+        defaultModel.isAcceptableOrUnknown(
+          data['default_model']!,
+          _defaultModelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('credential_alias')) {
+      context.handle(
+        _credentialAliasMeta,
+        credentialAlias.isAcceptableOrUnknown(
+          data['credential_alias']!,
+          _credentialAliasMeta,
+        ),
+      );
+    }
+    if (data.containsKey('settings_json')) {
+      context.handle(
+        _settingsJsonMeta,
+        settingsJson.isAcceptableOrUnknown(
+          data['settings_json']!,
+          _settingsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_settingsJsonMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProviderProfileRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProviderProfileRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      providerKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_kind'],
+      )!,
+      baseUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_url'],
+      )!,
+      defaultModel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}default_model'],
+      )!,
+      credentialAlias: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}credential_alias'],
+      ),
+      settingsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}settings_json'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProviderProfileRecordsTable createAlias(String alias) {
+    return $ProviderProfileRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProviderProfileRecord extends DataClass
+    implements Insertable<ProviderProfileRecord> {
+  final String id;
+  final String name;
+  final String providerKind;
+  final String baseUrl;
+  final String defaultModel;
+  final String? credentialAlias;
+  final String settingsJson;
+  final bool enabled;
+  final DateTime updatedAt;
+  const ProviderProfileRecord({
+    required this.id,
+    required this.name,
+    required this.providerKind,
+    required this.baseUrl,
+    required this.defaultModel,
+    this.credentialAlias,
+    required this.settingsJson,
+    required this.enabled,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['provider_kind'] = Variable<String>(providerKind);
+    map['base_url'] = Variable<String>(baseUrl);
+    map['default_model'] = Variable<String>(defaultModel);
+    if (!nullToAbsent || credentialAlias != null) {
+      map['credential_alias'] = Variable<String>(credentialAlias);
+    }
+    map['settings_json'] = Variable<String>(settingsJson);
+    map['enabled'] = Variable<bool>(enabled);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ProviderProfileRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProviderProfileRecordsCompanion(
+      id: Value(id),
+      name: Value(name),
+      providerKind: Value(providerKind),
+      baseUrl: Value(baseUrl),
+      defaultModel: Value(defaultModel),
+      credentialAlias: credentialAlias == null && nullToAbsent
+          ? const Value.absent()
+          : Value(credentialAlias),
+      settingsJson: Value(settingsJson),
+      enabled: Value(enabled),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ProviderProfileRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProviderProfileRecord(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      providerKind: serializer.fromJson<String>(json['providerKind']),
+      baseUrl: serializer.fromJson<String>(json['baseUrl']),
+      defaultModel: serializer.fromJson<String>(json['defaultModel']),
+      credentialAlias: serializer.fromJson<String?>(json['credentialAlias']),
+      settingsJson: serializer.fromJson<String>(json['settingsJson']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'providerKind': serializer.toJson<String>(providerKind),
+      'baseUrl': serializer.toJson<String>(baseUrl),
+      'defaultModel': serializer.toJson<String>(defaultModel),
+      'credentialAlias': serializer.toJson<String?>(credentialAlias),
+      'settingsJson': serializer.toJson<String>(settingsJson),
+      'enabled': serializer.toJson<bool>(enabled),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ProviderProfileRecord copyWith({
+    String? id,
+    String? name,
+    String? providerKind,
+    String? baseUrl,
+    String? defaultModel,
+    Value<String?> credentialAlias = const Value.absent(),
+    String? settingsJson,
+    bool? enabled,
+    DateTime? updatedAt,
+  }) => ProviderProfileRecord(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    providerKind: providerKind ?? this.providerKind,
+    baseUrl: baseUrl ?? this.baseUrl,
+    defaultModel: defaultModel ?? this.defaultModel,
+    credentialAlias: credentialAlias.present
+        ? credentialAlias.value
+        : this.credentialAlias,
+    settingsJson: settingsJson ?? this.settingsJson,
+    enabled: enabled ?? this.enabled,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ProviderProfileRecord copyWithCompanion(
+    ProviderProfileRecordsCompanion data,
+  ) {
+    return ProviderProfileRecord(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      providerKind: data.providerKind.present
+          ? data.providerKind.value
+          : this.providerKind,
+      baseUrl: data.baseUrl.present ? data.baseUrl.value : this.baseUrl,
+      defaultModel: data.defaultModel.present
+          ? data.defaultModel.value
+          : this.defaultModel,
+      credentialAlias: data.credentialAlias.present
+          ? data.credentialAlias.value
+          : this.credentialAlias,
+      settingsJson: data.settingsJson.present
+          ? data.settingsJson.value
+          : this.settingsJson,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderProfileRecord(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('providerKind: $providerKind, ')
+          ..write('baseUrl: $baseUrl, ')
+          ..write('defaultModel: $defaultModel, ')
+          ..write('credentialAlias: $credentialAlias, ')
+          ..write('settingsJson: $settingsJson, ')
+          ..write('enabled: $enabled, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    providerKind,
+    baseUrl,
+    defaultModel,
+    credentialAlias,
+    settingsJson,
+    enabled,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProviderProfileRecord &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.providerKind == this.providerKind &&
+          other.baseUrl == this.baseUrl &&
+          other.defaultModel == this.defaultModel &&
+          other.credentialAlias == this.credentialAlias &&
+          other.settingsJson == this.settingsJson &&
+          other.enabled == this.enabled &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ProviderProfileRecordsCompanion
+    extends UpdateCompanion<ProviderProfileRecord> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> providerKind;
+  final Value<String> baseUrl;
+  final Value<String> defaultModel;
+  final Value<String?> credentialAlias;
+  final Value<String> settingsJson;
+  final Value<bool> enabled;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ProviderProfileRecordsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.providerKind = const Value.absent(),
+    this.baseUrl = const Value.absent(),
+    this.defaultModel = const Value.absent(),
+    this.credentialAlias = const Value.absent(),
+    this.settingsJson = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProviderProfileRecordsCompanion.insert({
+    required String id,
+    required String name,
+    required String providerKind,
+    required String baseUrl,
+    this.defaultModel = const Value.absent(),
+    this.credentialAlias = const Value.absent(),
+    required String settingsJson,
+    this.enabled = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       providerKind = Value(providerKind),
+       baseUrl = Value(baseUrl),
+       settingsJson = Value(settingsJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<ProviderProfileRecord> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? providerKind,
+    Expression<String>? baseUrl,
+    Expression<String>? defaultModel,
+    Expression<String>? credentialAlias,
+    Expression<String>? settingsJson,
+    Expression<bool>? enabled,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (providerKind != null) 'provider_kind': providerKind,
+      if (baseUrl != null) 'base_url': baseUrl,
+      if (defaultModel != null) 'default_model': defaultModel,
+      if (credentialAlias != null) 'credential_alias': credentialAlias,
+      if (settingsJson != null) 'settings_json': settingsJson,
+      if (enabled != null) 'enabled': enabled,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProviderProfileRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? providerKind,
+    Value<String>? baseUrl,
+    Value<String>? defaultModel,
+    Value<String?>? credentialAlias,
+    Value<String>? settingsJson,
+    Value<bool>? enabled,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ProviderProfileRecordsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      providerKind: providerKind ?? this.providerKind,
+      baseUrl: baseUrl ?? this.baseUrl,
+      defaultModel: defaultModel ?? this.defaultModel,
+      credentialAlias: credentialAlias ?? this.credentialAlias,
+      settingsJson: settingsJson ?? this.settingsJson,
+      enabled: enabled ?? this.enabled,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (providerKind.present) {
+      map['provider_kind'] = Variable<String>(providerKind.value);
+    }
+    if (baseUrl.present) {
+      map['base_url'] = Variable<String>(baseUrl.value);
+    }
+    if (defaultModel.present) {
+      map['default_model'] = Variable<String>(defaultModel.value);
+    }
+    if (credentialAlias.present) {
+      map['credential_alias'] = Variable<String>(credentialAlias.value);
+    }
+    if (settingsJson.present) {
+      map['settings_json'] = Variable<String>(settingsJson.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderProfileRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('providerKind: $providerKind, ')
+          ..write('baseUrl: $baseUrl, ')
+          ..write('defaultModel: $defaultModel, ')
+          ..write('credentialAlias: $credentialAlias, ')
+          ..write('settingsJson: $settingsJson, ')
+          ..write('enabled: $enabled, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+abstract class _$AppDatabase extends GeneratedDatabase {
+  _$AppDatabase(QueryExecutor e) : super(e);
+  $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $ProjectRecordsTable projectRecords = $ProjectRecordsTable(this);
+  late final $BranchRecordsTable branchRecords = $BranchRecordsTable(this);
+  late final $CanonDocumentRecordsTable canonDocumentRecords =
+      $CanonDocumentRecordsTable(this);
+  late final $EntityTypeRecordsTable entityTypeRecords =
+      $EntityTypeRecordsTable(this);
+  late final $WorldEntityRecordsTable worldEntityRecords =
+      $WorldEntityRecordsTable(this);
+  late final $RelationRecordsTable relationRecords = $RelationRecordsTable(
+    this,
+  );
+  late final $RuleRecordsTable ruleRecords = $RuleRecordsTable(this);
+  late final $SimulationRunRecordsTable simulationRunRecords =
+      $SimulationRunRecordsTable(this);
+  late final $ActionProposalRecordsTable actionProposalRecords =
+      $ActionProposalRecordsTable(this);
+  late final $WorldEventRecordsTable worldEventRecords =
+      $WorldEventRecordsTable(this);
+  late final $KnowledgeRecordsTable knowledgeRecords = $KnowledgeRecordsTable(
+    this,
+  );
+  late final $ProviderProfileRecordsTable providerProfileRecords =
+      $ProviderProfileRecordsTable(this);
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    projectRecords,
+    branchRecords,
+    canonDocumentRecords,
+    entityTypeRecords,
+    worldEntityRecords,
+    relationRecords,
+    ruleRecords,
+    simulationRunRecords,
+    actionProposalRecords,
+    worldEventRecords,
+    knowledgeRecords,
+    providerProfileRecords,
+  ];
+}
+
+typedef $$ProjectRecordsTableCreateCompanionBuilder =
+    ProjectRecordsCompanion Function({
+      required String id,
+      required String name,
+      Value<String> description,
+      required String currentBranchId,
+      required String settingsJson,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ProjectRecordsTableUpdateCompanionBuilder =
+    ProjectRecordsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> description,
+      Value<String> currentBranchId,
+      Value<String> settingsJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ProjectRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProjectRecordsTable> {
+  $$ProjectRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currentBranchId => $composableBuilder(
+    column: $table.currentBranchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProjectRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProjectRecordsTable> {
+  $$ProjectRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currentBranchId => $composableBuilder(
+    column: $table.currentBranchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProjectRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProjectRecordsTable> {
+  $$ProjectRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currentBranchId => $composableBuilder(
+    column: $table.currentBranchId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ProjectRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProjectRecordsTable,
+          ProjectRecord,
+          $$ProjectRecordsTableFilterComposer,
+          $$ProjectRecordsTableOrderingComposer,
+          $$ProjectRecordsTableAnnotationComposer,
+          $$ProjectRecordsTableCreateCompanionBuilder,
+          $$ProjectRecordsTableUpdateCompanionBuilder,
+          (
+            ProjectRecord,
+            BaseReferences<_$AppDatabase, $ProjectRecordsTable, ProjectRecord>,
+          ),
+          ProjectRecord,
+          PrefetchHooks Function()
+        > {
+  $$ProjectRecordsTableTableManager(
+    _$AppDatabase db,
+    $ProjectRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProjectRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProjectRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProjectRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> currentBranchId = const Value.absent(),
+                Value<String> settingsJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectRecordsCompanion(
+                id: id,
+                name: name,
+                description: description,
+                currentBranchId: currentBranchId,
+                settingsJson: settingsJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String> description = const Value.absent(),
+                required String currentBranchId,
+                required String settingsJson,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectRecordsCompanion.insert(
+                id: id,
+                name: name,
+                description: description,
+                currentBranchId: currentBranchId,
+                settingsJson: settingsJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProjectRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProjectRecordsTable,
+      ProjectRecord,
+      $$ProjectRecordsTableFilterComposer,
+      $$ProjectRecordsTableOrderingComposer,
+      $$ProjectRecordsTableAnnotationComposer,
+      $$ProjectRecordsTableCreateCompanionBuilder,
+      $$ProjectRecordsTableUpdateCompanionBuilder,
+      (
+        ProjectRecord,
+        BaseReferences<_$AppDatabase, $ProjectRecordsTable, ProjectRecord>,
+      ),
+      ProjectRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$BranchRecordsTableCreateCompanionBuilder =
+    BranchRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String name,
+      Value<String?> parentBranchId,
+      Value<String?> forkEventId,
+      Value<int?> forkSequence,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$BranchRecordsTableUpdateCompanionBuilder =
+    BranchRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> name,
+      Value<String?> parentBranchId,
+      Value<String?> forkEventId,
+      Value<int?> forkSequence,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$BranchRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $BranchRecordsTable> {
+  $$BranchRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentBranchId => $composableBuilder(
+    column: $table.parentBranchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get forkEventId => $composableBuilder(
+    column: $table.forkEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get forkSequence => $composableBuilder(
+    column: $table.forkSequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BranchRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BranchRecordsTable> {
+  $$BranchRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentBranchId => $composableBuilder(
+    column: $table.parentBranchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get forkEventId => $composableBuilder(
+    column: $table.forkEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get forkSequence => $composableBuilder(
+    column: $table.forkSequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BranchRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BranchRecordsTable> {
+  $$BranchRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get parentBranchId => $composableBuilder(
+    column: $table.parentBranchId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get forkEventId => $composableBuilder(
+    column: $table.forkEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get forkSequence => $composableBuilder(
+    column: $table.forkSequence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$BranchRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BranchRecordsTable,
+          BranchRecord,
+          $$BranchRecordsTableFilterComposer,
+          $$BranchRecordsTableOrderingComposer,
+          $$BranchRecordsTableAnnotationComposer,
+          $$BranchRecordsTableCreateCompanionBuilder,
+          $$BranchRecordsTableUpdateCompanionBuilder,
+          (
+            BranchRecord,
+            BaseReferences<_$AppDatabase, $BranchRecordsTable, BranchRecord>,
+          ),
+          BranchRecord,
+          PrefetchHooks Function()
+        > {
+  $$BranchRecordsTableTableManager(_$AppDatabase db, $BranchRecordsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BranchRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BranchRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BranchRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> parentBranchId = const Value.absent(),
+                Value<String?> forkEventId = const Value.absent(),
+                Value<int?> forkSequence = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BranchRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                name: name,
+                parentBranchId: parentBranchId,
+                forkEventId: forkEventId,
+                forkSequence: forkSequence,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String name,
+                Value<String?> parentBranchId = const Value.absent(),
+                Value<String?> forkEventId = const Value.absent(),
+                Value<int?> forkSequence = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BranchRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                name: name,
+                parentBranchId: parentBranchId,
+                forkEventId: forkEventId,
+                forkSequence: forkSequence,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BranchRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BranchRecordsTable,
+      BranchRecord,
+      $$BranchRecordsTableFilterComposer,
+      $$BranchRecordsTableOrderingComposer,
+      $$BranchRecordsTableAnnotationComposer,
+      $$BranchRecordsTableCreateCompanionBuilder,
+      $$BranchRecordsTableUpdateCompanionBuilder,
+      (
+        BranchRecord,
+        BaseReferences<_$AppDatabase, $BranchRecordsTable, BranchRecord>,
+      ),
+      BranchRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$CanonDocumentRecordsTableCreateCompanionBuilder =
+    CanonDocumentRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String title,
+      Value<String> body,
+      required String status,
+      Value<int> sortOrder,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CanonDocumentRecordsTableUpdateCompanionBuilder =
+    CanonDocumentRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> title,
+      Value<String> body,
+      Value<String> status,
+      Value<int> sortOrder,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$CanonDocumentRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $CanonDocumentRecordsTable> {
+  $$CanonDocumentRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CanonDocumentRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CanonDocumentRecordsTable> {
+  $$CanonDocumentRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CanonDocumentRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CanonDocumentRecordsTable> {
+  $$CanonDocumentRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CanonDocumentRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CanonDocumentRecordsTable,
+          CanonDocumentRecord,
+          $$CanonDocumentRecordsTableFilterComposer,
+          $$CanonDocumentRecordsTableOrderingComposer,
+          $$CanonDocumentRecordsTableAnnotationComposer,
+          $$CanonDocumentRecordsTableCreateCompanionBuilder,
+          $$CanonDocumentRecordsTableUpdateCompanionBuilder,
+          (
+            CanonDocumentRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $CanonDocumentRecordsTable,
+              CanonDocumentRecord
+            >,
+          ),
+          CanonDocumentRecord,
+          PrefetchHooks Function()
+        > {
+  $$CanonDocumentRecordsTableTableManager(
+    _$AppDatabase db,
+    $CanonDocumentRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CanonDocumentRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CanonDocumentRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CanonDocumentRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CanonDocumentRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                title: title,
+                body: body,
+                status: status,
+                sortOrder: sortOrder,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String title,
+                Value<String> body = const Value.absent(),
+                required String status,
+                Value<int> sortOrder = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CanonDocumentRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                title: title,
+                body: body,
+                status: status,
+                sortOrder: sortOrder,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CanonDocumentRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CanonDocumentRecordsTable,
+      CanonDocumentRecord,
+      $$CanonDocumentRecordsTableFilterComposer,
+      $$CanonDocumentRecordsTableOrderingComposer,
+      $$CanonDocumentRecordsTableAnnotationComposer,
+      $$CanonDocumentRecordsTableCreateCompanionBuilder,
+      $$CanonDocumentRecordsTableUpdateCompanionBuilder,
+      (
+        CanonDocumentRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $CanonDocumentRecordsTable,
+          CanonDocumentRecord
+        >,
+      ),
+      CanonDocumentRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$EntityTypeRecordsTableCreateCompanionBuilder =
+    EntityTypeRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String name,
+      Value<String> icon,
+      Value<String> description,
+      required String fieldsJson,
+      Value<int> rowid,
+    });
+typedef $$EntityTypeRecordsTableUpdateCompanionBuilder =
+    EntityTypeRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> name,
+      Value<String> icon,
+      Value<String> description,
+      Value<String> fieldsJson,
+      Value<int> rowid,
+    });
+
+class $$EntityTypeRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $EntityTypeRecordsTable> {
+  $$EntityTypeRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fieldsJson => $composableBuilder(
+    column: $table.fieldsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EntityTypeRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EntityTypeRecordsTable> {
+  $$EntityTypeRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fieldsJson => $composableBuilder(
+    column: $table.fieldsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EntityTypeRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EntityTypeRecordsTable> {
+  $$EntityTypeRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fieldsJson => $composableBuilder(
+    column: $table.fieldsJson,
+    builder: (column) => column,
+  );
+}
+
+class $$EntityTypeRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EntityTypeRecordsTable,
+          EntityTypeRecord,
+          $$EntityTypeRecordsTableFilterComposer,
+          $$EntityTypeRecordsTableOrderingComposer,
+          $$EntityTypeRecordsTableAnnotationComposer,
+          $$EntityTypeRecordsTableCreateCompanionBuilder,
+          $$EntityTypeRecordsTableUpdateCompanionBuilder,
+          (
+            EntityTypeRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $EntityTypeRecordsTable,
+              EntityTypeRecord
+            >,
+          ),
+          EntityTypeRecord,
+          PrefetchHooks Function()
+        > {
+  $$EntityTypeRecordsTableTableManager(
+    _$AppDatabase db,
+    $EntityTypeRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EntityTypeRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EntityTypeRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EntityTypeRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> fieldsJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EntityTypeRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                name: name,
+                icon: icon,
+                description: description,
+                fieldsJson: fieldsJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String name,
+                Value<String> icon = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                required String fieldsJson,
+                Value<int> rowid = const Value.absent(),
+              }) => EntityTypeRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                name: name,
+                icon: icon,
+                description: description,
+                fieldsJson: fieldsJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EntityTypeRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EntityTypeRecordsTable,
+      EntityTypeRecord,
+      $$EntityTypeRecordsTableFilterComposer,
+      $$EntityTypeRecordsTableOrderingComposer,
+      $$EntityTypeRecordsTableAnnotationComposer,
+      $$EntityTypeRecordsTableCreateCompanionBuilder,
+      $$EntityTypeRecordsTableUpdateCompanionBuilder,
+      (
+        EntityTypeRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $EntityTypeRecordsTable,
+          EntityTypeRecord
+        >,
+      ),
+      EntityTypeRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$WorldEntityRecordsTableCreateCompanionBuilder =
+    WorldEntityRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String typeId,
+      required String name,
+      Value<String> summary,
+      required String valuesJson,
+      required String tagsJson,
+      required String seatJson,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$WorldEntityRecordsTableUpdateCompanionBuilder =
+    WorldEntityRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> typeId,
+      Value<String> name,
+      Value<String> summary,
+      Value<String> valuesJson,
+      Value<String> tagsJson,
+      Value<String> seatJson,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$WorldEntityRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $WorldEntityRecordsTable> {
+  $$WorldEntityRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get typeId => $composableBuilder(
+    column: $table.typeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get valuesJson => $composableBuilder(
+    column: $table.valuesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagsJson => $composableBuilder(
+    column: $table.tagsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get seatJson => $composableBuilder(
+    column: $table.seatJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WorldEntityRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WorldEntityRecordsTable> {
+  $$WorldEntityRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get typeId => $composableBuilder(
+    column: $table.typeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get valuesJson => $composableBuilder(
+    column: $table.valuesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagsJson => $composableBuilder(
+    column: $table.tagsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get seatJson => $composableBuilder(
+    column: $table.seatJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WorldEntityRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WorldEntityRecordsTable> {
+  $$WorldEntityRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get typeId =>
+      $composableBuilder(column: $table.typeId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<String> get valuesJson => $composableBuilder(
+    column: $table.valuesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get tagsJson =>
+      $composableBuilder(column: $table.tagsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get seatJson =>
+      $composableBuilder(column: $table.seatJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$WorldEntityRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WorldEntityRecordsTable,
+          WorldEntityRecord,
+          $$WorldEntityRecordsTableFilterComposer,
+          $$WorldEntityRecordsTableOrderingComposer,
+          $$WorldEntityRecordsTableAnnotationComposer,
+          $$WorldEntityRecordsTableCreateCompanionBuilder,
+          $$WorldEntityRecordsTableUpdateCompanionBuilder,
+          (
+            WorldEntityRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $WorldEntityRecordsTable,
+              WorldEntityRecord
+            >,
+          ),
+          WorldEntityRecord,
+          PrefetchHooks Function()
+        > {
+  $$WorldEntityRecordsTableTableManager(
+    _$AppDatabase db,
+    $WorldEntityRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WorldEntityRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WorldEntityRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WorldEntityRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> typeId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> summary = const Value.absent(),
+                Value<String> valuesJson = const Value.absent(),
+                Value<String> tagsJson = const Value.absent(),
+                Value<String> seatJson = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorldEntityRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                typeId: typeId,
+                name: name,
+                summary: summary,
+                valuesJson: valuesJson,
+                tagsJson: tagsJson,
+                seatJson: seatJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String typeId,
+                required String name,
+                Value<String> summary = const Value.absent(),
+                required String valuesJson,
+                required String tagsJson,
+                required String seatJson,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => WorldEntityRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                typeId: typeId,
+                name: name,
+                summary: summary,
+                valuesJson: valuesJson,
+                tagsJson: tagsJson,
+                seatJson: seatJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WorldEntityRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WorldEntityRecordsTable,
+      WorldEntityRecord,
+      $$WorldEntityRecordsTableFilterComposer,
+      $$WorldEntityRecordsTableOrderingComposer,
+      $$WorldEntityRecordsTableAnnotationComposer,
+      $$WorldEntityRecordsTableCreateCompanionBuilder,
+      $$WorldEntityRecordsTableUpdateCompanionBuilder,
+      (
+        WorldEntityRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $WorldEntityRecordsTable,
+          WorldEntityRecord
+        >,
+      ),
+      WorldEntityRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$RelationRecordsTableCreateCompanionBuilder =
+    RelationRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String sourceId,
+      required String targetId,
+      required String type,
+      required String valuesJson,
+      required String visibility,
+      Value<int> rowid,
+    });
+typedef $$RelationRecordsTableUpdateCompanionBuilder =
+    RelationRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> sourceId,
+      Value<String> targetId,
+      Value<String> type,
+      Value<String> valuesJson,
+      Value<String> visibility,
+      Value<int> rowid,
+    });
+
+class $$RelationRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $RelationRecordsTable> {
+  $$RelationRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get valuesJson => $composableBuilder(
+    column: $table.valuesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RelationRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RelationRecordsTable> {
+  $$RelationRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get valuesJson => $composableBuilder(
+    column: $table.valuesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RelationRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RelationRecordsTable> {
+  $$RelationRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get valuesJson => $composableBuilder(
+    column: $table.valuesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+}
+
+class $$RelationRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RelationRecordsTable,
+          RelationRecord,
+          $$RelationRecordsTableFilterComposer,
+          $$RelationRecordsTableOrderingComposer,
+          $$RelationRecordsTableAnnotationComposer,
+          $$RelationRecordsTableCreateCompanionBuilder,
+          $$RelationRecordsTableUpdateCompanionBuilder,
+          (
+            RelationRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $RelationRecordsTable,
+              RelationRecord
+            >,
+          ),
+          RelationRecord,
+          PrefetchHooks Function()
+        > {
+  $$RelationRecordsTableTableManager(
+    _$AppDatabase db,
+    $RelationRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RelationRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RelationRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RelationRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> sourceId = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> valuesJson = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RelationRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                sourceId: sourceId,
+                targetId: targetId,
+                type: type,
+                valuesJson: valuesJson,
+                visibility: visibility,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String sourceId,
+                required String targetId,
+                required String type,
+                required String valuesJson,
+                required String visibility,
+                Value<int> rowid = const Value.absent(),
+              }) => RelationRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                sourceId: sourceId,
+                targetId: targetId,
+                type: type,
+                valuesJson: valuesJson,
+                visibility: visibility,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RelationRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RelationRecordsTable,
+      RelationRecord,
+      $$RelationRecordsTableFilterComposer,
+      $$RelationRecordsTableOrderingComposer,
+      $$RelationRecordsTableAnnotationComposer,
+      $$RelationRecordsTableCreateCompanionBuilder,
+      $$RelationRecordsTableUpdateCompanionBuilder,
+      (
+        RelationRecord,
+        BaseReferences<_$AppDatabase, $RelationRecordsTable, RelationRecord>,
+      ),
+      RelationRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$RuleRecordsTableCreateCompanionBuilder =
+    RuleRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String name,
+      required String definitionJson,
+      Value<bool> enabled,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$RuleRecordsTableUpdateCompanionBuilder =
+    RuleRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> name,
+      Value<String> definitionJson,
+      Value<bool> enabled,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$RuleRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $RuleRecordsTable> {
+  $$RuleRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get definitionJson => $composableBuilder(
+    column: $table.definitionJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RuleRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RuleRecordsTable> {
+  $$RuleRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get definitionJson => $composableBuilder(
+    column: $table.definitionJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RuleRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RuleRecordsTable> {
+  $$RuleRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get definitionJson => $composableBuilder(
+    column: $table.definitionJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$RuleRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RuleRecordsTable,
+          RuleRecord,
+          $$RuleRecordsTableFilterComposer,
+          $$RuleRecordsTableOrderingComposer,
+          $$RuleRecordsTableAnnotationComposer,
+          $$RuleRecordsTableCreateCompanionBuilder,
+          $$RuleRecordsTableUpdateCompanionBuilder,
+          (
+            RuleRecord,
+            BaseReferences<_$AppDatabase, $RuleRecordsTable, RuleRecord>,
+          ),
+          RuleRecord,
+          PrefetchHooks Function()
+        > {
+  $$RuleRecordsTableTableManager(_$AppDatabase db, $RuleRecordsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RuleRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RuleRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RuleRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> definitionJson = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RuleRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                name: name,
+                definitionJson: definitionJson,
+                enabled: enabled,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String name,
+                required String definitionJson,
+                Value<bool> enabled = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => RuleRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                name: name,
+                definitionJson: definitionJson,
+                enabled: enabled,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RuleRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RuleRecordsTable,
+      RuleRecord,
+      $$RuleRecordsTableFilterComposer,
+      $$RuleRecordsTableOrderingComposer,
+      $$RuleRecordsTableAnnotationComposer,
+      $$RuleRecordsTableCreateCompanionBuilder,
+      $$RuleRecordsTableUpdateCompanionBuilder,
+      (
+        RuleRecord,
+        BaseReferences<_$AppDatabase, $RuleRecordsTable, RuleRecord>,
+      ),
+      RuleRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$SimulationRunRecordsTableCreateCompanionBuilder =
+    SimulationRunRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      required String scale,
+      required String title,
+      required String status,
+      required String participantIdsJson,
+      Value<String?> locationId,
+      Value<String?> linkedEventId,
+      Value<String?> timeUnit,
+      required int stepLimit,
+      Value<int> currentStep,
+      required DateTime createdAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+typedef $$SimulationRunRecordsTableUpdateCompanionBuilder =
+    SimulationRunRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String> scale,
+      Value<String> title,
+      Value<String> status,
+      Value<String> participantIdsJson,
+      Value<String?> locationId,
+      Value<String?> linkedEventId,
+      Value<String?> timeUnit,
+      Value<int> stepLimit,
+      Value<int> currentStep,
+      Value<DateTime> createdAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+
+class $$SimulationRunRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $SimulationRunRecordsTable> {
+  $$SimulationRunRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scale => $composableBuilder(
+    column: $table.scale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get participantIdsJson => $composableBuilder(
+    column: $table.participantIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get linkedEventId => $composableBuilder(
+    column: $table.linkedEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeUnit => $composableBuilder(
+    column: $table.timeUnit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stepLimit => $composableBuilder(
+    column: $table.stepLimit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get currentStep => $composableBuilder(
+    column: $table.currentStep,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SimulationRunRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SimulationRunRecordsTable> {
+  $$SimulationRunRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scale => $composableBuilder(
+    column: $table.scale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get participantIdsJson => $composableBuilder(
+    column: $table.participantIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get linkedEventId => $composableBuilder(
+    column: $table.linkedEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeUnit => $composableBuilder(
+    column: $table.timeUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stepLimit => $composableBuilder(
+    column: $table.stepLimit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get currentStep => $composableBuilder(
+    column: $table.currentStep,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SimulationRunRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SimulationRunRecordsTable> {
+  $$SimulationRunRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get scale =>
+      $composableBuilder(column: $table.scale, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get participantIdsJson => $composableBuilder(
+    column: $table.participantIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get linkedEventId => $composableBuilder(
+    column: $table.linkedEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timeUnit =>
+      $composableBuilder(column: $table.timeUnit, builder: (column) => column);
+
+  GeneratedColumn<int> get stepLimit =>
+      $composableBuilder(column: $table.stepLimit, builder: (column) => column);
+
+  GeneratedColumn<int> get currentStep => $composableBuilder(
+    column: $table.currentStep,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$SimulationRunRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SimulationRunRecordsTable,
+          SimulationRunRecord,
+          $$SimulationRunRecordsTableFilterComposer,
+          $$SimulationRunRecordsTableOrderingComposer,
+          $$SimulationRunRecordsTableAnnotationComposer,
+          $$SimulationRunRecordsTableCreateCompanionBuilder,
+          $$SimulationRunRecordsTableUpdateCompanionBuilder,
+          (
+            SimulationRunRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $SimulationRunRecordsTable,
+              SimulationRunRecord
+            >,
+          ),
+          SimulationRunRecord,
+          PrefetchHooks Function()
+        > {
+  $$SimulationRunRecordsTableTableManager(
+    _$AppDatabase db,
+    $SimulationRunRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SimulationRunRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SimulationRunRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SimulationRunRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String> scale = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> participantIdsJson = const Value.absent(),
+                Value<String?> locationId = const Value.absent(),
+                Value<String?> linkedEventId = const Value.absent(),
+                Value<String?> timeUnit = const Value.absent(),
+                Value<int> stepLimit = const Value.absent(),
+                Value<int> currentStep = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SimulationRunRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                scale: scale,
+                title: title,
+                status: status,
+                participantIdsJson: participantIdsJson,
+                locationId: locationId,
+                linkedEventId: linkedEventId,
+                timeUnit: timeUnit,
+                stepLimit: stepLimit,
+                currentStep: currentStep,
+                createdAt: createdAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                required String scale,
+                required String title,
+                required String status,
+                required String participantIdsJson,
+                Value<String?> locationId = const Value.absent(),
+                Value<String?> linkedEventId = const Value.absent(),
+                Value<String?> timeUnit = const Value.absent(),
+                required int stepLimit,
+                Value<int> currentStep = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SimulationRunRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                scale: scale,
+                title: title,
+                status: status,
+                participantIdsJson: participantIdsJson,
+                locationId: locationId,
+                linkedEventId: linkedEventId,
+                timeUnit: timeUnit,
+                stepLimit: stepLimit,
+                currentStep: currentStep,
+                createdAt: createdAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SimulationRunRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SimulationRunRecordsTable,
+      SimulationRunRecord,
+      $$SimulationRunRecordsTableFilterComposer,
+      $$SimulationRunRecordsTableOrderingComposer,
+      $$SimulationRunRecordsTableAnnotationComposer,
+      $$SimulationRunRecordsTableCreateCompanionBuilder,
+      $$SimulationRunRecordsTableUpdateCompanionBuilder,
+      (
+        SimulationRunRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $SimulationRunRecordsTable,
+          SimulationRunRecord
+        >,
+      ),
+      SimulationRunRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$ActionProposalRecordsTableCreateCompanionBuilder =
+    ActionProposalRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      Value<String?> simulationRunId,
+      required String actorId,
+      required String actionType,
+      required String status,
+      required String proposalJson,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ActionProposalRecordsTableUpdateCompanionBuilder =
+    ActionProposalRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String?> simulationRunId,
+      Value<String> actorId,
+      Value<String> actionType,
+      Value<String> status,
+      Value<String> proposalJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ActionProposalRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ActionProposalRecordsTable> {
+  $$ActionProposalRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actionType => $composableBuilder(
+    column: $table.actionType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get proposalJson => $composableBuilder(
+    column: $table.proposalJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ActionProposalRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActionProposalRecordsTable> {
+  $$ActionProposalRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actionType => $composableBuilder(
+    column: $table.actionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get proposalJson => $composableBuilder(
+    column: $table.proposalJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ActionProposalRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActionProposalRecordsTable> {
+  $$ActionProposalRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get actorId =>
+      $composableBuilder(column: $table.actorId, builder: (column) => column);
+
+  GeneratedColumn<String> get actionType => $composableBuilder(
+    column: $table.actionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get proposalJson => $composableBuilder(
+    column: $table.proposalJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ActionProposalRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActionProposalRecordsTable,
+          ActionProposalRecord,
+          $$ActionProposalRecordsTableFilterComposer,
+          $$ActionProposalRecordsTableOrderingComposer,
+          $$ActionProposalRecordsTableAnnotationComposer,
+          $$ActionProposalRecordsTableCreateCompanionBuilder,
+          $$ActionProposalRecordsTableUpdateCompanionBuilder,
+          (
+            ActionProposalRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ActionProposalRecordsTable,
+              ActionProposalRecord
+            >,
+          ),
+          ActionProposalRecord,
+          PrefetchHooks Function()
+        > {
+  $$ActionProposalRecordsTableTableManager(
+    _$AppDatabase db,
+    $ActionProposalRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActionProposalRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ActionProposalRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ActionProposalRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String?> simulationRunId = const Value.absent(),
+                Value<String> actorId = const Value.absent(),
+                Value<String> actionType = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> proposalJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActionProposalRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                actorId: actorId,
+                actionType: actionType,
+                status: status,
+                proposalJson: proposalJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                Value<String?> simulationRunId = const Value.absent(),
+                required String actorId,
+                required String actionType,
+                required String status,
+                required String proposalJson,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ActionProposalRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                actorId: actorId,
+                actionType: actionType,
+                status: status,
+                proposalJson: proposalJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ActionProposalRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActionProposalRecordsTable,
+      ActionProposalRecord,
+      $$ActionProposalRecordsTableFilterComposer,
+      $$ActionProposalRecordsTableOrderingComposer,
+      $$ActionProposalRecordsTableAnnotationComposer,
+      $$ActionProposalRecordsTableCreateCompanionBuilder,
+      $$ActionProposalRecordsTableUpdateCompanionBuilder,
+      (
+        ActionProposalRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ActionProposalRecordsTable,
+          ActionProposalRecord
+        >,
+      ),
+      ActionProposalRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$WorldEventRecordsTableCreateCompanionBuilder =
+    WorldEventRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      required int sequence,
+      required String eventType,
+      Value<String?> actorId,
+      Value<String?> sourceActionId,
+      required String truePayloadJson,
+      Value<String> publicNarrative,
+      required String perceptionDeltasJson,
+      Value<int?> randomSeed,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$WorldEventRecordsTableUpdateCompanionBuilder =
+    WorldEventRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<int> sequence,
+      Value<String> eventType,
+      Value<String?> actorId,
+      Value<String?> sourceActionId,
+      Value<String> truePayloadJson,
+      Value<String> publicNarrative,
+      Value<String> perceptionDeltasJson,
+      Value<int?> randomSeed,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$WorldEventRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $WorldEventRecordsTable> {
+  $$WorldEventRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventType => $composableBuilder(
+    column: $table.eventType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceActionId => $composableBuilder(
+    column: $table.sourceActionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get truePayloadJson => $composableBuilder(
+    column: $table.truePayloadJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get publicNarrative => $composableBuilder(
+    column: $table.publicNarrative,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get perceptionDeltasJson => $composableBuilder(
+    column: $table.perceptionDeltasJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get randomSeed => $composableBuilder(
+    column: $table.randomSeed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WorldEventRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WorldEventRecordsTable> {
+  $$WorldEventRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventType => $composableBuilder(
+    column: $table.eventType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceActionId => $composableBuilder(
+    column: $table.sourceActionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get truePayloadJson => $composableBuilder(
+    column: $table.truePayloadJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get publicNarrative => $composableBuilder(
+    column: $table.publicNarrative,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get perceptionDeltasJson => $composableBuilder(
+    column: $table.perceptionDeltasJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get randomSeed => $composableBuilder(
+    column: $table.randomSeed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WorldEventRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WorldEventRecordsTable> {
+  $$WorldEventRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get eventType =>
+      $composableBuilder(column: $table.eventType, builder: (column) => column);
+
+  GeneratedColumn<String> get actorId =>
+      $composableBuilder(column: $table.actorId, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceActionId => $composableBuilder(
+    column: $table.sourceActionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get truePayloadJson => $composableBuilder(
+    column: $table.truePayloadJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get publicNarrative => $composableBuilder(
+    column: $table.publicNarrative,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get perceptionDeltasJson => $composableBuilder(
+    column: $table.perceptionDeltasJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get randomSeed => $composableBuilder(
+    column: $table.randomSeed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$WorldEventRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WorldEventRecordsTable,
+          WorldEventRecord,
+          $$WorldEventRecordsTableFilterComposer,
+          $$WorldEventRecordsTableOrderingComposer,
+          $$WorldEventRecordsTableAnnotationComposer,
+          $$WorldEventRecordsTableCreateCompanionBuilder,
+          $$WorldEventRecordsTableUpdateCompanionBuilder,
+          (
+            WorldEventRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $WorldEventRecordsTable,
+              WorldEventRecord
+            >,
+          ),
+          WorldEventRecord,
+          PrefetchHooks Function()
+        > {
+  $$WorldEventRecordsTableTableManager(
+    _$AppDatabase db,
+    $WorldEventRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WorldEventRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WorldEventRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WorldEventRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<int> sequence = const Value.absent(),
+                Value<String> eventType = const Value.absent(),
+                Value<String?> actorId = const Value.absent(),
+                Value<String?> sourceActionId = const Value.absent(),
+                Value<String> truePayloadJson = const Value.absent(),
+                Value<String> publicNarrative = const Value.absent(),
+                Value<String> perceptionDeltasJson = const Value.absent(),
+                Value<int?> randomSeed = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorldEventRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                sequence: sequence,
+                eventType: eventType,
+                actorId: actorId,
+                sourceActionId: sourceActionId,
+                truePayloadJson: truePayloadJson,
+                publicNarrative: publicNarrative,
+                perceptionDeltasJson: perceptionDeltasJson,
+                randomSeed: randomSeed,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                required int sequence,
+                required String eventType,
+                Value<String?> actorId = const Value.absent(),
+                Value<String?> sourceActionId = const Value.absent(),
+                required String truePayloadJson,
+                Value<String> publicNarrative = const Value.absent(),
+                required String perceptionDeltasJson,
+                Value<int?> randomSeed = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => WorldEventRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                sequence: sequence,
+                eventType: eventType,
+                actorId: actorId,
+                sourceActionId: sourceActionId,
+                truePayloadJson: truePayloadJson,
+                publicNarrative: publicNarrative,
+                perceptionDeltasJson: perceptionDeltasJson,
+                randomSeed: randomSeed,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WorldEventRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WorldEventRecordsTable,
+      WorldEventRecord,
+      $$WorldEventRecordsTableFilterComposer,
+      $$WorldEventRecordsTableOrderingComposer,
+      $$WorldEventRecordsTableAnnotationComposer,
+      $$WorldEventRecordsTableCreateCompanionBuilder,
+      $$WorldEventRecordsTableUpdateCompanionBuilder,
+      (
+        WorldEventRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $WorldEventRecordsTable,
+          WorldEventRecord
+        >,
+      ),
+      WorldEventRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$KnowledgeRecordsTableCreateCompanionBuilder =
+    KnowledgeRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String observerId,
+      required String factKey,
+      required String content,
+      Value<double> confidence,
+      required String visibility,
+      Value<String?> sourceEventId,
+      required DateTime discoveredAt,
+      Value<int> rowid,
+    });
+typedef $$KnowledgeRecordsTableUpdateCompanionBuilder =
+    KnowledgeRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> observerId,
+      Value<String> factKey,
+      Value<String> content,
+      Value<double> confidence,
+      Value<String> visibility,
+      Value<String?> sourceEventId,
+      Value<DateTime> discoveredAt,
+      Value<int> rowid,
+    });
+
+class $$KnowledgeRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $KnowledgeRecordsTable> {
+  $$KnowledgeRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get observerId => $composableBuilder(
+    column: $table.observerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get factKey => $composableBuilder(
+    column: $table.factKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceEventId => $composableBuilder(
+    column: $table.sourceEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get discoveredAt => $composableBuilder(
+    column: $table.discoveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$KnowledgeRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnowledgeRecordsTable> {
+  $$KnowledgeRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get observerId => $composableBuilder(
+    column: $table.observerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get factKey => $composableBuilder(
+    column: $table.factKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceEventId => $composableBuilder(
+    column: $table.sourceEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get discoveredAt => $composableBuilder(
+    column: $table.discoveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$KnowledgeRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnowledgeRecordsTable> {
+  $$KnowledgeRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get observerId => $composableBuilder(
+    column: $table.observerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get factKey =>
+      $composableBuilder(column: $table.factKey, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceEventId => $composableBuilder(
+    column: $table.sourceEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get discoveredAt => $composableBuilder(
+    column: $table.discoveredAt,
+    builder: (column) => column,
+  );
+}
+
+class $$KnowledgeRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $KnowledgeRecordsTable,
+          KnowledgeRecord,
+          $$KnowledgeRecordsTableFilterComposer,
+          $$KnowledgeRecordsTableOrderingComposer,
+          $$KnowledgeRecordsTableAnnotationComposer,
+          $$KnowledgeRecordsTableCreateCompanionBuilder,
+          $$KnowledgeRecordsTableUpdateCompanionBuilder,
+          (
+            KnowledgeRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $KnowledgeRecordsTable,
+              KnowledgeRecord
+            >,
+          ),
+          KnowledgeRecord,
+          PrefetchHooks Function()
+        > {
+  $$KnowledgeRecordsTableTableManager(
+    _$AppDatabase db,
+    $KnowledgeRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnowledgeRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnowledgeRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnowledgeRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> observerId = const Value.absent(),
+                Value<String> factKey = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<double> confidence = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<String?> sourceEventId = const Value.absent(),
+                Value<DateTime> discoveredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => KnowledgeRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                observerId: observerId,
+                factKey: factKey,
+                content: content,
+                confidence: confidence,
+                visibility: visibility,
+                sourceEventId: sourceEventId,
+                discoveredAt: discoveredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String observerId,
+                required String factKey,
+                required String content,
+                Value<double> confidence = const Value.absent(),
+                required String visibility,
+                Value<String?> sourceEventId = const Value.absent(),
+                required DateTime discoveredAt,
+                Value<int> rowid = const Value.absent(),
+              }) => KnowledgeRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                observerId: observerId,
+                factKey: factKey,
+                content: content,
+                confidence: confidence,
+                visibility: visibility,
+                sourceEventId: sourceEventId,
+                discoveredAt: discoveredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$KnowledgeRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $KnowledgeRecordsTable,
+      KnowledgeRecord,
+      $$KnowledgeRecordsTableFilterComposer,
+      $$KnowledgeRecordsTableOrderingComposer,
+      $$KnowledgeRecordsTableAnnotationComposer,
+      $$KnowledgeRecordsTableCreateCompanionBuilder,
+      $$KnowledgeRecordsTableUpdateCompanionBuilder,
+      (
+        KnowledgeRecord,
+        BaseReferences<_$AppDatabase, $KnowledgeRecordsTable, KnowledgeRecord>,
+      ),
+      KnowledgeRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$ProviderProfileRecordsTableCreateCompanionBuilder =
+    ProviderProfileRecordsCompanion Function({
+      required String id,
+      required String name,
+      required String providerKind,
+      required String baseUrl,
+      Value<String> defaultModel,
+      Value<String?> credentialAlias,
+      required String settingsJson,
+      Value<bool> enabled,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ProviderProfileRecordsTableUpdateCompanionBuilder =
+    ProviderProfileRecordsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> providerKind,
+      Value<String> baseUrl,
+      Value<String> defaultModel,
+      Value<String?> credentialAlias,
+      Value<String> settingsJson,
+      Value<bool> enabled,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ProviderProfileRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProviderProfileRecordsTable> {
+  $$ProviderProfileRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerKind => $composableBuilder(
+    column: $table.providerKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseUrl => $composableBuilder(
+    column: $table.baseUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get defaultModel => $composableBuilder(
+    column: $table.defaultModel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get credentialAlias => $composableBuilder(
+    column: $table.credentialAlias,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProviderProfileRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProviderProfileRecordsTable> {
+  $$ProviderProfileRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerKind => $composableBuilder(
+    column: $table.providerKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseUrl => $composableBuilder(
+    column: $table.baseUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get defaultModel => $composableBuilder(
+    column: $table.defaultModel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get credentialAlias => $composableBuilder(
+    column: $table.credentialAlias,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProviderProfileRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProviderProfileRecordsTable> {
+  $$ProviderProfileRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get providerKind => $composableBuilder(
+    column: $table.providerKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get baseUrl =>
+      $composableBuilder(column: $table.baseUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get defaultModel => $composableBuilder(
+    column: $table.defaultModel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get credentialAlias => $composableBuilder(
+    column: $table.credentialAlias,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ProviderProfileRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProviderProfileRecordsTable,
+          ProviderProfileRecord,
+          $$ProviderProfileRecordsTableFilterComposer,
+          $$ProviderProfileRecordsTableOrderingComposer,
+          $$ProviderProfileRecordsTableAnnotationComposer,
+          $$ProviderProfileRecordsTableCreateCompanionBuilder,
+          $$ProviderProfileRecordsTableUpdateCompanionBuilder,
+          (
+            ProviderProfileRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ProviderProfileRecordsTable,
+              ProviderProfileRecord
+            >,
+          ),
+          ProviderProfileRecord,
+          PrefetchHooks Function()
+        > {
+  $$ProviderProfileRecordsTableTableManager(
+    _$AppDatabase db,
+    $ProviderProfileRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProviderProfileRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ProviderProfileRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ProviderProfileRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> providerKind = const Value.absent(),
+                Value<String> baseUrl = const Value.absent(),
+                Value<String> defaultModel = const Value.absent(),
+                Value<String?> credentialAlias = const Value.absent(),
+                Value<String> settingsJson = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProviderProfileRecordsCompanion(
+                id: id,
+                name: name,
+                providerKind: providerKind,
+                baseUrl: baseUrl,
+                defaultModel: defaultModel,
+                credentialAlias: credentialAlias,
+                settingsJson: settingsJson,
+                enabled: enabled,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String providerKind,
+                required String baseUrl,
+                Value<String> defaultModel = const Value.absent(),
+                Value<String?> credentialAlias = const Value.absent(),
+                required String settingsJson,
+                Value<bool> enabled = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProviderProfileRecordsCompanion.insert(
+                id: id,
+                name: name,
+                providerKind: providerKind,
+                baseUrl: baseUrl,
+                defaultModel: defaultModel,
+                credentialAlias: credentialAlias,
+                settingsJson: settingsJson,
+                enabled: enabled,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProviderProfileRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProviderProfileRecordsTable,
+      ProviderProfileRecord,
+      $$ProviderProfileRecordsTableFilterComposer,
+      $$ProviderProfileRecordsTableOrderingComposer,
+      $$ProviderProfileRecordsTableAnnotationComposer,
+      $$ProviderProfileRecordsTableCreateCompanionBuilder,
+      $$ProviderProfileRecordsTableUpdateCompanionBuilder,
+      (
+        ProviderProfileRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ProviderProfileRecordsTable,
+          ProviderProfileRecord
+        >,
+      ),
+      ProviderProfileRecord,
+      PrefetchHooks Function()
+    >;
+
+class $AppDatabaseManager {
+  final _$AppDatabase _db;
+  $AppDatabaseManager(this._db);
+  $$ProjectRecordsTableTableManager get projectRecords =>
+      $$ProjectRecordsTableTableManager(_db, _db.projectRecords);
+  $$BranchRecordsTableTableManager get branchRecords =>
+      $$BranchRecordsTableTableManager(_db, _db.branchRecords);
+  $$CanonDocumentRecordsTableTableManager get canonDocumentRecords =>
+      $$CanonDocumentRecordsTableTableManager(_db, _db.canonDocumentRecords);
+  $$EntityTypeRecordsTableTableManager get entityTypeRecords =>
+      $$EntityTypeRecordsTableTableManager(_db, _db.entityTypeRecords);
+  $$WorldEntityRecordsTableTableManager get worldEntityRecords =>
+      $$WorldEntityRecordsTableTableManager(_db, _db.worldEntityRecords);
+  $$RelationRecordsTableTableManager get relationRecords =>
+      $$RelationRecordsTableTableManager(_db, _db.relationRecords);
+  $$RuleRecordsTableTableManager get ruleRecords =>
+      $$RuleRecordsTableTableManager(_db, _db.ruleRecords);
+  $$SimulationRunRecordsTableTableManager get simulationRunRecords =>
+      $$SimulationRunRecordsTableTableManager(_db, _db.simulationRunRecords);
+  $$ActionProposalRecordsTableTableManager get actionProposalRecords =>
+      $$ActionProposalRecordsTableTableManager(_db, _db.actionProposalRecords);
+  $$WorldEventRecordsTableTableManager get worldEventRecords =>
+      $$WorldEventRecordsTableTableManager(_db, _db.worldEventRecords);
+  $$KnowledgeRecordsTableTableManager get knowledgeRecords =>
+      $$KnowledgeRecordsTableTableManager(_db, _db.knowledgeRecords);
+  $$ProviderProfileRecordsTableTableManager get providerProfileRecords =>
+      $$ProviderProfileRecordsTableTableManager(
+        _db,
+        _db.providerProfileRecords,
+      );
+}

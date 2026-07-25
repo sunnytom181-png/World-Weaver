@@ -1,0 +1,58 @@
+# 世界织机（World Weaver）
+
+一个本地优先、无固定题材的多 AI 世界创作与文字推演应用。项目使用 Flutter，一套代码面向 iOS、Android、macOS 和 Windows。
+
+## 当前可用能力
+
+- 创建空白世界、Markdown 世界文档、自定义实体类型与实体
+- 配置实体席位、主持权限、创作者/沉浸视角
+- OpenAI、Anthropic、Gemini、Ollama 与 OpenAI 兼容协议适配
+- 系统安全存储中的模型凭据
+- 行动提案、人工裁定、安全规则执行和原子事件提交
+- 真实状态、公开叙事、席位认知三层信息边界
+- 不可变事件历史、嵌套分支，以及实体/席位/主持权的分支状态回放
+- Argon2id + AES-256-GCM 加密的 `.worldsim` 导入导出
+
+详细完成度与下一步见 [实施状态](docs/IMPLEMENTATION_STATUS.md)。
+
+## 本地开发
+
+要求 Flutter stable、Dart 3.12+。移动与桌面构建还分别需要对应平台工具链。
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter analyze
+flutter test
+flutter run -d macos
+```
+
+本仓库也包含任务期间下载的 Flutter 工具链时，可将上面命令中的 `flutter` 替换为：
+
+```bash
+./work/toolchains/flutter/bin/flutter
+```
+
+## 数据与安全边界
+
+- SQLite/Drift 保存世界数据，正式状态变化与行动状态在同一事务中提交。
+- API 密钥只写入系统 Keychain/Keystore，不进入 SQLite、日志或 `.worldsim` 文件。
+- `.worldsim` 会加密完整项目快照；导入总是创建新项目，不覆盖或自动合并现有项目。
+- 导出前会清除模型配置中的凭据别名和备用凭据引用。
+- 错误口令、密文篡改、危险压缩路径、超限 KDF 参数和过大项目会被拒绝。
+
+## 代码结构
+
+```text
+lib/src/domain/       领域类型与安全 DSL
+lib/src/data/         Drift 数据库、分支回放、快照与加密归档
+lib/src/models/       多厂商模型网关
+lib/src/simulation/   上下文、规则、行动与席位调度
+lib/src/worldbuilding AI 创作建议与差异审核
+lib/src/ui/           响应式手机/桌面界面
+test/                 数据、分支、规则、隔离、网关与归档测试
+```
+
+## 当前机器的构建限制
+
+`flutter analyze` 与 `flutter test` 可运行。原生 macOS/iOS 构建仍需安装完整 Xcode；Android 构建仍需 JDK 17、Android SDK cmdline-tools/Android Studio。CI 会在具备工具链的托管环境中执行分析与测试。

@@ -1,0 +1,105 @@
+import '../domain/models.dart';
+
+class AgentContext {
+  const AgentContext({
+    required this.systemPrompt,
+    required this.context,
+    required this.allowedActionSchema,
+  });
+
+  final String systemPrompt;
+  final String context;
+  final Map<String, Object?> allowedActionSchema;
+}
+
+class ContextBuilder {
+  const ContextBuilder();
+
+  AgentContext build({
+    required WorldEntity actor,
+    required PerspectiveMode perspective,
+    required List<String> canonExcerpts,
+    required List<KnowledgeFact> knowledge,
+    required List<SimulationEvent> recentEvents,
+    required List<RelationEdge> visibleRelations,
+  }) {
+    final buffer = StringBuffer()..writeln('# 正式世界设定');
+    for (final excerpt in canonExcerpts) {
+      buffer.writeln(excerpt);
+    }
+    buffer
+      ..writeln()
+      ..writeln('# 当前身份')
+      ..writeln('名称：${actor.name}')
+      ..writeln('简介：${actor.summary}')
+      ..writeln('目标：${actor.seat.goals.join('；')}')
+      ..writeln('状态：${actor.values}')
+      ..writeln()
+      ..writeln('# 你所知道的事实');
+    for (final fact in knowledge) {
+      buffer.writeln(
+        '- ${fact.content}（可信度 ${(fact.confidence * 100).round()}%）',
+      );
+    }
+
+    buffer
+      ..writeln()
+      ..writeln('# 可见关系');
+    for (final relation in visibleRelations) {
+      buffer.writeln(
+        '- ${relation.sourceId} —${relation.type}→ '
+        '${relation.targetId} ${relation.values}',
+      );
+    }
+
+    buffer
+      ..writeln()
+      ..writeln('# 近期事件');
+    for (final event in recentEvents) {
+      if (perspective == PerspectiveMode.creator) {
+        buffer.writeln(
+          '- [真实] ${event.type}: ${event.truePayload} '
+          '${event.publicNarrative}',
+        );
+      } else if (event.publicNarrative.isNotEmpty) {
+        buffer.writeln('- ${event.publicNarrative}');
+      }
+    }
+
+    return AgentContext(
+      systemPrompt:
+          '${actor.seat.systemPrompt}\n'
+          '你只能基于提供的信息行动。不要声明行动已经成功，'
+          '只提交行动提案并说明理由、目标、资源与保密等级。',
+      context: buffer.toString(),
+      allowedActionSchema: const {
+        'type': 'object',
+        'required': [
+          'actionType',
+          'intent',
+          'arguments',
+          'targetIds',
+          'requestedResources',
+          'visibility',
+        ],
+        'properties': {
+          'actionType': {'type': 'string'},
+          'intent': {'type': 'string'},
+          'arguments': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+          'targetIds': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+          'requestedResources': {'type': 'object'},
+          'visibility': {
+            'type': 'string',
+            'enum': ['private', 'restricted', 'public'],
+          },
+        },
+      },
+    );
+  }
+}

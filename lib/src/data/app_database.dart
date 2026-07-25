@@ -1,0 +1,1352 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
+
+import '../domain/models.dart';
+
+part 'app_database.g.dart';
+
+class ProjectRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get currentBranchId => text()();
+  TextColumn get settingsJson => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class BranchRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get name => text()();
+  TextColumn get parentBranchId => text().nullable()();
+  TextColumn get forkEventId => text().nullable()();
+  IntColumn get forkSequence => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class CanonDocumentRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text().withDefault(const Constant(''))();
+  TextColumn get status => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class EntityTypeRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get name => text()();
+  TextColumn get icon => text().withDefault(const Constant('category'))();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get fieldsJson => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class WorldEntityRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get typeId => text()();
+  TextColumn get name => text()();
+  TextColumn get summary => text().withDefault(const Constant(''))();
+  TextColumn get valuesJson => text()();
+  TextColumn get tagsJson => text()();
+  TextColumn get seatJson => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class RelationRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get sourceId => text()();
+  TextColumn get targetId => text()();
+  TextColumn get type => text()();
+  TextColumn get valuesJson => text()();
+  TextColumn get visibility => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class RuleRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get name => text()();
+  TextColumn get definitionJson => text()();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ActionProposalRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get simulationRunId => text().nullable()();
+  TextColumn get actorId => text()();
+  TextColumn get actionType => text()();
+  TextColumn get status => text()();
+  TextColumn get proposalJson => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class SimulationRunRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get scale => text()();
+  TextColumn get title => text()();
+  TextColumn get status => text()();
+  TextColumn get participantIdsJson => text()();
+  TextColumn get locationId => text().nullable()();
+  TextColumn get linkedEventId => text().nullable()();
+  TextColumn get timeUnit => text().nullable()();
+  IntColumn get stepLimit => integer()();
+  IntColumn get currentStep => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class WorldEventRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  IntColumn get sequence => integer()();
+  TextColumn get eventType => text()();
+  TextColumn get actorId => text().nullable()();
+  TextColumn get sourceActionId => text().nullable()();
+  TextColumn get truePayloadJson => text()();
+  TextColumn get publicNarrative => text().withDefault(const Constant(''))();
+  TextColumn get perceptionDeltasJson => text()();
+  IntColumn get randomSeed => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {branchId, sequence},
+  ];
+}
+
+class KnowledgeRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get observerId => text()();
+  TextColumn get factKey => text()();
+  TextColumn get content => text()();
+  RealColumn get confidence => real().withDefault(const Constant(1))();
+  TextColumn get visibility => text()();
+  TextColumn get sourceEventId => text().nullable()();
+  DateTimeColumn get discoveredAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {projectId, observerId, factKey},
+  ];
+}
+
+class ProviderProfileRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get providerKind => text()();
+  TextColumn get baseUrl => text()();
+  TextColumn get defaultModel => text().withDefault(const Constant(''))();
+  TextColumn get credentialAlias => text().nullable()();
+  TextColumn get settingsJson => text()();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [
+    ProjectRecords,
+    BranchRecords,
+    CanonDocumentRecords,
+    EntityTypeRecords,
+    WorldEntityRecords,
+    RelationRecords,
+    RuleRecords,
+    SimulationRunRecords,
+    ActionProposalRecords,
+    WorldEventRecords,
+    KnowledgeRecords,
+    ProviderProfileRecords,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  final Uuid _uuid = const Uuid();
+
+  @override
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) => migrator.createAll(),
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(simulationRunRecords);
+        await migrator.addColumn(
+          actionProposalRecords,
+          actionProposalRecords.simulationRunId,
+        );
+      }
+    },
+  );
+
+  Stream<List<ProjectRecord>> watchProjects() {
+    return (select(
+      projectRecords,
+    )..orderBy([(row) => OrderingTerm.desc(row.updatedAt)])).watch();
+  }
+
+  Future<ProjectRecord?> findProject(String projectId) {
+    return (select(
+      projectRecords,
+    )..where((row) => row.id.equals(projectId))).getSingleOrNull();
+  }
+
+  Stream<ProjectRecord?> watchProject(String projectId) {
+    return (select(
+      projectRecords,
+    )..where((row) => row.id.equals(projectId))).watchSingleOrNull();
+  }
+
+  Future<void> updateProjectSettings({
+    required String projectId,
+    required Map<String, Object?> settings,
+  }) {
+    return (update(
+      projectRecords,
+    )..where((row) => row.id.equals(projectId))).write(
+      ProjectRecordsCompanion(
+        settingsJson: Value(encodeJson(settings)),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  Future<int> commitHostAuthorityChange({
+    required String projectId,
+    required HostAuthority authority,
+    required HostAuthorityKind kind,
+  }) {
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null) throw StateError('世界不存在');
+
+      final settings = decodeJsonMap(project.settingsJson);
+      final rawCurrent = settings['hostAuthority'];
+      final current = HostAuthority.fromJson(
+        rawCurrent is Map<Object?, Object?>
+            ? rawCurrent.map((key, value) => MapEntry(key.toString(), value))
+            : const {},
+      );
+      final nextSettings = Map<String, Object?>.from(settings)
+        ..['hostAuthority'] = authority.toJson();
+      final now = DateTime.now().toUtc();
+
+      await (update(
+        projectRecords,
+      )..where((row) => row.id.equals(projectId))).write(
+        ProjectRecordsCompanion(
+          settingsJson: Value(encodeJson(nextSettings)),
+          updatedAt: Value(now),
+        ),
+      );
+      return _appendEvent(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: projectId,
+          branchId: project.currentBranchId,
+          sequence: 0,
+          type: 'control.host_authority.changed',
+          truePayload: {
+            'authorityKind': kind.name,
+            'controller': authority.controllerFor(kind).name,
+            'settingsDiff': {
+              'hostAuthority': {
+                'before': current.toJson(),
+                'after': authority.toJson(),
+              },
+            },
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: now,
+        ),
+      );
+    });
+  }
+
+  Future<String> createProject({
+    required String name,
+    String description = '',
+  }) async {
+    final now = DateTime.now().toUtc();
+    final projectId = _uuid.v4();
+    final branchId = _uuid.v4();
+    final settings = {
+      'perspective': PerspectiveMode.creator.name,
+      'scale': SimulationScale.strategic.name,
+      'hostAuthority': const HostAuthority().toJson(),
+      'autoRun': {
+        'maxStrategicTurns': 5,
+        'maxSceneSteps': 20,
+        'maxTokens': 50000,
+        'maxConcurrentRequests': 3,
+      },
+    };
+
+    await transaction(() async {
+      await into(projectRecords).insert(
+        ProjectRecordsCompanion.insert(
+          id: projectId,
+          name: name,
+          description: Value(description),
+          currentBranchId: branchId,
+          settingsJson: encodeJson(settings),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await into(branchRecords).insert(
+        BranchRecordsCompanion.insert(
+          id: branchId,
+          projectId: projectId,
+          name: '主时间线',
+          createdAt: now,
+        ),
+      );
+      await into(canonDocumentRecords).insert(
+        CanonDocumentRecordsCompanion.insert(
+          id: _uuid.v4(),
+          projectId: projectId,
+          title: '世界概览',
+          body: const Value('# 世界概览\n\n从这里开始定义你的世界。'),
+          status: CanonStatus.canon.name,
+          updatedAt: now,
+        ),
+      );
+    });
+    return projectId;
+  }
+
+  Stream<List<CanonDocumentRecord>> watchCanonDocuments(String projectId) {
+    return (select(canonDocumentRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.sortOrder)]))
+        .watch();
+  }
+
+  Future<List<CanonDocumentRecord>> loadCanonDocuments(String projectId) {
+    return (select(canonDocumentRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.sortOrder)]))
+        .get();
+  }
+
+  Future<void> saveCanonDocument({
+    required String id,
+    required String projectId,
+    required String title,
+    required String body,
+    required CanonStatus status,
+    int sortOrder = 0,
+  }) {
+    return into(canonDocumentRecords).insertOnConflictUpdate(
+      CanonDocumentRecordsCompanion.insert(
+        id: id,
+        projectId: projectId,
+        title: title,
+        body: Value(body),
+        status: status.name,
+        sortOrder: Value(sortOrder),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Stream<List<EntityTypeRecord>> watchEntityTypes(String projectId) {
+    return (select(entityTypeRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+        .watch();
+  }
+
+  Future<void> saveEntityType(EntityTypeDefinition definition) {
+    return into(entityTypeRecords).insertOnConflictUpdate(
+      EntityTypeRecordsCompanion.insert(
+        id: definition.id,
+        projectId: definition.projectId,
+        name: definition.name,
+        icon: Value(definition.icon),
+        description: Value(definition.description),
+        fieldsJson: encodeJson(
+          definition.fields.map((field) => field.toJson()).toList(),
+        ),
+      ),
+    );
+  }
+
+  Stream<List<WorldEntityRecord>> watchEntities(String projectId) {
+    return (select(worldEntityRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+        .watch();
+  }
+
+  Stream<List<RelationRecord>> watchRelations(String projectId) {
+    return (select(
+      relationRecords,
+    )..where((row) => row.projectId.equals(projectId))).watch();
+  }
+
+  Future<List<RelationRecord>> loadRelations(String projectId) {
+    return (select(
+      relationRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+  }
+
+  Future<void> saveRelation(RelationEdge relation) {
+    return into(relationRecords).insertOnConflictUpdate(
+      RelationRecordsCompanion.insert(
+        id: relation.id,
+        projectId: relation.projectId,
+        sourceId: relation.sourceId,
+        targetId: relation.targetId,
+        type: relation.type,
+        valuesJson: encodeJson(relation.values),
+        visibility: relation.visibility.name,
+      ),
+    );
+  }
+
+  Future<List<WorldEntityRecord>> loadEntities(String projectId) {
+    return (select(
+      worldEntityRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+  }
+
+  Future<WorldEntityRecord?> findEntity(String entityId) {
+    return (select(
+      worldEntityRecords,
+    )..where((row) => row.id.equals(entityId))).getSingleOrNull();
+  }
+
+  Future<void> saveEntity(WorldEntity entity) {
+    return into(worldEntityRecords).insertOnConflictUpdate(
+      WorldEntityRecordsCompanion.insert(
+        id: entity.id,
+        projectId: entity.projectId,
+        typeId: entity.typeId,
+        name: entity.name,
+        summary: Value(entity.summary),
+        valuesJson: encodeJson(entity.values),
+        tagsJson: encodeJson(entity.tags.toList(growable: false)),
+        seatJson: encodeJson(entity.seat.toJson()),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<int> commitEntityChange(
+    WorldEntity entity, {
+    required String eventType,
+    String? actorId,
+  }) {
+    if (eventType.trim().isEmpty) {
+      throw ArgumentError.value(eventType, 'eventType', '事件类型不能为空');
+    }
+    return transaction(() async {
+      final project = await findProject(entity.projectId);
+      if (project == null) throw StateError('实体所属世界不存在');
+
+      final existing = await findEntity(entity.id);
+      if (existing != null && existing.projectId != entity.projectId) {
+        throw StateError('实体 ID 已被其他世界使用');
+      }
+      final type = await (select(
+        entityTypeRecords,
+      )..where((row) => row.id.equals(entity.typeId))).getSingleOrNull();
+      if (type == null || type.projectId != entity.projectId) {
+        throw StateError('实体类型不存在或不属于当前世界');
+      }
+
+      final before = existing == null
+          ? null
+          : _entitySnapshotFromRecord(existing);
+      final after = _entitySnapshot(entity);
+      final now = DateTime.now().toUtc();
+      await saveEntity(entity);
+      return _appendEvent(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: entity.projectId,
+          branchId: project.currentBranchId,
+          sequence: 0,
+          type: eventType,
+          actorId: actorId,
+          truePayload: {
+            'entityId': entity.id,
+            'entityName': entity.name,
+            'stateDiff': {
+              entity.id: {'before': before, 'after': after},
+            },
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: now,
+        ),
+      );
+    });
+  }
+
+  Future<void> saveRule(RuleDefinition rule) {
+    return into(ruleRecords).insertOnConflictUpdate(
+      RuleRecordsCompanion.insert(
+        id: rule.id,
+        projectId: rule.projectId,
+        name: rule.name,
+        definitionJson: encodeJson(rule.toJson()),
+        enabled: Value(rule.enabled),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Stream<List<RuleRecord>> watchRules(String projectId) {
+    return (select(ruleRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+        .watch();
+  }
+
+  Future<List<RuleRecord>> loadEnabledRules(String projectId) {
+    return (select(ruleRecords)..where(
+          (row) => row.projectId.equals(projectId) & row.enabled.equals(true),
+        ))
+        .get();
+  }
+
+  Future<String> createSimulationRun({
+    required String projectId,
+    required String branchId,
+    required SimulationScale scale,
+    required String title,
+    required List<String> participantIds,
+    String? locationId,
+    String? linkedEventId,
+    String? timeUnit,
+    required int stepLimit,
+  }) {
+    if (stepLimit < 1) {
+      throw ArgumentError.value(stepLimit, 'stepLimit', '步骤上限必须大于零');
+    }
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null || project.currentBranchId != branchId) {
+        throw StateError('只能在当前历史分支创建推演');
+      }
+      final active =
+          await (select(simulationRunRecords)..where(
+                (row) =>
+                    row.projectId.equals(projectId) &
+                    row.branchId.equals(branchId) &
+                    row.status.isNotIn({
+                      SimulationRunStatus.completed.name,
+                      SimulationRunStatus.cancelled.name,
+                    }),
+              ))
+              .getSingleOrNull();
+      if (active != null) throw StateError('当前分支已有未完成的推演');
+      final id = _uuid.v4();
+      await into(simulationRunRecords).insert(
+        SimulationRunRecordsCompanion.insert(
+          id: id,
+          projectId: projectId,
+          branchId: branchId,
+          scale: scale.name,
+          title: title,
+          status: scale == SimulationScale.scene
+              ? SimulationRunStatus.active.name
+              : SimulationRunStatus.collecting.name,
+          participantIdsJson: encodeJson(participantIds),
+          locationId: Value(locationId),
+          linkedEventId: Value(linkedEventId),
+          timeUnit: Value(timeUnit),
+          stepLimit: stepLimit,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+      return id;
+    });
+  }
+
+  Stream<List<SimulationRunRecord>> watchSimulationRuns(String projectId) {
+    return (select(simulationRunRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
+        .watch();
+  }
+
+  Future<SimulationRunRecord?> findSimulationRun(String runId) {
+    return (select(
+      simulationRunRecords,
+    )..where((row) => row.id.equals(runId))).getSingleOrNull();
+  }
+
+  Future<void> updateSimulationRunStatus({
+    required String runId,
+    required SimulationRunStatus status,
+  }) {
+    return (update(
+      simulationRunRecords,
+    )..where((row) => row.id.equals(runId))).write(
+      SimulationRunRecordsCompanion(
+        status: Value(status.name),
+        completedAt: Value(
+          {
+                SimulationRunStatus.completed,
+                SimulationRunStatus.cancelled,
+              }.contains(status)
+              ? DateTime.now().toUtc()
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Future<void> saveActionProposal(ActionProposal proposal) {
+    return into(actionProposalRecords).insertOnConflictUpdate(
+      ActionProposalRecordsCompanion.insert(
+        id: proposal.id,
+        projectId: proposal.projectId,
+        branchId: proposal.branchId,
+        simulationRunId: Value(proposal.simulationRunId),
+        actorId: proposal.actorId,
+        actionType: proposal.actionType,
+        status: proposal.status.name,
+        proposalJson: encodeJson({
+          'intent': proposal.intent,
+          'arguments': proposal.arguments,
+          'payload': proposal.payload,
+          'targetIds': proposal.targetIds,
+          'requestedResources': proposal.requestedResources,
+          'visibility': proposal.visibility.name,
+        }),
+        createdAt: proposal.createdAt,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Stream<List<ActionProposalRecord>> watchPendingActions(
+    String projectId, {
+    String? branchId,
+    String? simulationRunId,
+  }) {
+    const terminalStates = {'rejected', 'committed', 'failed'};
+    return (select(actionProposalRecords)
+          ..where(
+            (row) =>
+                row.projectId.equals(projectId) &
+                (branchId == null
+                    ? const Constant(true)
+                    : row.branchId.equals(branchId)) &
+                (simulationRunId == null
+                    ? const Constant(true)
+                    : row.simulationRunId.equals(simulationRunId)) &
+                row.status.isNotIn(terminalStates),
+          )
+          ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+        .watch();
+  }
+
+  Future<List<ActionProposalRecord>> loadPendingActions({
+    required String projectId,
+    required String branchId,
+    String? simulationRunId,
+  }) {
+    const terminalStates = {'rejected', 'committed', 'failed'};
+    return (select(actionProposalRecords)
+          ..where(
+            (row) =>
+                row.projectId.equals(projectId) &
+                row.branchId.equals(branchId) &
+                (simulationRunId == null
+                    ? const Constant(true)
+                    : row.simulationRunId.equals(simulationRunId)) &
+                row.status.isNotIn(terminalStates),
+          )
+          ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+        .get();
+  }
+
+  Future<void> updateActionStatus({
+    required String actionId,
+    required ActionStatus status,
+  }) {
+    return (update(
+      actionProposalRecords,
+    )..where((row) => row.id.equals(actionId))).write(
+      ActionProposalRecordsCompanion(
+        status: Value(status.name),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  Future<int> appendEvent(SimulationEvent event) async {
+    return transaction(() => _appendEvent(event));
+  }
+
+  Future<List<int>> commitAction({
+    required String actionId,
+    required List<SimulationEvent> events,
+    WorldEntity? materializedEntity,
+    List<KnowledgeFact> knowledge = const [],
+  }) {
+    return commitActionBatch(
+      actionIds: [actionId],
+      events: events,
+      materializedEntities: [?materializedEntity],
+      knowledge: knowledge,
+      incrementSceneSteps: 1,
+    );
+  }
+
+  Future<List<int>> commitActionBatch({
+    required List<String> actionIds,
+    required List<SimulationEvent> events,
+    List<WorldEntity> materializedEntities = const [],
+    List<KnowledgeFact> knowledge = const [],
+    String? completeRunId,
+    int incrementSceneSteps = 0,
+  }) {
+    if (actionIds.isEmpty) {
+      throw ArgumentError.value(actionIds, 'actionIds', '至少需要一个行动');
+    }
+    if (events.isEmpty) {
+      throw ArgumentError.value(events, 'events', '至少需要一个正式事件');
+    }
+    return transaction(() async {
+      final actions = await (select(
+        actionProposalRecords,
+      )..where((row) => row.id.isIn(actionIds))).get();
+      if (actions.length != actionIds.toSet().length) {
+        throw StateError('至少一个待提交行动不存在');
+      }
+      for (final action in actions) {
+        if ({
+          ActionStatus.rejected.name,
+          ActionStatus.committed.name,
+          ActionStatus.failed.name,
+        }.contains(action.status)) {
+          throw StateError('行动已经进入终态，不能重复提交');
+        }
+      }
+      final projectIds = actions.map((action) => action.projectId).toSet();
+      final branchIds = actions.map((action) => action.branchId).toSet();
+      if (projectIds.length != 1 || branchIds.length != 1) {
+        throw StateError('同批行动必须属于同一个世界与历史分支');
+      }
+      final projectId = projectIds.single;
+      final branchId = branchIds.single;
+      final actionIdSet = actionIds.toSet();
+      if (events.any(
+        (event) =>
+            event.projectId != projectId ||
+            event.branchId != branchId ||
+            (event.sourceActionId == null
+                ? completeRunId == null
+                : !actionIdSet.contains(event.sourceActionId)),
+      )) {
+        throw StateError('正式事件与行动所属世界或分支不一致');
+      }
+
+      for (final entity in materializedEntities) {
+        if (entity.projectId != projectId) {
+          throw StateError('物化实体不属于行动所在世界');
+        }
+        await saveEntity(entity);
+      }
+      for (final fact in knowledge) {
+        if (fact.projectId != projectId) {
+          throw StateError('认知记录不属于行动所在世界');
+        }
+        await upsertKnowledge(fact);
+      }
+
+      final sequences = <int>[];
+      for (final event in events) {
+        sequences.add(await _appendEvent(event));
+      }
+      for (final actionId in actionIds) {
+        await updateActionStatus(
+          actionId: actionId,
+          status: ActionStatus.committed,
+        );
+      }
+
+      final runIds = actions
+          .map((action) => action.simulationRunId)
+          .whereType<String>()
+          .toSet();
+      if (completeRunId != null) {
+        if (runIds.length != 1 || runIds.single != completeRunId) {
+          throw StateError('宏观行动不属于待完成的同一回合');
+        }
+        final run = await findSimulationRun(completeRunId);
+        if (run == null ||
+            run.projectId != projectId ||
+            run.branchId != branchId) {
+          throw StateError('待完成的推演不存在');
+        }
+        await (update(
+          simulationRunRecords,
+        )..where((row) => row.id.equals(completeRunId))).write(
+          SimulationRunRecordsCompanion(
+            status: Value(SimulationRunStatus.completed.name),
+            currentStep: Value(run.currentStep + 1),
+            completedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+      } else if (incrementSceneSteps > 0 && runIds.isNotEmpty) {
+        if (runIds.length != 1) throw StateError('场景行动不能跨多个推演');
+        final runId = runIds.single;
+        final run = await findSimulationRun(runId);
+        if (run == null || run.scale != SimulationScale.scene.name) {
+          throw StateError('人物场景不存在');
+        }
+        if (run.currentStep + incrementSceneSteps > run.stepLimit) {
+          throw StateError('人物场景已达到步骤上限');
+        }
+        await (update(
+          simulationRunRecords,
+        )..where((row) => row.id.equals(runId))).write(
+          SimulationRunRecordsCompanion(
+            currentStep: Value(run.currentStep + incrementSceneSteps),
+          ),
+        );
+      }
+      return sequences;
+    });
+  }
+
+  Future<int> completeSimulationRun({
+    required String runId,
+    required SimulationEvent event,
+    List<KnowledgeFact> knowledge = const [],
+  }) {
+    return transaction(() async {
+      final run = await findSimulationRun(runId);
+      if (run == null) throw StateError('推演不存在');
+      if ({
+        SimulationRunStatus.completed.name,
+        SimulationRunStatus.cancelled.name,
+      }.contains(run.status)) {
+        throw StateError('推演已经结束');
+      }
+      if (event.projectId != run.projectId ||
+          event.branchId != run.branchId ||
+          event.sourceActionId != null) {
+        throw StateError('结束事件与推演不一致');
+      }
+      final pending =
+          await (select(actionProposalRecords)..where(
+                (row) =>
+                    row.simulationRunId.equals(runId) &
+                    row.status.isNotIn({
+                      ActionStatus.rejected.name,
+                      ActionStatus.committed.name,
+                      ActionStatus.failed.name,
+                    }),
+              ))
+              .get();
+      if (pending.isNotEmpty) throw StateError('仍有待裁定行动，不能结束推演');
+      for (final fact in knowledge) {
+        if (fact.projectId != run.projectId) {
+          throw StateError('认知记录不属于推演所在世界');
+        }
+        await upsertKnowledge(fact);
+      }
+      final sequence = await _appendEvent(event);
+      await (update(
+        simulationRunRecords,
+      )..where((row) => row.id.equals(runId))).write(
+        SimulationRunRecordsCompanion(
+          status: Value(SimulationRunStatus.completed.name),
+          completedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+      return sequence;
+    });
+  }
+
+  Future<int> _appendEvent(SimulationEvent event) async {
+    final branch = await (select(
+      branchRecords,
+    )..where((row) => row.id.equals(event.branchId))).getSingleOrNull();
+    if (branch == null || branch.projectId != event.projectId) {
+      throw StateError('事件目标分支不存在或不属于当前世界');
+    }
+    final history = await loadBranchHistory(event.branchId);
+    final latestSequence = history.fold<int>(
+      0,
+      (latest, item) => item.sequence > latest ? item.sequence : latest,
+    );
+    final sequence = latestSequence + 1;
+    await into(worldEventRecords).insert(
+      WorldEventRecordsCompanion.insert(
+        id: event.id,
+        projectId: event.projectId,
+        branchId: event.branchId,
+        sequence: sequence,
+        eventType: event.type,
+        actorId: Value(event.actorId),
+        sourceActionId: Value(event.sourceActionId),
+        truePayloadJson: encodeJson(event.truePayload),
+        publicNarrative: Value(event.publicNarrative),
+        perceptionDeltasJson: encodeJson(event.perceptionDeltas),
+        randomSeed: Value(event.randomSeed),
+        createdAt: event.createdAt,
+      ),
+    );
+    await (update(
+      projectRecords,
+    )..where((row) => row.id.equals(event.projectId))).write(
+      ProjectRecordsCompanion(updatedAt: Value(DateTime.now().toUtc())),
+    );
+    return sequence;
+  }
+
+  Stream<List<WorldEventRecord>> watchBranchEvents(String branchId) {
+    return Stream.fromFuture(
+      (select(
+        branchRecords,
+      )..where((row) => row.id.equals(branchId))).getSingle(),
+    ).asyncExpand((branch) {
+      return (select(worldEventRecords)
+            ..where((row) => row.projectId.equals(branch.projectId)))
+          .watch()
+          .asyncMap((_) => loadBranchHistory(branchId));
+    });
+  }
+
+  Stream<List<BranchRecord>> watchBranches(String projectId) {
+    return (select(branchRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+        .watch();
+  }
+
+  Future<List<WorldEventRecord>> loadBranchHistory(String branchId) async {
+    final branch = await (select(
+      branchRecords,
+    )..where((row) => row.id.equals(branchId))).getSingle();
+    final ownEvents =
+        await (select(worldEventRecords)
+              ..where((row) => row.branchId.equals(branchId))
+              ..orderBy([(row) => OrderingTerm.asc(row.sequence)]))
+            .get();
+    if (branch.parentBranchId == null) return ownEvents;
+
+    final parentEvents = await loadBranchHistory(branch.parentBranchId!);
+    final inherited = parentEvents
+        .where((event) => event.sequence <= (branch.forkSequence ?? 0))
+        .toList(growable: false);
+    return [...inherited, ...ownEvents]
+      ..sort((left, right) => left.sequence.compareTo(right.sequence));
+  }
+
+  Future<String> forkBranch({
+    required String projectId,
+    required String fromBranchId,
+    required WorldEventRecord atEvent,
+    required String name,
+  }) async {
+    final sourceBranch = await (select(
+      branchRecords,
+    )..where((row) => row.id.equals(fromBranchId))).getSingleOrNull();
+    if (sourceBranch == null || sourceBranch.projectId != projectId) {
+      throw StateError('源分支不存在或不属于当前世界');
+    }
+    final project = await findProject(projectId);
+    if (project == null) throw StateError('世界不存在');
+    final sourceHistory = await loadBranchHistory(fromBranchId);
+    if (!sourceHistory.any((event) => event.id == atEvent.id)) {
+      throw StateError('分叉事件不属于源分支的历史');
+    }
+    final branchId = _uuid.v4();
+    final now = DateTime.now().toUtc();
+    await transaction(() async {
+      await into(branchRecords).insert(
+        BranchRecordsCompanion.insert(
+          id: branchId,
+          projectId: projectId,
+          name: name,
+          parentBranchId: Value(fromBranchId),
+          forkEventId: Value(atEvent.id),
+          forkSequence: Value(atEvent.sequence),
+          createdAt: now,
+        ),
+      );
+      await _rebuildMaterializedState(
+        fromBranchId: project.currentBranchId,
+        toBranchId: branchId,
+      );
+      await (update(
+        projectRecords,
+      )..where((row) => row.id.equals(projectId))).write(
+        ProjectRecordsCompanion(
+          currentBranchId: Value(branchId),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+    return branchId;
+  }
+
+  Future<void> switchBranch({
+    required String projectId,
+    required String branchId,
+  }) async {
+    final branch = await (select(
+      branchRecords,
+    )..where((row) => row.id.equals(branchId))).getSingleOrNull();
+    if (branch == null || branch.projectId != projectId) {
+      throw StateError('目标分支不存在或不属于当前世界');
+    }
+    final project = await findProject(projectId);
+    if (project == null) throw StateError('世界不存在');
+    if (project.currentBranchId == branchId) return;
+    await transaction(() async {
+      await _rebuildMaterializedState(
+        fromBranchId: project.currentBranchId,
+        toBranchId: branchId,
+      );
+      await (update(
+        projectRecords,
+      )..where((row) => row.id.equals(projectId))).write(
+        ProjectRecordsCompanion(
+          currentBranchId: Value(branchId),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+    });
+  }
+
+  Future<void> _rebuildMaterializedState({
+    required String fromBranchId,
+    required String toBranchId,
+  }) async {
+    final currentHistory = await loadBranchHistory(fromBranchId);
+    for (final event in currentHistory.reversed) {
+      await _applyEventStateSnapshot(event, snapshotKey: 'before');
+    }
+    final targetHistory = await loadBranchHistory(toBranchId);
+    for (final event in targetHistory) {
+      await _applyEventStateSnapshot(event, snapshotKey: 'after');
+    }
+  }
+
+  Future<void> _applyEventStateSnapshot(
+    WorldEventRecord event, {
+    required String snapshotKey,
+  }) async {
+    final payload = decodeJsonMap(event.truePayloadJson);
+    final rawDiff = payload['stateDiff'];
+    if (rawDiff is Map<Object?, Object?>) {
+      for (final entry in rawDiff.entries) {
+        final entityId = entry.key.toString();
+        final entityDiff = entry.value;
+        if (entityDiff is! Map<Object?, Object?> ||
+            !entityDiff.containsKey(snapshotKey)) {
+          continue;
+        }
+        final snapshot = entityDiff[snapshotKey];
+        if (snapshot == null) {
+          await (delete(worldEntityRecords)..where(
+                (row) =>
+                    row.id.equals(entityId) &
+                    row.projectId.equals(event.projectId),
+              ))
+              .go();
+          continue;
+        }
+        if (snapshot is! Map<Object?, Object?>) continue;
+        await _applyEntitySnapshot(
+          event: event,
+          entityId: entityId,
+          snapshot: snapshot,
+        );
+      }
+    }
+
+    final rawSettingsDiff = payload['settingsDiff'];
+    if (rawSettingsDiff is Map<Object?, Object?>) {
+      final project = await findProject(event.projectId);
+      if (project == null) return;
+      final settings = decodeJsonMap(project.settingsJson);
+      var changed = false;
+      for (final entry in rawSettingsDiff.entries) {
+        final settingDiff = entry.value;
+        if (settingDiff is! Map<Object?, Object?> ||
+            !settingDiff.containsKey(snapshotKey)) {
+          continue;
+        }
+        final value = settingDiff[snapshotKey];
+        if (value == null) {
+          settings.remove(entry.key.toString());
+        } else {
+          settings[entry.key.toString()] = value;
+        }
+        changed = true;
+      }
+      if (changed) {
+        await (update(
+          projectRecords,
+        )..where((row) => row.id.equals(event.projectId))).write(
+          ProjectRecordsCompanion(
+            settingsJson: Value(encodeJson(settings)),
+            updatedAt: Value(event.createdAt),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _applyEntitySnapshot({
+    required WorldEventRecord event,
+    required String entityId,
+    required Map<Object?, Object?> snapshot,
+  }) async {
+    final values = snapshot['values'];
+    final tags = snapshot['tags'];
+    final seat = snapshot['seat'];
+    final hasFullSnapshot =
+        snapshot['typeId'] is String &&
+        snapshot['name'] is String &&
+        snapshot['summary'] is String &&
+        seat is Map<Object?, Object?>;
+
+    if (hasFullSnapshot) {
+      final snapshotProjectId = snapshot['projectId'];
+      if (snapshotProjectId != null &&
+          snapshotProjectId.toString() != event.projectId) {
+        throw StateError('事件中的实体快照属于其他世界');
+      }
+      await into(worldEntityRecords).insertOnConflictUpdate(
+        WorldEntityRecordsCompanion.insert(
+          id: entityId,
+          projectId: event.projectId,
+          typeId: snapshot['typeId']! as String,
+          name: snapshot['name']! as String,
+          summary: Value(snapshot['summary']! as String),
+          valuesJson: encodeJson(
+            values is Map<Object?, Object?>
+                ? values.map((key, value) => MapEntry(key.toString(), value))
+                : const <String, Object?>{},
+          ),
+          tagsJson: encodeJson(
+            tags is List<Object?>
+                ? tags.whereType<String>().toList(growable: false)
+                : const <String>[],
+          ),
+          seatJson: encodeJson(
+            seat.map((key, value) => MapEntry(key.toString(), value)),
+          ),
+          updatedAt: event.createdAt,
+        ),
+      );
+      return;
+    }
+
+    final entity = await findEntity(entityId);
+    if (entity == null || entity.projectId != event.projectId) return;
+    final valuesJson = values is Map<Object?, Object?>
+        ? Value(
+            encodeJson(
+              values.map((key, value) => MapEntry(key.toString(), value)),
+            ),
+          )
+        : const Value<String>.absent();
+    final tagsJson = tags is List<Object?>
+        ? Value(encodeJson(tags.whereType<String>().toList(growable: false)))
+        : const Value<String>.absent();
+    await (update(
+      worldEntityRecords,
+    )..where((row) => row.id.equals(entityId))).write(
+      WorldEntityRecordsCompanion(
+        valuesJson: valuesJson,
+        tagsJson: tagsJson,
+        updatedAt: Value(event.createdAt),
+      ),
+    );
+  }
+
+  Map<String, Object?> _entitySnapshot(WorldEntity entity) {
+    return {
+      'projectId': entity.projectId,
+      'typeId': entity.typeId,
+      'name': entity.name,
+      'summary': entity.summary,
+      'values': entity.values,
+      'tags': entity.tags.toList(growable: false)..sort(),
+      'seat': entity.seat.toJson(),
+    };
+  }
+
+  Map<String, Object?> _entitySnapshotFromRecord(WorldEntityRecord record) {
+    final rawTags = jsonDecode(record.tagsJson);
+    return {
+      'projectId': record.projectId,
+      'typeId': record.typeId,
+      'name': record.name,
+      'summary': record.summary,
+      'values': decodeJsonMap(record.valuesJson),
+      'tags': rawTags is List<Object?>
+          ? (rawTags.whereType<String>().toList(growable: false)..sort())
+          : const <String>[],
+      'seat': decodeJsonMap(record.seatJson),
+    };
+  }
+
+  Future<void> upsertKnowledge(KnowledgeFact record) {
+    return into(knowledgeRecords).insertOnConflictUpdate(
+      KnowledgeRecordsCompanion.insert(
+        id: record.id,
+        projectId: record.projectId,
+        observerId: record.observerId,
+        factKey: record.factKey,
+        content: record.content,
+        confidence: Value(record.confidence),
+        visibility: record.visibility.name,
+        sourceEventId: Value(record.sourceEventId),
+        discoveredAt: record.discoveredAt,
+      ),
+    );
+  }
+
+  Future<List<KnowledgeFact>> loadKnowledge({
+    required String projectId,
+    required String observerId,
+  }) async {
+    final rows =
+        await (select(knowledgeRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  row.observerId.equals(observerId),
+            ))
+            .get();
+    return rows
+        .map(
+          (row) => KnowledgeFact(
+            id: row.id,
+            projectId: row.projectId,
+            observerId: row.observerId,
+            factKey: row.factKey,
+            content: row.content,
+            confidence: row.confidence,
+            visibility: enumByName(
+              VisibilityLevel.values,
+              row.visibility,
+              VisibilityLevel.private,
+            ),
+            discoveredAt: row.discoveredAt,
+            sourceEventId: row.sourceEventId,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Stream<List<ProviderProfileRecord>> watchProviderProfiles() {
+    return (select(
+      providerProfileRecords,
+    )..orderBy([(row) => OrderingTerm.asc(row.name)])).watch();
+  }
+
+  Future<ProviderProfileRecord?> findProviderProfile(String profileId) {
+    return (select(
+      providerProfileRecords,
+    )..where((row) => row.id.equals(profileId))).getSingleOrNull();
+  }
+
+  Future<void> saveProviderProfile({
+    required String id,
+    required String name,
+    required String providerKind,
+    required String baseUrl,
+    required String defaultModel,
+    required String? credentialAlias,
+    required Map<String, Object?> settings,
+    bool enabled = true,
+  }) {
+    return into(providerProfileRecords).insertOnConflictUpdate(
+      ProviderProfileRecordsCompanion.insert(
+        id: id,
+        name: name,
+        providerKind: providerKind,
+        baseUrl: baseUrl,
+        defaultModel: Value(defaultModel),
+        credentialAlias: Value(credentialAlias),
+        settingsJson: encodeJson(settings),
+        enabled: Value(enabled),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+}
+
+QueryExecutor _openConnection() {
+  return DatabaseConnection.delayed(
+    Future(() async {
+      final directory = await getApplicationSupportDirectory();
+      final databaseFile = File(p.join(directory.path, 'world_weaver.sqlite'));
+      return DatabaseConnection(
+        NativeDatabase.createInBackground(databaseFile),
+      );
+    }),
+  );
+}
