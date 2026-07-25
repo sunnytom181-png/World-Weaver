@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'model_provider.dart';
+import 'provider_profile_secrets.dart';
 
 abstract class HttpModelProviderBase implements ModelProviderAdapter {
   HttpModelProviderBase({
@@ -11,8 +12,14 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
     required this.displayName,
     required this.baseUrl,
     required this.apiKey,
+    Map<String, String> customHeaders = const {},
     Dio? dio,
-  }) : dio = dio ?? Dio();
+  }) : customHeaders = Map.unmodifiable(customHeaders),
+       dio = dio ?? Dio() {
+    for (final entry in customHeaders.entries) {
+      validateCustomHeader(entry.key, entry.value);
+    }
+  }
 
   @override
   final String id;
@@ -20,6 +27,7 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
   final String displayName;
   final String baseUrl;
   final String? apiKey;
+  final Map<String, String> customHeaders;
   final Dio dio;
   final Map<String, CancelToken> _cancelTokens = {};
 
@@ -36,6 +44,19 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
   @override
   void cancel(String requestId) {
     _cancelTokens.remove(requestId)?.cancel('用户取消');
+  }
+
+  Map<String, String> requestHeaders([
+    Map<String, String> managedHeaders = const {},
+  ]) {
+    final headers = Map<String, String>.from(customHeaders);
+    for (final managedHeader in managedHeaders.entries) {
+      headers.removeWhere(
+        (name, value) => name.toLowerCase() == managedHeader.key.toLowerCase(),
+      );
+      headers[managedHeader.key] = managedHeader.value;
+    }
+    return Map.unmodifiable(headers);
   }
 
   @override
@@ -163,6 +184,7 @@ class OpenAiCompatibleAdapter extends HttpModelProviderBase {
     required super.displayName,
     required super.baseUrl,
     required super.apiKey,
+    super.customHeaders,
     super.dio,
   });
 
@@ -270,10 +292,10 @@ class OpenAiCompatibleAdapter extends HttpModelProviderBase {
     }
   }
 
-  Map<String, String> get _headers => {
+  Map<String, String> get _headers => requestHeaders({
     'Content-Type': 'application/json',
     if (apiKey != null && apiKey!.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-  };
+  });
 }
 
 class OpenAiResponsesAdapter extends HttpModelProviderBase {
@@ -282,6 +304,7 @@ class OpenAiResponsesAdapter extends HttpModelProviderBase {
     required super.displayName,
     required super.baseUrl,
     required super.apiKey,
+    super.customHeaders,
     super.dio,
   });
 
@@ -295,10 +318,10 @@ class OpenAiResponsesAdapter extends HttpModelProviderBase {
     vision: true,
   );
 
-  Map<String, String> get _headers => {
+  Map<String, String> get _headers => requestHeaders({
     'Content-Type': 'application/json',
     if (apiKey != null && apiKey!.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-  };
+  });
 
   @override
   Future<List<String>> listModels() async {
@@ -380,7 +403,7 @@ class OpenAiResponsesAdapter extends HttpModelProviderBase {
               }
             }
           case 'response.failed':
-            throw StateError('OpenAI 响应生成失败');
+            throw StateError('模型服务拒绝或未能生成响应');
         }
       }
     } finally {
@@ -395,6 +418,7 @@ class AnthropicMessagesAdapter extends HttpModelProviderBase {
     required super.displayName,
     required super.baseUrl,
     required super.apiKey,
+    super.customHeaders,
     super.dio,
   });
 
@@ -405,11 +429,11 @@ class AnthropicMessagesAdapter extends HttpModelProviderBase {
   ProviderCapabilities get capabilities =>
       const ProviderCapabilities(usageReporting: true, vision: true);
 
-  Map<String, String> get _headers => {
+  Map<String, String> get _headers => requestHeaders({
     'Content-Type': 'application/json',
     'anthropic-version': '2023-06-01',
     if (apiKey != null && apiKey!.isNotEmpty) 'x-api-key': apiKey!,
-  };
+  });
 
   @override
   Future<List<String>> listModels() async {
@@ -497,6 +521,7 @@ class GeminiAdapter extends HttpModelProviderBase {
     required super.displayName,
     required super.baseUrl,
     required super.apiKey,
+    super.customHeaders,
     super.dio,
   });
 
@@ -510,10 +535,10 @@ class GeminiAdapter extends HttpModelProviderBase {
     vision: true,
   );
 
-  Map<String, String> get _headers => {
+  Map<String, String> get _headers => requestHeaders({
     'Content-Type': 'application/json',
     if (apiKey != null && apiKey!.isNotEmpty) 'x-goog-api-key': apiKey!,
-  };
+  });
 
   @override
   Future<List<String>> listModels() async {
@@ -617,6 +642,7 @@ class OllamaAdapter extends HttpModelProviderBase {
     required super.id,
     required super.displayName,
     required super.baseUrl,
+    super.customHeaders,
     super.dio,
   }) : super(apiKey: null);
 
@@ -629,7 +655,10 @@ class OllamaAdapter extends HttpModelProviderBase {
 
   @override
   Future<List<String>> listModels() async {
-    final response = await dio.get<Map<String, Object?>>('$baseUrl/api/tags');
+    final response = await dio.get<Map<String, Object?>>(
+      '$baseUrl/api/tags',
+      options: Options(headers: requestHeaders()),
+    );
     final models = response.data?['models'];
     if (models is! List<Object?>) return const [];
     return models
@@ -664,7 +693,10 @@ class OllamaAdapter extends HttpModelProviderBase {
           },
           if (request.responseSchema != null) 'format': request.responseSchema,
         },
-        options: Options(responseType: ResponseType.stream),
+        options: Options(
+          headers: requestHeaders({'Content-Type': 'application/json'}),
+          responseType: ResponseType.stream,
+        ),
         cancelToken: cancelToken,
       );
       final body = response.data;

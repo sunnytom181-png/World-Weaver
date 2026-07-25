@@ -1,0 +1,8 @@
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"城门"}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"开启"}
+
+event: response.completed
+data: {"type":"response.completed","response":{"usage":{"input_tokens":9,"output_tokens":2,"total_tokens":11}}}

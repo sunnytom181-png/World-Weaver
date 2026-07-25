@@ -191,7 +191,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
     final id = existing?.id ?? const Uuid().v4();
     await ref
         .read(databaseProvider)
-        .saveCanonDocument(
+        .commitCanonDocument(
           id: id,
           projectId: widget.projectId,
           title: title.text.trim(),

@@ -7,8 +7,9 @@ import '../data/mappers.dart';
 import '../domain/models.dart';
 import '../models/adapter_factory.dart';
 import '../models/credential_store.dart';
+import '../models/model_failover.dart';
 import '../models/model_provider.dart';
-import '../models/provider_catalog.dart';
+import '../models/provider_runtime.dart';
 import 'context_builder.dart';
 
 class AgentTurnResult {
@@ -31,11 +32,13 @@ class AgentTurnRunner {
   AgentTurnRunner({
     required this.database,
     required this.credentials,
+    this.adapterBuilder = ModelAdapterFactory.create,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase database;
   final CredentialStore credentials;
+  final ModelAdapterBuilder adapterBuilder;
   final Uuid _uuid;
   final ContextBuilder _contextBuilder = const ContextBuilder();
 
@@ -104,15 +107,10 @@ class AgentTurnRunner {
       }
       final profile = await database.findProviderProfile(profileId);
       if (profile == null) throw StateError('模型配置已不存在');
-      final key = profile.credentialAlias == null
-          ? null
-          : await credentials.read(profile.credentialAlias!);
-      final adapter = ModelAdapterFactory.create(
-        preset: ProviderCatalog.byId(profile.providerKind),
-        profileId: profile.id,
-        displayName: profile.name,
-        baseUrl: profile.baseUrl,
-        apiKey: key,
+      final primaryRuntime = await resolveProviderRuntime(
+        profile: profile,
+        credentials: credentials,
+        adapterBuilder: adapterBuilder,
       );
       final documents = await database.loadCanonDocuments(project.id);
       final knowledge = await database.loadKnowledge(
@@ -145,25 +143,29 @@ class AgentTurnRunner {
         recentEvents: recentEvents,
         visibleRelations: relations,
       );
-      final result = await adapter.generateStructured(
-        ModelRequest(
-          requestId: _uuid.v4(),
-          model: model,
-          systemPrompt: context.systemPrompt,
-          messages: [
-            ModelMessage(
-              role: ModelRole.user,
-              content:
-                  '${context.context}\n\n'
-                  '现在请基于自己的目标提交这一回合最重要的一项行动。',
-            ),
-          ],
-          temperature: actor.seat.temperature,
-          maxOutputTokens: actor.seat.maxOutputTokens,
-          responseSchema: context.allowedActionSchema,
-        ),
+      final request = ModelRequest(
+        requestId: _uuid.v4(),
+        model: model,
+        systemPrompt: context.systemPrompt,
+        messages: [
+          ModelMessage(
+            role: ModelRole.user,
+            content:
+                '${context.context}\n\n'
+                '现在请基于自己的目标提交这一回合最重要的一项行动。',
+          ),
+        ],
+        temperature: actor.seat.temperature,
+        maxOutputTokens: actor.seat.maxOutputTokens,
+        responseSchema: context.allowedActionSchema,
       );
-      final json = result.value;
+      final failoverResult = await generateStructuredWithFailover(
+        primary: () => primaryRuntime.adapter.generateStructured(request),
+        fallback: actor.seat.fallbackEnabled
+            ? () => _runFallback(actor: actor, request: request)
+            : null,
+      );
+      final json = failoverResult.result.value;
       final actionId = _uuid.v4();
       final resources = json['requestedResources'];
       final action = ActionProposal(
@@ -204,7 +206,9 @@ class AgentTurnRunner {
         entityId: actor.id,
         entityName: actor.name,
         success: true,
-        message: '已提交行动提案',
+        message: failoverResult.usedFallback
+            ? '主模型失败，已按预先授权使用备用模型提交行动提案'
+            : '已提交行动提案',
         actionId: actionId,
       );
     } on Object catch (error) {
@@ -215,5 +219,41 @@ class AgentTurnRunner {
         message: error.toString(),
       );
     }
+  }
+
+  Future<StructuredModelResult> _runFallback({
+    required WorldEntity actor,
+    required ModelRequest request,
+  }) async {
+    final profileId = actor.seat.fallbackProviderProfileId;
+    if (profileId == null) {
+      throw StateError('已启用备用模型，但尚未选择备用服务');
+    }
+    final profile = await database.findProviderProfile(profileId);
+    if (profile == null) throw StateError('备用模型配置已不存在');
+    final model = actor.seat.fallbackModel?.trim().isNotEmpty == true
+        ? actor.seat.fallbackModel!.trim()
+        : profile.defaultModel.trim();
+    if (model.isEmpty) throw StateError('备用模型名称为空');
+    if (profileId == actor.seat.providerProfileId &&
+        model == actor.seat.model?.trim()) {
+      throw StateError('备用模型不能与主模型完全相同');
+    }
+    final runtime = await resolveProviderRuntime(
+      profile: profile,
+      credentials: credentials,
+      adapterBuilder: adapterBuilder,
+    );
+    return runtime.adapter.generateStructured(
+      ModelRequest(
+        requestId: '${request.requestId}.fallback',
+        model: model,
+        systemPrompt: request.systemPrompt,
+        messages: request.messages,
+        temperature: request.temperature,
+        maxOutputTokens: request.maxOutputTokens,
+        responseSchema: request.responseSchema,
+      ),
+    );
   }
 }

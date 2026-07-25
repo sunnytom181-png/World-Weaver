@@ -265,7 +265,7 @@ class EntitiesPage extends ConsumerWidget {
           )
           .toList(growable: false),
     );
-    await ref.read(databaseProvider).saveEntityType(definition);
+    await ref.read(databaseProvider).commitEntityType(definition);
   }
 
   Future<void> _createEntity(

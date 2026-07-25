@@ -407,6 +407,51 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Future<int> commitCanonDocument({
+    required String id,
+    required String projectId,
+    required String title,
+    required String body,
+    required CanonStatus status,
+    int sortOrder = 0,
+  }) {
+    final after = {
+      'id': id,
+      'projectId': projectId,
+      'title': title,
+      'body': body,
+      'status': status.name,
+      'sortOrder': sortOrder,
+    };
+    return _commitEditorSnapshot(
+      projectId: projectId,
+      recordId: id,
+      recordName: title,
+      createdEventType: 'canon.document.created',
+      updatedEventType: 'canon.document.updated',
+      diffKey: 'canonDocumentDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          canonDocumentRecords,
+        )..where((row) => row.id.equals(id))).getSingleOrNull();
+        if (existing == null) return null;
+        if (existing.projectId != projectId) {
+          throw StateError('世界文档 ID 已被其他世界使用');
+        }
+        return _canonDocumentSnapshot(existing);
+      },
+      after: after,
+      write: () => saveCanonDocument(
+        id: id,
+        projectId: projectId,
+        title: title,
+        body: body,
+        status: status,
+        sortOrder: sortOrder,
+      ),
+    );
+  }
+
   Stream<List<EntityTypeRecord>> watchEntityTypes(String projectId) {
     return (select(entityTypeRecords)
           ..where((row) => row.projectId.equals(projectId))
@@ -426,6 +471,29 @@ class AppDatabase extends _$AppDatabase {
           definition.fields.map((field) => field.toJson()).toList(),
         ),
       ),
+    );
+  }
+
+  Future<int> commitEntityType(EntityTypeDefinition definition) {
+    return _commitEditorSnapshot(
+      projectId: definition.projectId,
+      recordId: definition.id,
+      recordName: definition.name,
+      createdEventType: 'entity_type.created',
+      updatedEventType: 'entity_type.updated',
+      diffKey: 'entityTypeDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          entityTypeRecords,
+        )..where((row) => row.id.equals(definition.id))).getSingleOrNull();
+        if (existing == null) return null;
+        if (existing.projectId != definition.projectId) {
+          throw StateError('实体类型 ID 已被其他世界使用');
+        }
+        return _entityTypeSnapshot(existing);
+      },
+      after: definition.toJson(),
+      write: () => saveEntityType(definition),
     );
   }
 
@@ -459,6 +527,40 @@ class AppDatabase extends _$AppDatabase {
         valuesJson: encodeJson(relation.values),
         visibility: relation.visibility.name,
       ),
+    );
+  }
+
+  Future<int> commitRelation(RelationEdge relation) {
+    return _commitEditorSnapshot(
+      projectId: relation.projectId,
+      recordId: relation.id,
+      recordName: relation.type,
+      createdEventType: 'relation.created',
+      updatedEventType: 'relation.updated',
+      diffKey: 'relationDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          relationRecords,
+        )..where((row) => row.id.equals(relation.id))).getSingleOrNull();
+        if (existing == null) return null;
+        if (existing.projectId != relation.projectId) {
+          throw StateError('关系 ID 已被其他世界使用');
+        }
+        return _relationSnapshot(existing);
+      },
+      after: _relationSnapshotFromDomain(relation),
+      write: () async {
+        final endpoints =
+            await (select(worldEntityRecords)..where(
+                  (row) => row.id.isIn([relation.sourceId, relation.targetId]),
+                ))
+                .get();
+        if (endpoints.length != {relation.sourceId, relation.targetId}.length ||
+            endpoints.any((row) => row.projectId != relation.projectId)) {
+          throw StateError('关系端点不存在或不属于当前世界');
+        }
+        await saveRelation(relation);
+      },
     );
   }
 
@@ -553,6 +655,68 @@ class AppDatabase extends _$AppDatabase {
         updatedAt: DateTime.now().toUtc(),
       ),
     );
+  }
+
+  Future<int> commitRule(RuleDefinition rule) {
+    return _commitEditorSnapshot(
+      projectId: rule.projectId,
+      recordId: rule.id,
+      recordName: rule.name,
+      createdEventType: 'rule.created',
+      updatedEventType: 'rule.updated',
+      diffKey: 'ruleDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          ruleRecords,
+        )..where((row) => row.id.equals(rule.id))).getSingleOrNull();
+        if (existing == null) return null;
+        if (existing.projectId != rule.projectId) {
+          throw StateError('规则 ID 已被其他世界使用');
+        }
+        return _ruleSnapshot(existing);
+      },
+      after: rule.toJson(),
+      write: () => saveRule(rule),
+    );
+  }
+
+  Future<int> _commitEditorSnapshot({
+    required String projectId,
+    required String recordId,
+    required String recordName,
+    required String createdEventType,
+    required String updatedEventType,
+    required String diffKey,
+    required Future<Map<String, Object?>?> Function() loadBefore,
+    required Map<String, Object?> after,
+    required Future<void> Function() write,
+  }) {
+    return transaction(() async {
+      final project = await findProject(projectId);
+      if (project == null) throw StateError('编辑内容所属世界不存在');
+      final before = await loadBefore();
+      final now = DateTime.now().toUtc();
+      await write();
+      return _appendEvent(
+        SimulationEvent(
+          id: _uuid.v4(),
+          projectId: projectId,
+          branchId: project.currentBranchId,
+          sequence: 0,
+          type: before == null ? createdEventType : updatedEventType,
+          truePayload: {
+            'recordId': recordId,
+            'recordName': recordName,
+            diffKey: {
+              recordId: {'before': before, 'after': after},
+            },
+          },
+          publicNarrative: '',
+          perceptionDeltas: const {},
+          createdAt: now,
+        ),
+      );
+    });
   }
 
   Stream<List<RuleRecord>> watchRules(String projectId) {
@@ -1139,6 +1303,27 @@ class AppDatabase extends _$AppDatabase {
       }
     }
 
+    await _applyCanonDocumentDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+    await _applyEntityTypeDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+    await _applyRelationDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+    await _applyRuleDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+
     final rawSettingsDiff = payload['settingsDiff'];
     if (rawSettingsDiff is Map<Object?, Object?>) {
       final project = await findProject(event.projectId);
@@ -1170,6 +1355,197 @@ class AppDatabase extends _$AppDatabase {
         );
       }
     }
+  }
+
+  Future<void> _applyCanonDocumentDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'canonDocumentDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(canonDocumentRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null ||
+            value['title'] is! String ||
+            value['body'] is! String ||
+            value['status'] is! String) {
+          return;
+        }
+        await into(canonDocumentRecords).insertOnConflictUpdate(
+          CanonDocumentRecordsCompanion.insert(
+            id: id,
+            projectId: event.projectId,
+            title: value['title']! as String,
+            body: Value(value['body']! as String),
+            status: value['status']! as String,
+            sortOrder: Value((value['sortOrder'] as num?)?.toInt() ?? 0),
+            updatedAt: event.createdAt,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyEntityTypeDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'entityTypeDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(entityTypeRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null || value['name'] is! String) return;
+        final fields = value['fields'];
+        await into(entityTypeRecords).insertOnConflictUpdate(
+          EntityTypeRecordsCompanion.insert(
+            id: id,
+            projectId: event.projectId,
+            name: value['name']! as String,
+            icon: Value(value['icon'] as String? ?? 'category'),
+            description: Value(value['description'] as String? ?? ''),
+            fieldsJson: encodeJson(
+              fields is List<Object?> ? fields : const <Object?>[],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyRelationDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'relationDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(relationRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null ||
+            value['sourceId'] is! String ||
+            value['targetId'] is! String ||
+            value['type'] is! String ||
+            value['visibility'] is! String) {
+          return;
+        }
+        final values = value['values'];
+        await into(relationRecords).insertOnConflictUpdate(
+          RelationRecordsCompanion.insert(
+            id: id,
+            projectId: event.projectId,
+            sourceId: value['sourceId']! as String,
+            targetId: value['targetId']! as String,
+            type: value['type']! as String,
+            valuesJson: encodeJson(
+              values is Map<Object?, Object?>
+                  ? values.map((key, item) => MapEntry(key.toString(), item))
+                  : const <String, Object?>{},
+            ),
+            visibility: value['visibility']! as String,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyRuleDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'ruleDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(ruleRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null || value['name'] is! String) return;
+        await into(ruleRecords).insertOnConflictUpdate(
+          RuleRecordsCompanion.insert(
+            id: id,
+            projectId: event.projectId,
+            name: value['name']! as String,
+            definitionJson: encodeJson(value),
+            enabled: Value(value['enabled'] as bool? ?? true),
+            updatedAt: event.createdAt,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyRecordDiff({
+    required Map<String, Object?> payload,
+    required String diffKey,
+    required String snapshotKey,
+    required Future<void> Function(String id, Object? snapshot) apply,
+  }) async {
+    final rawDiff = payload[diffKey];
+    if (rawDiff is! Map<Object?, Object?>) return;
+    for (final entry in rawDiff.entries) {
+      final recordDiff = entry.value;
+      if (recordDiff is! Map<Object?, Object?> ||
+          !recordDiff.containsKey(snapshotKey)) {
+        continue;
+      }
+      await apply(entry.key.toString(), recordDiff[snapshotKey]);
+    }
+  }
+
+  Map<String, Object?>? _validatedEditorSnapshot(
+    WorldEventRecord event,
+    Object? rawSnapshot,
+  ) {
+    if (rawSnapshot is! Map<Object?, Object?>) return null;
+    final snapshot = rawSnapshot.map(
+      (key, value) => MapEntry(key.toString(), value),
+    );
+    final snapshotProjectId = snapshot['projectId'];
+    if (snapshotProjectId != null &&
+        snapshotProjectId.toString() != event.projectId) {
+      throw StateError('事件中的编辑器快照属于其他世界');
+    }
+    return snapshot;
   }
 
   Future<void> _applyEntitySnapshot({
@@ -1266,6 +1642,57 @@ class AppDatabase extends _$AppDatabase {
           : const <String>[],
       'seat': decodeJsonMap(record.seatJson),
     };
+  }
+
+  Map<String, Object?> _canonDocumentSnapshot(CanonDocumentRecord record) {
+    return {
+      'id': record.id,
+      'projectId': record.projectId,
+      'title': record.title,
+      'body': record.body,
+      'status': record.status,
+      'sortOrder': record.sortOrder,
+    };
+  }
+
+  Map<String, Object?> _entityTypeSnapshot(EntityTypeRecord record) {
+    final rawFields = jsonDecode(record.fieldsJson);
+    return {
+      'id': record.id,
+      'projectId': record.projectId,
+      'name': record.name,
+      'icon': record.icon,
+      'description': record.description,
+      'fields': rawFields is List<Object?> ? rawFields : const <Object?>[],
+    };
+  }
+
+  Map<String, Object?> _relationSnapshot(RelationRecord record) {
+    return {
+      'id': record.id,
+      'projectId': record.projectId,
+      'sourceId': record.sourceId,
+      'targetId': record.targetId,
+      'type': record.type,
+      'values': decodeJsonMap(record.valuesJson),
+      'visibility': record.visibility,
+    };
+  }
+
+  Map<String, Object?> _relationSnapshotFromDomain(RelationEdge relation) {
+    return {
+      'id': relation.id,
+      'projectId': relation.projectId,
+      'sourceId': relation.sourceId,
+      'targetId': relation.targetId,
+      'type': relation.type,
+      'values': relation.values,
+      'visibility': relation.visibility.name,
+    };
+  }
+
+  Map<String, Object?> _ruleSnapshot(RuleRecord record) {
+    return decodeJsonMap(record.definitionJson);
   }
 
   Future<void> upsertKnowledge(KnowledgeFact record) {

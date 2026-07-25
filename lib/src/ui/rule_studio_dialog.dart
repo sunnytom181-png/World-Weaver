@@ -307,7 +307,7 @@ class RuleStudioDialog extends ConsumerWidget {
     if (accepted != true) return;
     await ref
         .read(databaseProvider)
-        .saveRule(
+        .commitRule(
           RuleDefinition(
             id: const Uuid().v4(),
             projectId: projectId,

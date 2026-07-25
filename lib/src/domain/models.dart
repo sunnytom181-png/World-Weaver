@@ -179,6 +179,7 @@ class AgentSeat {
     this.maxOutputTokens = 1200,
     this.temperature = 0.8,
     this.fallbackProviderProfileId,
+    this.fallbackModel,
     this.fallbackEnabled = false,
   });
 
@@ -190,6 +191,7 @@ class AgentSeat {
   final int maxOutputTokens;
   final double temperature;
   final String? fallbackProviderProfileId;
+  final String? fallbackModel;
   final bool fallbackEnabled;
 
   Map<String, Object?> toJson() => {
@@ -201,6 +203,7 @@ class AgentSeat {
     'maxOutputTokens': maxOutputTokens,
     'temperature': temperature,
     'fallbackProviderProfileId': fallbackProviderProfileId,
+    'fallbackModel': fallbackModel,
     'fallbackEnabled': fallbackEnabled,
   };
 
@@ -220,6 +223,7 @@ class AgentSeat {
       maxOutputTokens: (json['maxOutputTokens'] as num?)?.toInt() ?? 1200,
       temperature: (json['temperature'] as num?)?.toDouble() ?? 0.8,
       fallbackProviderProfileId: json['fallbackProviderProfileId'] as String?,
+      fallbackModel: json['fallbackModel'] as String?,
       fallbackEnabled: json['fallbackEnabled'] as bool? ?? false,
     );
   }

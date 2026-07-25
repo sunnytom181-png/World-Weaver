@@ -2,10 +2,9 @@ import 'package:uuid/uuid.dart';
 
 import '../data/app_database.dart';
 import '../domain/models.dart';
-import '../models/adapter_factory.dart';
 import '../models/credential_store.dart';
 import '../models/model_provider.dart';
-import '../models/provider_catalog.dart';
+import '../models/provider_runtime.dart';
 
 class SuggestedCanonDocument {
   const SuggestedCanonDocument({
@@ -192,16 +191,9 @@ class WorldbuildingAssistant {
     if (profile.defaultModel.trim().isEmpty) {
       throw StateError('请先为模型配置填写默认模型');
     }
-    final key = profile.credentialAlias == null
-        ? null
-        : await credentials.read(profile.credentialAlias!);
-    final preset = ProviderCatalog.byId(profile.providerKind);
-    final adapter = ModelAdapterFactory.create(
-      preset: preset,
-      profileId: profile.id,
-      displayName: profile.name,
-      baseUrl: profile.baseUrl,
-      apiKey: key,
+    final runtime = await resolveProviderRuntime(
+      profile: profile,
+      credentials: credentials,
     );
     final documents = await database.loadCanonDocuments(projectId);
     final currentCanon = documents
@@ -232,7 +224,7 @@ class WorldbuildingAssistant {
     Object? lastError;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        final result = await adapter.generateStructured(
+        final result = await runtime.adapter.generateStructured(
           attempt == 0
               ? request
               : ModelRequest(
@@ -264,7 +256,7 @@ class WorldbuildingAssistant {
     var sortOrder = (await database.loadCanonDocuments(projectId)).length;
     for (final index in selectedDocuments) {
       final document = proposal.documents[index];
-      await database.saveCanonDocument(
+      await database.commitCanonDocument(
         id: _uuid.v4(),
         projectId: projectId,
         title: document.title,
@@ -277,7 +269,7 @@ class WorldbuildingAssistant {
     }
     for (final index in selectedEntityTypes) {
       final type = proposal.entityTypes[index];
-      await database.saveEntityType(
+      await database.commitEntityType(
         EntityTypeDefinition(
           id: _uuid.v4(),
           projectId: projectId,

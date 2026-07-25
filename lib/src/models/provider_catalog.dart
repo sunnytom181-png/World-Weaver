@@ -115,6 +115,8 @@ abstract final class ProviderCatalog {
       name: '自定义 OpenAI 兼容接口',
       protocol: ProviderProtocol.openAiCompatible,
       baseUrl: '',
+      requiresApiKey: false,
+      note: 'API 密钥可选；自定义请求头的值会单独保存在系统安全存储中。',
     ),
   ];
 

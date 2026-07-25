@@ -234,11 +234,19 @@ extension ProjectSnapshotStore on AppDatabase {
     for (final event in records['events']!) {
       final payload = event['truePayload'];
       if (payload is! Map<Object?, Object?>) continue;
-      final stateDiff = payload['stateDiff'];
-      if (stateDiff is! Map<Object?, Object?>) continue;
-      for (final entityId in stateDiff.keys.whereType<String>()) {
-        if (entityId.isNotEmpty) {
-          idMap.putIfAbsent(entityId, uuid.v4);
+      for (final diffKey in const [
+        'stateDiff',
+        'canonDocumentDiff',
+        'entityTypeDiff',
+        'relationDiff',
+        'ruleDiff',
+      ]) {
+        final recordDiff = payload[diffKey];
+        if (recordDiff is! Map<Object?, Object?>) continue;
+        for (final recordId in recordDiff.keys.whereType<String>()) {
+          if (recordId.isNotEmpty) {
+            idMap.putIfAbsent(recordId, uuid.v4);
+          }
         }
       }
     }

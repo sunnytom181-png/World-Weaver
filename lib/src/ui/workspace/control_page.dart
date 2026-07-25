@@ -5,8 +5,10 @@ import 'package:uuid/uuid.dart';
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
-import '../../models/adapter_factory.dart';
+import '../../models/model_provider.dart';
 import '../../models/provider_catalog.dart';
+import '../../models/provider_profile_secrets.dart';
+import '../../models/provider_runtime.dart';
 import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
 
@@ -225,7 +227,9 @@ class ControlPage extends ConsumerWidget {
     final baseUrl = TextEditingController(text: preset.baseUrl);
     final model = TextEditingController();
     final apiKey = TextEditingController();
+    final customHeaders = TextEditingController();
     var obscure = true;
+    String? headerError;
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -252,6 +256,7 @@ class ControlPage extends ConsumerWidget {
                       if (value == null) return;
                       setDialogState(() {
                         preset = value;
+                        headerError = null;
                         name.text = value.name;
                         baseUrl.text = value.baseUrl;
                         model.text = value.suggestedModels.firstOrNull ?? '';
@@ -276,7 +281,8 @@ class ControlPage extends ConsumerWidget {
                       helperText: '可以稍后从连接测试结果中选择。',
                     ),
                   ),
-                  if (preset.requiresApiKey) ...[
+                  if (preset.requiresApiKey ||
+                      preset.id == 'custom_openai') ...[
                     const SizedBox(height: 12),
                     TextField(
                       controller: apiKey,
@@ -291,6 +297,22 @@ class ControlPage extends ConsumerWidget {
                             obscure ? Icons.visibility : Icons.visibility_off,
                           ),
                         ),
+                      ),
+                    ),
+                  ],
+                  if (preset.id == 'custom_openai') ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: customHeaders,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: '自定义请求头（可选）',
+                        hintText:
+                            'X-Organization: org-id\n'
+                            'Authorization: custom-token',
+                        helperText: '每行一项；请求头值不会写入项目数据库或存档。',
+                        errorText: headerError,
                       ),
                     ),
                   ],
@@ -319,7 +341,16 @@ class ControlPage extends ConsumerWidget {
                     name.text.trim().isNotEmpty &&
                     baseUrl.text.trim().isNotEmpty &&
                     (!preset.requiresApiKey || apiKey.text.trim().isNotEmpty);
-                if (canSave) Navigator.pop(dialogContext, true);
+                if (!canSave) return;
+                if (preset.id == 'custom_openai') {
+                  try {
+                    parseCustomHeaderLines(customHeaders.text);
+                  } on FormatException catch (error) {
+                    setDialogState(() => headerError = error.message);
+                    return;
+                  }
+                }
+                Navigator.pop(dialogContext, true);
               },
               child: const Text('保存'),
             ),
@@ -329,21 +360,43 @@ class ControlPage extends ConsumerWidget {
     );
     if (accepted != true) return;
     final id = const Uuid().v4();
-    final alias = preset.requiresApiKey ? id : null;
-    if (alias != null) {
-      await ref.read(credentialStoreProvider).write(alias, apiKey.text.trim());
-    }
-    await ref
-        .read(databaseProvider)
-        .saveProviderProfile(
-          id: id,
-          name: name.text.trim(),
-          providerKind: preset.id,
-          baseUrl: baseUrl.text.trim(),
-          defaultModel: model.text.trim(),
-          credentialAlias: alias,
-          settings: {'protocol': preset.protocol.name},
+    final credentials = ref.read(credentialStoreProvider);
+    final alias = apiKey.text.trim().isEmpty ? null : id;
+    var storedHeaders = const <ProviderCustomHeaderReference>[];
+    try {
+      if (alias != null) {
+        await credentials.write(alias, apiKey.text.trim());
+      }
+      if (preset.id == 'custom_openai') {
+        storedHeaders = await storeCustomHeaders(
+          credentials: credentials,
+          profileId: id,
+          headers: parseCustomHeaderLines(customHeaders.text),
         );
+      }
+      final settings = settingsWithCustomHeaders(
+        settings: {'protocol': preset.protocol.name},
+        references: storedHeaders,
+      );
+      await ref
+          .read(databaseProvider)
+          .saveProviderProfile(
+            id: id,
+            name: name.text.trim(),
+            providerKind: preset.id,
+            baseUrl: baseUrl.text.trim(),
+            defaultModel: model.text.trim(),
+            credentialAlias: alias,
+            settings: settings,
+          );
+    } on Object {
+      if (alias != null) await credentials.delete(alias);
+      await deleteCustomHeaders(
+        credentials: credentials,
+        references: storedHeaders,
+      );
+      rethrow;
+    }
   }
 
   Future<void> _configureSeat(
@@ -364,6 +417,21 @@ class ControlPage extends ConsumerWidget {
           .firstWhere((profile) => profile.id == profileId)
           .defaultModel;
     }
+    var fallbackProfileId =
+        profiles.any(
+          (profile) => profile.id == entity.seat.fallbackProviderProfileId,
+        )
+        ? entity.seat.fallbackProviderProfileId
+        : null;
+    final fallbackModel = TextEditingController(
+      text: entity.seat.fallbackModel,
+    );
+    if (fallbackModel.text.isEmpty && fallbackProfileId != null) {
+      fallbackModel.text = profiles
+          .firstWhere((profile) => profile.id == fallbackProfileId)
+          .defaultModel;
+    }
+    var fallbackEnabled = entity.seat.fallbackEnabled;
     final systemPrompt = TextEditingController(text: entity.seat.systemPrompt);
     final goals = TextEditingController(text: entity.seat.goals.join('\n'));
     final maxTokens = TextEditingController(
@@ -377,7 +445,7 @@ class ControlPage extends ConsumerWidget {
           title: Text('配置席位 · ${entity.name}'),
           content: SizedBox(
             width: 640,
-            height: 590,
+            height: MediaQuery.sizeOf(context).height * 0.65,
             child: SingleChildScrollView(
               child: Column(
                 children: [
@@ -430,6 +498,56 @@ class ControlPage extends ConsumerWidget {
                   TextField(
                     controller: model,
                     decoration: const InputDecoration(labelText: '模型名称'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    initialValue: fallbackProfileId,
+                    decoration: const InputDecoration(labelText: '备用模型服务'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('不配置备用模型'),
+                      ),
+                      ...profiles.map(
+                        (profile) => DropdownMenuItem<String?>(
+                          value: profile.id,
+                          child: Text(profile.name),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setDialogState(() {
+                        fallbackProfileId = value;
+                        fallbackEnabled =
+                            fallbackEnabled && fallbackProfileId != null;
+                        if (value != null) {
+                          fallbackModel.text = profiles
+                              .firstWhere((profile) => profile.id == value)
+                              .defaultModel;
+                        } else {
+                          fallbackModel.clear();
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: fallbackModel,
+                    decoration: const InputDecoration(
+                      labelText: '备用模型名称',
+                      helperText: '主模型发生可回退故障时最多调用一次。',
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: fallbackEnabled,
+                    title: const Text('预先授权使用备用模型'),
+                    subtitle: const Text('可能把同一席位上下文发送给另一服务商，并产生额外费用。'),
+                    onChanged: fallbackProfileId == null
+                        ? null
+                        : (value) {
+                            setDialogState(() => fallbackEnabled = value);
+                          },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -489,7 +607,17 @@ class ControlPage extends ConsumerWidget {
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () {
+                final primaryModel = model.text.trim();
+                final secondaryModel = fallbackModel.text.trim();
+                final fallbackValid =
+                    !fallbackEnabled ||
+                    (fallbackProfileId != null &&
+                        secondaryModel.isNotEmpty &&
+                        (fallbackProfileId != profileId ||
+                            secondaryModel != primaryModel));
+                if (fallbackValid) Navigator.pop(dialogContext, true);
+              },
               child: const Text('保存席位'),
             ),
           ],
@@ -497,6 +625,41 @@ class ControlPage extends ConsumerWidget {
       ),
     );
     if (accepted != true) return;
+    final fallbackChanged =
+        fallbackEnabled &&
+        (!entity.seat.fallbackEnabled ||
+            entity.seat.fallbackProviderProfileId != fallbackProfileId ||
+            entity.seat.fallbackModel != fallbackModel.text.trim());
+    if (fallbackChanged) {
+      final fallbackProfile = profiles.firstWhere(
+        (profile) => profile.id == fallbackProfileId,
+      );
+      if (!context.mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('确认备用模型授权'),
+          content: Text(
+            '当主模型发生超时、限流、拒绝、上下文超长、服务端错误或'
+            '结构化输出失败时，World-Weaver 将最多尝试一次'
+            '“${fallbackProfile.name} / ${fallbackModel.text.trim()}”。\n\n'
+            '同一席位上下文会发送给该服务商，并可能产生额外费用。'
+            '身份验证失败和用户取消不会触发回退。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('不授权'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('确认授权一次回退'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
     final updatedSeat = AgentSeat(
       mode: mode,
       providerProfileId: profileId,
@@ -509,8 +672,11 @@ class ControlPage extends ConsumerWidget {
           .toList(growable: false),
       maxOutputTokens: int.tryParse(maxTokens.text) ?? 1200,
       temperature: temperature,
-      fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
-      fallbackEnabled: entity.seat.fallbackEnabled,
+      fallbackProviderProfileId: fallbackProfileId,
+      fallbackModel: fallbackModel.text.trim().isEmpty
+          ? null
+          : fallbackModel.text.trim(),
+      fallbackEnabled: fallbackEnabled,
     );
     await ref
         .read(databaseProvider)
@@ -527,20 +693,19 @@ class ControlPage extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(SnackBar(content: Text('正在测试 ${profile.name}…')));
-    final key = profile.credentialAlias == null
-        ? null
-        : await ref
-              .read(credentialStoreProvider)
-              .read(profile.credentialAlias!);
-    final preset = ProviderCatalog.byId(profile.providerKind);
-    final adapter = ModelAdapterFactory.create(
-      preset: preset,
-      profileId: profile.id,
-      displayName: profile.name,
-      baseUrl: profile.baseUrl,
-      apiKey: key,
-    );
-    final result = await adapter.testConnection();
+    ProviderConnectionResult result;
+    try {
+      final runtime = await resolveProviderRuntime(
+        profile: profile,
+        credentials: ref.read(credentialStoreProvider),
+      );
+      result = await runtime.adapter.testConnection();
+    } on Object catch (error) {
+      result = ProviderConnectionResult(
+        success: false,
+        message: error.toString(),
+      );
+    }
     if (!context.mounted) return;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(

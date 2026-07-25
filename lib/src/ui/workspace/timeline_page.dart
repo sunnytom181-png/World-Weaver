@@ -195,6 +195,14 @@ String _eventTitle(String type) => switch (type) {
   'control.seat.changed' => '席位控制权变更',
   'control.seat.configured' => '席位配置变更',
   'control.host_authority.changed' => '主持权变更',
+  'canon.document.created' => '创建世界文档',
+  'canon.document.updated' => '编辑世界文档',
+  'entity_type.created' => '创建实体类型',
+  'entity_type.updated' => '编辑实体类型',
+  'relation.created' => '创建关系',
+  'relation.updated' => '编辑关系',
+  'rule.created' => '创建规则',
+  'rule.updated' => '编辑规则',
   _ => type,
 };
 
@@ -202,6 +210,10 @@ String _auditSummary(SimulationEvent event) {
   final entityName = event.truePayload['entityName'];
   if (entityName is String && entityName.isNotEmpty) {
     return '$entityName · 仅创作者可见的审计事件';
+  }
+  final recordName = event.truePayload['recordName'];
+  if (recordName is String && recordName.isNotEmpty) {
+    return '$recordName · 仅创作者可见的审计事件';
   }
   if (event.type == 'control.host_authority.changed') {
     final kind = enumByName(

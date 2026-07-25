@@ -293,6 +293,7 @@ class SimulationService {
       maxOutputTokens: entity.seat.maxOutputTokens,
       temperature: entity.seat.temperature,
       fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
+      fallbackModel: entity.seat.fallbackModel,
       fallbackEnabled: entity.seat.fallbackEnabled,
     );
     return database.commitEntityChange(

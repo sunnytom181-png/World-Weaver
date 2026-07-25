@@ -1,0 +1,8 @@
+event: content_block_delta
+data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"议会"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"表决"}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":4}}
