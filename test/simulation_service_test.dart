@@ -76,6 +76,7 @@ void main() {
       final result = await service.approveAction(
         pending,
         publicNarrative: '共和国宣布兴建新港口。',
+        adjudicationNarrative: '预算充足，工程获批；财政储备因此减少二十。',
         randomSeed: 42,
       );
 
@@ -100,6 +101,7 @@ void main() {
       ]);
       expect(mainPayload['stateDiff'], isA<Map<Object?, Object?>>());
       expect(mainPayload['ruleEvaluations'], isA<List<Object?>>());
+      expect(mainPayload['adjudicationNarrative'], '预算充足，工程获批；财政储备因此减少二十。');
       expect(await database.watchPendingActions(projectId).first, isEmpty);
       expect(knowledge.single.content, '修建一座港口');
       expect(knowledge.single.sourceEventId, history.first.id);

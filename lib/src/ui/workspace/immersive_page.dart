@@ -23,38 +23,28 @@ class ImmersivePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final project = ref.watch(projectProvider(projectId)).value;
-    final entityRecords =
-        ref.watch(entitiesProvider(projectId)).value ?? const [];
-    final record = entityRecords
-        .where((candidate) => candidate.id == entityId)
-        .firstOrNull;
-    if (project == null || record == null) {
+    final actorViewAsync = ref.watch(
+      actorViewProvider((projectId: projectId, actorId: entityId)),
+    );
+    if (project == null || actorViewAsync.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (actorViewAsync.hasError || actorViewAsync.value == null) {
       return const Center(child: AppText('沉浸身份已失效，请返回创作者视角重新选择。'));
     }
-    final actor = entityFromRecord(record);
-    final knowledge = ref.watch(
-      entityKnowledgeProvider((projectId: projectId, observerId: entityId)),
-    );
-    final relationRecords =
-        ref.watch(relationsProvider(projectId)).value ?? const [];
-    final visibleRelations = relationRecords
-        .map(relationFromRecord)
-        .where(
-          (relation) =>
-              relation.visibility == VisibilityLevel.public ||
-              relation.sourceId == entityId ||
-              relation.targetId == entityId,
-        )
-        .toList(growable: false);
+    final actorView = actorViewAsync.value!;
+    final actor = actorView.actor;
+    final visibleRelations = actorView.relations;
     final entityNames = {
-      for (final entity in entityRecords) entity.id: entity.name,
+      for (final entity in actorView.entities) entity.id: entity.name,
     };
-    final events =
-        ref.watch(branchEventsProvider(project.currentBranchId)).value ??
-        const [];
-    final publicEvents = events
-        .map(eventFromRecord)
-        .where((event) => event.publicNarrative.trim().isNotEmpty)
+    final publicEvents = actorView.recentEvents
+        .where(
+          (event) =>
+              event.publicNarrative.trim().isNotEmpty ||
+              event.actorId == entityId ||
+              event.perceptionDeltas.containsKey(entityId),
+        )
         .toList(growable: false)
         .reversed
         .take(30)
@@ -143,7 +133,7 @@ class ImmersivePage extends ConsumerWidget {
                           context,
                           ref,
                           project,
-                          record,
+                          actor,
                           activeRun,
                         )
                       : null,
@@ -266,25 +256,21 @@ class ImmersivePage extends ConsumerWidget {
         _WideCard(
           title: '你所知道的事实',
           icon: Icons.psychology_alt_outlined,
-          child: knowledge.when(
-            data: (facts) => facts.isEmpty
-                ? const AppText('暂无独立知识记录。')
-                : Column(
-                    children: [
-                      for (final fact in facts)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.lightbulb_outline),
-                          title: AppText(fact.content),
-                          subtitle: AppText(
-                            '可信度 ${(fact.confidence * 100).round()}%',
-                          ),
+          child: actorView.knowledge.isEmpty
+              ? const AppText('暂无独立知识记录。')
+              : Column(
+                  children: [
+                    for (final fact in actorView.knowledge)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.lightbulb_outline),
+                        title: AppText(fact.content),
+                        subtitle: AppText(
+                          '可信度 ${(fact.confidence * 100).round()}%',
                         ),
-                    ],
-                  ),
-            loading: () => const LinearProgressIndicator(),
-            error: (error, stackTrace) => AppText(error.toString()),
-          ),
+                      ),
+                  ],
+                ),
         ),
         const SizedBox(height: 14),
         _WideCard(
@@ -478,12 +464,21 @@ class ImmersivePage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ProjectRecord project,
-    WorldEntityRecord record,
+    WorldEntity actor,
     SimulationRun run,
   ) async {
+    final record = await ref.read(databaseProvider).findEntity(actor.id);
+    if (record == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: AppText('当前身份已不存在。')));
+      }
+      return;
+    }
     final operation = ref
         .read(modelRequestCoordinatorProvider)
-        .begin('沉浸席位 AI 建议：${record.name}');
+        .begin('沉浸席位 AI 建议：${actor.name}');
     try {
       final result =
           await AgentTurnRunner(

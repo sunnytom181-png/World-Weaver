@@ -14,7 +14,7 @@ class ProjectSnapshotMigration {
 
 abstract final class ProjectSnapshotMigrations {
   static const oldestSupportedVersion = 1;
-  static const currentVersion = 4;
+  static const currentVersion = 5;
 
   static const steps = <ProjectSnapshotMigration>[
     ProjectSnapshotMigration(
@@ -31,6 +31,11 @@ abstract final class ProjectSnapshotMigrations {
       fromVersion: 3,
       toVersion: 4,
       name: 'resource-attachments',
+    ),
+    ProjectSnapshotMigration(
+      fromVersion: 4,
+      toVersion: 5,
+      name: 'drafts-social-and-interactions',
     ),
   ];
 
@@ -53,6 +58,12 @@ abstract final class ProjectSnapshotMigrations {
       } else if (version == 3) {
         copied.putIfAbsent('attachments', () => <Object?>[]);
         version = 4;
+      } else if (version == 4) {
+        copied.putIfAbsent('workspaceDrafts', () => <Object?>[]);
+        copied.putIfAbsent('chatChannels', () => <Object?>[]);
+        copied.putIfAbsent('chatMessages', () => <Object?>[]);
+        copied.putIfAbsent('interactions', () => <Object?>[]);
+        version = 5;
       } else {
         throw const FormatException('项目快照缺少迁移路径');
       }

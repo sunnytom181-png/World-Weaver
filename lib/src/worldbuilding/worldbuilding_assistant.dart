@@ -1,13 +1,21 @@
 import 'package:uuid/uuid.dart';
 
 import '../data/app_database.dart';
+import '../data/mappers.dart';
 import '../domain/models.dart';
 import '../models/credential_store.dart';
 import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
 import '../simulation/model_call_budget.dart';
+import 'faction_assistant.dart';
 
-enum WorldbuildingFocus { mixed, background, governments, characters }
+enum WorldbuildingFocus {
+  mixed,
+  background,
+  governments,
+  characters,
+  connections,
+}
 
 extension WorldbuildingFocusPresentation on WorldbuildingFocus {
   String get label => switch (this) {
@@ -15,6 +23,7 @@ extension WorldbuildingFocusPresentation on WorldbuildingFocus {
     WorldbuildingFocus.background => '世界背景',
     WorldbuildingFocus.governments => '政权与势力',
     WorldbuildingFocus.characters => '角色与人物',
+    WorldbuildingFocus.connections => '关系与阵营',
   };
 
   String get promptInstruction => switch (this) {
@@ -28,6 +37,9 @@ extension WorldbuildingFocusPresentation on WorldbuildingFocus {
     WorldbuildingFocus.characters =>
       '重点提出有明确欲望、弱点、关系钩子和秘密的角色草稿；kind 必须为 character。'
           '可以附带解释角色处境所需的背景文档。',
+    WorldbuildingFocus.connections =>
+      '只规划已有实体与本次提供候选实体之间的关系、顶层大阵营和下级派系。'
+          'documents、entityTypes、entities 必须返回空数组。',
   };
 }
 
@@ -51,6 +63,12 @@ class SuggestedCanonDocument {
   final String body;
   final String reason;
 
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'body': body,
+    'reason': reason,
+  };
+
   factory SuggestedCanonDocument.fromJson(Map<String, Object?> json) {
     return SuggestedCanonDocument(
       title: json['title'] as String? ?? '未命名设定',
@@ -70,6 +88,12 @@ class SuggestedEntityType {
   final String name;
   final String description;
   final List<EntityFieldDefinition> fields;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'description': description,
+    'fields': fields.map((field) => field.toJson()).toList(growable: false),
+  };
 
   factory SuggestedEntityType.fromJson(Map<String, Object?> json) {
     final fields = <EntityFieldDefinition>[];
@@ -110,6 +134,7 @@ class SuggestedWorldEntity {
     required this.strengths,
     required this.conflicts,
     required this.secrets,
+    this.details = const [],
   });
 
   final SuggestedEntityKind kind;
@@ -123,6 +148,22 @@ class SuggestedWorldEntity {
   final List<String> strengths;
   final List<String> conflicts;
   final List<String> secrets;
+  final List<SuggestedEntityDetail> details;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    'name': name,
+    'summary': summary,
+    'reason': reason,
+    'tags': tags,
+    'identity': identity,
+    'affiliation': affiliation,
+    'goals': goals,
+    'strengths': strengths,
+    'conflicts': conflicts,
+    'secrets': secrets,
+    'details': details.map((detail) => detail.toJson()).toList(growable: false),
+  };
 
   factory SuggestedWorldEntity.fromJson(Map<String, Object?> json) {
     List<String> strings(String key) =>
@@ -146,6 +187,32 @@ class SuggestedWorldEntity {
       strengths: strings('strengths'),
       conflicts: strings('conflicts'),
       secrets: strings('secrets'),
+      details: (json['details'] as List<Object?>? ?? const [])
+          .whereType<Map<String, Object?>>()
+          .map(SuggestedEntityDetail.fromJson)
+          .toList(growable: false),
+    );
+  }
+}
+
+class SuggestedEntityDetail {
+  const SuggestedEntityDetail({
+    required this.key,
+    required this.label,
+    required this.body,
+  });
+
+  final String key;
+  final String label;
+  final String body;
+
+  Map<String, Object?> toJson() => {'key': key, 'label': label, 'body': body};
+
+  factory SuggestedEntityDetail.fromJson(Map<String, Object?> json) {
+    return SuggestedEntityDetail(
+      key: json['key'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      body: json['body'] as String? ?? '',
     );
   }
 }
@@ -165,6 +232,14 @@ class SuggestedRelation {
   final String description;
   final String reason;
 
+  Map<String, Object?> toJson() => {
+    'sourceName': sourceName,
+    'targetName': targetName,
+    'type': type,
+    'description': description,
+    'reason': reason,
+  };
+
   factory SuggestedRelation.fromJson(Map<String, Object?> json) {
     return SuggestedRelation(
       sourceName: json['sourceName'] as String? ?? '',
@@ -172,6 +247,43 @@ class SuggestedRelation {
       type: json['type'] as String? ?? '',
       description: json['description'] as String? ?? '',
       reason: json['reason'] as String? ?? '',
+    );
+  }
+}
+
+class SuggestedFactionDraft {
+  const SuggestedFactionDraft({
+    required this.key,
+    required this.name,
+    required this.summary,
+    required this.parentKey,
+    required this.memberNames,
+  });
+
+  final String key;
+  final String name;
+  final String summary;
+  final String? parentKey;
+  final List<String> memberNames;
+
+  Map<String, Object?> toJson() => {
+    'key': key,
+    'name': name,
+    'summary': summary,
+    'parentKey': parentKey ?? '',
+    'memberNames': memberNames,
+  };
+
+  factory SuggestedFactionDraft.fromJson(Map<String, Object?> json) {
+    final rawParent = (json['parentKey'] as String? ?? '').trim();
+    return SuggestedFactionDraft(
+      key: json['key'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      summary: json['summary'] as String? ?? '',
+      parentKey: rawParent.isEmpty ? null : rawParent,
+      memberNames: (json['memberNames'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
     );
   }
 }
@@ -199,6 +311,14 @@ class WorldbuildingGrounding {
   final String focusDocumentExcerpt;
   final List<String> retainedPremises;
 
+  Map<String, Object?> toJson() => {
+    'worldName': worldName,
+    'creationBriefExcerpt': creationBriefExcerpt,
+    'focusDocumentTitle': focusDocumentTitle,
+    'focusDocumentExcerpt': focusDocumentExcerpt,
+    'retainedPremises': retainedPremises,
+  };
+
   factory WorldbuildingGrounding.fromJson(Map<String, Object?> json) {
     return WorldbuildingGrounding(
       worldName: json['worldName'] as String? ?? '',
@@ -221,6 +341,7 @@ class WorldbuildingProposal {
     required this.entities,
     required this.conflicts,
     this.relations = const [],
+    this.factions = const [],
     this.grounding = WorldbuildingGrounding.empty,
   });
 
@@ -231,7 +352,30 @@ class WorldbuildingProposal {
   final List<SuggestedWorldEntity> entities;
   final List<String> conflicts;
   final List<SuggestedRelation> relations;
+  final List<SuggestedFactionDraft> factions;
   final WorldbuildingGrounding grounding;
+
+  Map<String, Object?> toJson() => {
+    'summary': summary,
+    'questions': questions,
+    'documents': documents
+        .map((document) => document.toJson())
+        .toList(growable: false),
+    'entityTypes': entityTypes
+        .map((entityType) => entityType.toJson())
+        .toList(growable: false),
+    'entities': entities
+        .map((entity) => entity.toJson())
+        .toList(growable: false),
+    'conflicts': conflicts,
+    'relations': relations
+        .map((relation) => relation.toJson())
+        .toList(growable: false),
+    'factions': factions
+        .map((faction) => faction.toJson())
+        .toList(growable: false),
+    'grounding': grounding.toJson(),
+  };
 
   factory WorldbuildingProposal.fromJson(Map<String, Object?> json) {
     final rawGrounding = json['grounding'];
@@ -259,6 +403,10 @@ class WorldbuildingProposal {
           .whereType<Map<String, Object?>>()
           .map(SuggestedRelation.fromJson)
           .toList(growable: false),
+      factions: (json['factions'] as List<Object?>? ?? const [])
+          .whereType<Map<String, Object?>>()
+          .map(SuggestedFactionDraft.fromJson)
+          .toList(growable: false),
       grounding: rawGrounding is Map<Object?, Object?>
           ? WorldbuildingGrounding.fromJson(
               rawGrounding.map((key, value) => MapEntry(key.toString(), value)),
@@ -274,12 +422,16 @@ class WorldbuildingApplySummary {
     required this.entityTypeCount,
     required this.entityCount,
     required this.relationCount,
+    this.factionCount = 0,
+    this.membershipCount = 0,
   });
 
   final int documentCount;
   final int entityTypeCount;
   final int entityCount;
   final int relationCount;
+  final int factionCount;
+  final int membershipCount;
 }
 
 class WorldbuildingAssistant {
@@ -304,6 +456,7 @@ class WorldbuildingAssistant {
       'entityTypes',
       'entities',
       'relations',
+      'factions',
       'conflicts',
       'grounding',
     ],
@@ -378,6 +531,7 @@ class WorldbuildingAssistant {
             'strengths',
             'conflicts',
             'secrets',
+            'details',
           ],
           'properties': {
             'kind': {
@@ -409,6 +563,18 @@ class WorldbuildingAssistant {
               'type': 'array',
               'items': {'type': 'string'},
             },
+            'details': {
+              'type': 'array',
+              'items': {
+                'type': 'object',
+                'required': ['key', 'label', 'body'],
+                'properties': {
+                  'key': {'type': 'string'},
+                  'label': {'type': 'string'},
+                  'body': {'type': 'string'},
+                },
+              },
+            },
           },
         },
       },
@@ -429,6 +595,23 @@ class WorldbuildingAssistant {
             'type': {'type': 'string'},
             'description': {'type': 'string'},
             'reason': {'type': 'string'},
+          },
+        },
+      },
+      'factions': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'required': ['key', 'name', 'summary', 'parentKey', 'memberNames'],
+          'properties': {
+            'key': {'type': 'string'},
+            'name': {'type': 'string'},
+            'summary': {'type': 'string'},
+            'parentKey': {'type': 'string'},
+            'memberNames': {
+              'type': 'array',
+              'items': {'type': 'string'},
+            },
           },
         },
       },
@@ -465,6 +648,7 @@ class WorldbuildingAssistant {
     required String brief,
     WorldbuildingFocus focus = WorldbuildingFocus.mixed,
     bool includeRelations = true,
+    bool includeFactions = true,
     String? contextDocumentId,
     AgentTurnCancellation? cancellation,
   }) async {
@@ -501,10 +685,20 @@ class WorldbuildingAssistant {
         .map((document) => '# ${document.title}\n${document.body}')
         .join('\n\n');
     final entityRecords = await database.loadEntities(projectId);
+    final entityTypes = (await database.loadEntityTypes(
+      projectId,
+    )).map(entityTypeFromRecord).toList(growable: false);
     final currentEntities = entityRecords
         .map(
           (entity) =>
               '- ${entity.name}${entity.summary.isEmpty ? '' : '：${entity.summary}'}',
+        )
+        .join('\n');
+    final availableEntitySchemas = entityTypes
+        .map(
+          (type) =>
+              '${type.name}：'
+              '${type.fields.map((field) => '${field.key}=${field.label}').join('；')}',
         )
         .join('\n');
     final entityNames = {
@@ -523,7 +717,17 @@ class WorldbuildingAssistant {
               '可以建议少量支撑背景的政权或角色，并在 relations 中给出有叙事作用的有向关系。'
               '关系端点必须精确使用当前已有实体或本次 entities 中的名称；避免重复现有同类关系。'
         : '用户选择不让 AI 规划关系图；relations 必须返回空数组。';
+    final factionInstruction = includeFactions
+        ? '用户要求规划阵营与派系。'
+              '当 focus 为综合规划、政权与势力或关系与阵营时，factions 同时规划顶层大阵营'
+              '和下级派系；顶层 parentKey 返回空字符串，下级派系用 parentKey 引用本次唯一 key。'
+              'memberNames 只能精确引用已有实体、本次 entities，或补充构想明确列出的候选实体名称。'
+              '其他 focus 的 factions 返回空数组。'
+        : '用户本阶段不要求规划阵营；factions 必须返回空数组。';
     final projectSettings = decodeJsonMap(project.settingsJson);
+    final preferences = WorldPreferences.fromSettings(projectSettings);
+    final immersive =
+        preferences.narrativeDensity == NarrativeDensity.immersive;
     final responseLanguageInstruction =
         projectSettings['contentLanguage'] == 'en'
         ? 'Use English for every user-facing field in the response. '
@@ -536,6 +740,21 @@ class WorldbuildingAssistant {
         : '标题：${focusDocument.title}\n'
               '状态：${focusDocument.status}\n'
               '正文：\n${focusDocument.body}';
+    final profileInstruction = immersive
+        ? projectSettings['contentLanguage'] == 'en'
+              ? 'This world uses immersive dossiers. A primary playable entity should total '
+                    'roughly 3,500–5,500 English words across summary, identity, lists, and details; '
+                    'a secondary entity should total 1,200–2,000 words. Background documents should '
+                    'be 1,300–2,600 words each. Use details to fill every relevant built-in schema key.'
+              : '当前世界使用沉浸资料。主要参演实体的 summary、identity、各列表与 details 合计'
+                    '必须达到 5000–8000 个中文字符；次要实体达到 1800–3000 字。'
+                    '其中总览写 800–1200 字，每个核心 details 分区写 400–800 字。'
+                    '世界背景每篇写 2000–4000 字；若本次专门生成背景，应以多篇文档组成'
+                    ' 8000–15000 字的完整设定。details 必须按下方内置模板的 key 逐项填写，'
+                    '不得只写几句标签式概括。大阵营写 2000–3500 字，下级派系写 1000–2000 字。'
+        : projectSettings['contentLanguage'] == 'en'
+        ? 'Keep dossiers compact but concrete. Use details for every field needed to run a turn.'
+        : '当前世界使用简洁资料。仍需逐项填写与推演直接相关的模板字段，避免只写一句空泛简介。';
     final request = ModelRequest(
       requestId: _uuid.v4(),
       model: profile.defaultModel,
@@ -555,6 +774,8 @@ class WorldbuildingAssistant {
           '文档标题（未指定时返回空字符串）；focusDocumentExcerpt 必须从当前重点文档正文'
           '原文摘录一段（未指定或正文为空时返回空字符串）；retainedPremises 列出本次确实'
           '沿用的前提。'
+          '$factionInstruction'
+          '$profileInstruction'
           '${focus.promptInstruction}'
           '$relationInstruction\n'
           '$responseLanguageInstruction',
@@ -572,13 +793,15 @@ class WorldbuildingAssistant {
               '${currentCanon.isEmpty ? '（目前为空）' : currentCanon}\n\n'
               '当前已有实体：\n'
               '${currentEntities.isEmpty ? '（目前为空）' : currentEntities}\n\n'
+              '可用内置实体模板（details.key 必须从这些 key 中选择）：\n'
+              '${availableEntitySchemas.isEmpty ? '（暂无）' : availableEntitySchemas}\n\n'
               '当前已有关系：\n'
               '${currentRelations.isEmpty ? '（目前为空）' : currentRelations}',
         ),
       ],
       responseSchema: responseSchema,
       temperature: 0.55,
-      maxOutputTokens: 4200,
+      maxOutputTokens: immersive ? 14000 : 5200,
     );
 
     Object? lastError;
@@ -591,7 +814,8 @@ class WorldbuildingAssistant {
               model: request.model,
               systemPrompt:
                   '${request.systemPrompt}\n'
-                  '上一次输出无法解析。务必只输出一个有效 JSON 对象。',
+                  '上一次输出不符合 JSON 结构、基础锚点或本世界的资料字数要求。'
+                  '务必只输出一个有效 JSON 对象，并把不足的正文扩写到指定长度。',
               messages: request.messages,
               responseSchema: responseSchema,
               temperature: 0.4,
@@ -610,6 +834,12 @@ class WorldbuildingAssistant {
           project: project,
           focusDocument: focusDocument,
         );
+        _validateNarrativeDepth(
+          proposal: proposal,
+          preferences: preferences,
+          focus: focus,
+          english: projectSettings['contentLanguage'] == 'en',
+        );
         return proposal;
       } on AgentTurnCancelled {
         rethrow;
@@ -620,6 +850,244 @@ class WorldbuildingAssistant {
       }
     }
     throw FormatException('模型两次未返回有效世界观草案：$lastError');
+  }
+
+  Future<WorldbuildingProposal> generateCompleteWorld({
+    required String projectId,
+    required String providerProfileId,
+    required String brief,
+    String? contextDocumentId,
+    AgentTurnCancellation? cancellation,
+    Future<void> Function(
+      WorldbuildingProposal proposal,
+      int completed,
+      int total,
+      String label,
+    )?
+    onStage,
+  }) async {
+    const total = 4;
+    final background = await generate(
+      projectId: projectId,
+      providerProfileId: providerProfileId,
+      brief: brief,
+      focus: WorldbuildingFocus.background,
+      includeRelations: false,
+      includeFactions: false,
+      contextDocumentId: contextDocumentId,
+      cancellation: cancellation,
+    );
+    await onStage?.call(background, 1, total, '世界背景');
+
+    final backgroundContext =
+        '$brief\n\n以下内容是同一轮尚未写入世界的背景草案，请据此继续，不要另起世界：\n'
+        '${background.summary}\n'
+        '${background.documents.map((item) => '《${item.title}》：${_excerpt(item.body, 800)}').join('\n')}';
+    final governments = await generate(
+      projectId: projectId,
+      providerProfileId: providerProfileId,
+      brief: backgroundContext,
+      focus: WorldbuildingFocus.governments,
+      includeRelations: true,
+      includeFactions: false,
+      contextDocumentId: contextDocumentId,
+      cancellation: cancellation,
+    );
+    await onStage?.call(
+      _mergeProposals([background, governments]),
+      2,
+      total,
+      '政权与势力',
+    );
+
+    final governmentContext =
+        '$backgroundContext\n\n以下政权也是同一轮候选资料，角色必须与它们处于同一个世界：\n'
+        '${governments.entities.map((item) => '${item.name}：${_excerpt(item.summary, 900)}').join('\n')}';
+    final characters = await generate(
+      projectId: projectId,
+      providerProfileId: providerProfileId,
+      brief: governmentContext,
+      focus: WorldbuildingFocus.characters,
+      includeRelations: true,
+      includeFactions: false,
+      contextDocumentId: contextDocumentId,
+      cancellation: cancellation,
+    );
+    await onStage?.call(
+      _mergeProposals([background, governments, characters]),
+      3,
+      total,
+      '角色与人物',
+    );
+
+    final allCandidates = [...governments.entities, ...characters.entities];
+    final connectionContext =
+        '$brief\n\n以下实体是同一轮已经生成、尚未写入世界的候选实体。'
+        '只能使用这些精确名称规划跨实体关系、顶层阵营和下级派系，不要创造新实体：\n'
+        '${allCandidates.map((item) => '- ${item.name}（${item.kind.label}）：${_excerpt(item.summary, 360)}').join('\n')}';
+    final connections = await generate(
+      projectId: projectId,
+      providerProfileId: providerProfileId,
+      brief: connectionContext,
+      focus: WorldbuildingFocus.connections,
+      includeRelations: true,
+      includeFactions: true,
+      contextDocumentId: contextDocumentId,
+      cancellation: cancellation,
+    );
+    final complete = _mergeProposals([
+      background,
+      governments,
+      characters,
+      connections,
+    ]);
+    await onStage?.call(complete, 4, total, '关系与阵营');
+    return complete;
+  }
+
+  WorldbuildingProposal _mergeProposals(List<WorldbuildingProposal> proposals) {
+    return WorldbuildingProposal(
+      summary: proposals
+          .map((proposal) => proposal.summary.trim())
+          .where((value) => value.isNotEmpty)
+          .join('\n\n'),
+      questions: _uniqueStrings(
+        proposals.expand((proposal) => proposal.questions),
+      ),
+      documents: _uniqueBy(
+        proposals.expand((proposal) => proposal.documents),
+        (item) => item.title,
+      ),
+      entityTypes: _uniqueBy(
+        proposals.expand((proposal) => proposal.entityTypes),
+        (item) => item.name,
+      ),
+      entities: _uniqueBy(
+        proposals.expand((proposal) => proposal.entities),
+        (item) => item.name,
+      ),
+      relations: _uniqueBy(
+        proposals.expand((proposal) => proposal.relations),
+        (item) => '${item.sourceName}|${item.targetName}|${item.type}',
+      ),
+      factions: _uniqueBy(
+        proposals.expand((proposal) => proposal.factions),
+        (item) => item.name,
+      ),
+      conflicts: _uniqueStrings(
+        proposals.expand((proposal) => proposal.conflicts),
+      ),
+      grounding: proposals.first.grounding,
+    );
+  }
+
+  List<T> _uniqueBy<T>(Iterable<T> values, String Function(T value) keyOf) {
+    final seen = <String>{};
+    return [
+      for (final value in values)
+        if (seen.add(keyOf(value).trim().toLowerCase())) value,
+    ];
+  }
+
+  List<String> _uniqueStrings(Iterable<String> values) {
+    final seen = <String>{};
+    return [
+      for (final value in values)
+        if (value.trim().isNotEmpty && seen.add(value.trim().toLowerCase()))
+          value,
+    ];
+  }
+
+  String _excerpt(String value, int length) {
+    final runes = value.runes.toList(growable: false);
+    if (runes.length <= length) return value;
+    return '${String.fromCharCodes(runes.take(length))}…';
+  }
+
+  void _validateNarrativeDepth({
+    required WorldbuildingProposal proposal,
+    required WorldPreferences preferences,
+    required WorldbuildingFocus focus,
+    required bool english,
+  }) {
+    if (preferences.narrativeDensity != NarrativeDensity.immersive) return;
+    int length(String value) => english
+        ? RegExp(r"\b[\w'-]+\b").allMatches(value).length
+        : value.runes
+              .where((rune) => String.fromCharCode(rune).trim().isNotEmpty)
+              .length;
+    final isBackground =
+        focus == WorldbuildingFocus.background ||
+        focus == WorldbuildingFocus.mixed;
+    if (isBackground) {
+      final total = proposal.documents.fold<int>(
+        0,
+        (sum, item) => sum + length(item.body),
+      );
+      final minimumPerDocument = english ? 1100 : 2000;
+      if (proposal.documents.isEmpty ||
+          proposal.documents.any(
+            (item) => length(item.body) < minimumPerDocument,
+          )) {
+        throw FormatException(
+          english
+              ? 'Each immersive background document must contain at least 1,100 words.'
+              : '沉浸模式的每篇背景文档必须至少达到 2000 字。',
+        );
+      }
+      final minimumTotal = english ? 4500 : 8000;
+      if (focus == WorldbuildingFocus.background && total < minimumTotal) {
+        throw FormatException(
+          english
+              ? 'The complete background set must contain at least 4,500 words.'
+              : '沉浸模式的整套背景文档必须至少达到 8000 字。',
+        );
+      }
+    }
+    final isEntityStage =
+        focus == WorldbuildingFocus.governments ||
+        focus == WorldbuildingFocus.characters ||
+        focus == WorldbuildingFocus.mixed;
+    if (isEntityStage && proposal.entities.isNotEmpty) {
+      int dossierLength(SuggestedWorldEntity item) => length(
+        [
+          item.summary,
+          item.identity,
+          item.affiliation,
+          ...item.goals,
+          ...item.strengths,
+          ...item.conflicts,
+          ...item.secrets,
+          ...item.details.map((detail) => detail.body),
+        ].join('\n'),
+      );
+
+      final lengths = proposal.entities.map(dossierLength).toList();
+      final secondaryMinimum = english ? 1000 : 1800;
+      final primaryMinimum = english ? 3000 : 5000;
+      if (lengths.any((value) => value < secondaryMinimum) ||
+          lengths.every((value) => value < primaryMinimum)) {
+        throw FormatException(
+          english
+              ? 'Immersive dossiers need at least 1,000 words each and one primary dossier of at least 3,000 words.'
+              : '沉浸模式的实体资料每个至少 1800 字，并且至少一个主要实体达到 5000 字。',
+        );
+      }
+    }
+    if (proposal.factions.isNotEmpty) {
+      for (final faction in proposal.factions) {
+        final minimum = faction.parentKey == null
+            ? (english ? 1300 : 2000)
+            : (english ? 650 : 1000);
+        if (length(faction.summary) < minimum) {
+          throw FormatException(
+            english
+                ? 'Immersive faction dossiers are shorter than required.'
+                : '沉浸模式的阵营或下级派系资料短于规定字数。',
+          );
+        }
+      }
+    }
   }
 
   void _validateGrounding({
@@ -673,6 +1141,7 @@ class WorldbuildingAssistant {
     required Set<int> selectedEntityTypes,
     Set<int> selectedEntities = const {},
     Set<int> selectedRelations = const {},
+    Set<int> selectedFactions = const {},
   }) async {
     if (selectedDocuments.any(
       (index) => index < 0 || index >= proposal.documents.length,
@@ -693,6 +1162,11 @@ class WorldbuildingAssistant {
       (index) => index < 0 || index >= proposal.relations.length,
     )) {
       throw RangeError('至少一个关系选择超出草案范围');
+    }
+    if (selectedFactions.any(
+      (index) => index < 0 || index >= proposal.factions.length,
+    )) {
+      throw RangeError('至少一个阵营选择超出草案范围');
     }
     if (selectedEntities.any(
       (index) => proposal.entities[index].name.trim().isEmpty,
@@ -849,11 +1323,37 @@ class WorldbuildingAssistant {
         );
       }
     });
+    final factionSummary = selectedFactions.isEmpty
+        ? null
+        : await FactionAssistant(
+            database: database,
+            credentials: credentials,
+            adapterBuilder: adapterBuilder,
+            uuid: _uuid,
+          ).apply(
+            projectId: projectId,
+            proposal: FactionProposal(
+              summary: proposal.summary,
+              factions: [
+                for (final faction in proposal.factions)
+                  FactionSuggestion(
+                    key: faction.key,
+                    name: faction.name,
+                    summary: faction.summary,
+                    parentKey: faction.parentKey,
+                    memberNames: faction.memberNames,
+                  ),
+              ],
+            ),
+            selectedIndexes: selectedFactions,
+          );
     return WorldbuildingApplySummary(
       documentCount: selectedDocuments.length,
       entityTypeCount: selectedEntityTypes.length,
       entityCount: selectedEntities.length,
       relationCount: selectedRelations.length,
+      factionCount: factionSummary?.factionCount ?? 0,
+      membershipCount: factionSummary?.membershipCount ?? 0,
     );
   }
 
@@ -904,18 +1404,38 @@ class WorldbuildingAssistant {
     ];
   }
 
-  static Map<String, Object?> _valuesFor(SuggestedWorldEntity entity) => {
-    if (entity.kind == SuggestedEntityKind.government)
-      'system': entity.identity
-    else
-      'role': entity.identity,
-    if (entity.kind == SuggestedEntityKind.government)
-      'territory': entity.affiliation
-    else
-      'affiliation': entity.affiliation,
-    'goals': entity.goals,
-    'strengths': entity.strengths,
-    'conflicts': entity.conflicts,
-    'secrets': entity.secrets,
-  };
+  static Map<String, Object?> _valuesFor(SuggestedWorldEntity entity) {
+    final values = <String, Object?>{
+      if (entity.kind == SuggestedEntityKind.government)
+        'system': entity.identity
+      else
+        'role': entity.identity,
+      if (entity.kind == SuggestedEntityKind.government)
+        'territory': entity.affiliation
+      else
+        'affiliation': entity.affiliation,
+      'goals': entity.goals,
+      'strengths': entity.strengths,
+      'conflicts': entity.conflicts,
+      'secrets': entity.secrets,
+    };
+    const reserved = {
+      'system',
+      'role',
+      'territory',
+      'affiliation',
+      'goals',
+      'strengths',
+      'conflicts',
+      'secrets',
+    };
+    for (final detail in entity.details) {
+      final key = detail.key.trim();
+      final body = detail.body.trim();
+      if (key.isNotEmpty && body.isNotEmpty && !reserved.contains(key)) {
+        values[key] = body;
+      }
+    }
+    return values;
+  }
 }

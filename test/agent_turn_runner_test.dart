@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
+import 'package:world_weaver/src/data/mappers.dart';
 import 'package:world_weaver/src/domain/models.dart';
 import 'package:world_weaver/src/models/credential_store.dart';
 import 'package:world_weaver/src/models/http_adapters.dart';
@@ -326,6 +327,90 @@ void main() {
       }
     },
   );
+
+  test('one seat can submit three distinct actions in the same turn', () async {
+    await database.saveProviderProfile(
+      id: 'multi-profile',
+      name: '多行动模型',
+      providerKind: 'custom_openai',
+      baseUrl: 'https://multi.invalid/v1',
+      defaultModel: 'multi-model',
+      credentialAlias: null,
+      settings: const {'protocol': 'openAiCompatible'},
+    );
+    await database.saveEntity(
+      WorldEntity(
+        id: 'multi-actor',
+        projectId: projectId,
+        typeId: 'nation',
+        name: '海湾议会',
+        summary: '同时经营外交、财政与情报。',
+        values: const {},
+        tags: const {},
+        seat: const AgentSeat(
+          mode: ControllerMode.aiAuto,
+          providerProfileId: 'multi-profile',
+          model: 'multi-model',
+        ),
+      ),
+    );
+    final adapter = _RecordedModelAdapter(
+      id: 'multi-profile',
+      response:
+          '{"actions":['
+          '{"actionType":"diplomacy","intent":"邀请邻国举行会谈",'
+          '"arguments":[],"targetIds":[],"requestedResources":{},'
+          '"visibility":"public"},'
+          '{"actionType":"economy","intent":"调整港口税率",'
+          '"arguments":[],"targetIds":[],"requestedResources":{},'
+          '"visibility":"private"},'
+          '{"actionType":"intelligence","intent":"调查走私网络",'
+          '"arguments":[],"targetIds":[],"requestedResources":{},'
+          '"visibility":"private"}'
+          ']}',
+      customHeaders: const {},
+    );
+
+    final result =
+        await AgentTurnRunner(
+          database: database,
+          credentials: credentials,
+          adapterBuilder:
+              ({
+                required preset,
+                required profileId,
+                required displayName,
+                required baseUrl,
+                required apiKey,
+                required customHeaders,
+              }) => adapter,
+        ).runSeat(
+          project: project,
+          record: (await database.findEntity('multi-actor'))!,
+          actionsPerSeat: 3,
+        );
+
+    expect(result.success, isTrue);
+    expect(result.actionIds, hasLength(3));
+    expect(result.actionId, result.actionIds.first);
+    expect(
+      adapter.requests.single.responseSchema?['properties'],
+      contains('actions'),
+    );
+    expect(
+      adapter.requests.single.messages.single.content,
+      contains('必须给足 3 项'),
+    );
+    final pending = await database.loadPendingActions(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+    );
+    expect(pending, hasLength(3));
+    expect(
+      pending.map(actionFromRecord).map((action) => action.intent).toSet(),
+      hasLength(3),
+    );
+  });
 
   test('released seat resumes from its secret-safe handoff brief', () async {
     await database.saveEntityType(

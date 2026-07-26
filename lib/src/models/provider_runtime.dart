@@ -4,6 +4,7 @@ import 'credential_store.dart';
 import 'model_provider.dart';
 import 'provider_catalog.dart';
 import 'provider_profile_secrets.dart';
+import 'structured_reasoning.dart';
 
 typedef ModelAdapterBuilder =
     ModelProviderAdapter Function({
@@ -41,15 +42,20 @@ Future<ProviderRuntime> resolveProviderRuntime({
     credentials: credentials,
     settings: settings,
   );
+  final adapter = adapterBuilder(
+    preset: ProviderCatalog.byId(profile.providerKind),
+    profileId: profile.id,
+    displayName: profile.name,
+    baseUrl: profile.baseUrl,
+    apiKey: apiKey,
+    customHeaders: customHeaders,
+  );
   return ProviderRuntime(
     profile: profile,
-    adapter: adapterBuilder(
-      preset: ProviderCatalog.byId(profile.providerKind),
-      profileId: profile.id,
-      displayName: profile.name,
-      baseUrl: profile.baseUrl,
-      apiKey: apiKey,
-      customHeaders: customHeaders,
+    adapter: StructuredReasoningAdapter(
+      delegate: adapter,
+      providerKind: profile.providerKind,
+      strategy: structuredReasoningStrategyFromSettings(settings),
     ),
   );
 }

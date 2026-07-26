@@ -321,8 +321,6 @@ void main() {
         '议会委任林澜调查配额账本。',
       );
       expect(history.map((event) => event.eventType), [
-        'entity_type.created',
-        'entity_type.created',
         'entity.created',
         'entity.created',
         'relation.created',

@@ -1014,6 +1014,18 @@ class $CanonDocumentRecordsTable extends CanonDocumentRecords
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _disclosureJsonMeta = const VerificationMeta(
+    'disclosureJson',
+  );
+  @override
+  late final GeneratedColumn<String> disclosureJson = GeneratedColumn<String>(
+    'disclosure_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{"tier":"public","audienceIds":[]}'),
+  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -1044,6 +1056,7 @@ class $CanonDocumentRecordsTable extends CanonDocumentRecords
     title,
     body,
     status,
+    disclosureJson,
     sortOrder,
     updatedAt,
   ];
@@ -1094,6 +1107,15 @@ class $CanonDocumentRecordsTable extends CanonDocumentRecords
     } else if (isInserting) {
       context.missing(_statusMeta);
     }
+    if (data.containsKey('disclosure_json')) {
+      context.handle(
+        _disclosureJsonMeta,
+        disclosureJson.isAcceptableOrUnknown(
+          data['disclosure_json']!,
+          _disclosureJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('sort_order')) {
       context.handle(
         _sortOrderMeta,
@@ -1137,6 +1159,10 @@ class $CanonDocumentRecordsTable extends CanonDocumentRecords
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      disclosureJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}disclosure_json'],
+      )!,
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -1161,6 +1187,7 @@ class CanonDocumentRecord extends DataClass
   final String title;
   final String body;
   final String status;
+  final String disclosureJson;
   final int sortOrder;
   final DateTime updatedAt;
   const CanonDocumentRecord({
@@ -1169,6 +1196,7 @@ class CanonDocumentRecord extends DataClass
     required this.title,
     required this.body,
     required this.status,
+    required this.disclosureJson,
     required this.sortOrder,
     required this.updatedAt,
   });
@@ -1180,6 +1208,7 @@ class CanonDocumentRecord extends DataClass
     map['title'] = Variable<String>(title);
     map['body'] = Variable<String>(body);
     map['status'] = Variable<String>(status);
+    map['disclosure_json'] = Variable<String>(disclosureJson);
     map['sort_order'] = Variable<int>(sortOrder);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -1192,6 +1221,7 @@ class CanonDocumentRecord extends DataClass
       title: Value(title),
       body: Value(body),
       status: Value(status),
+      disclosureJson: Value(disclosureJson),
       sortOrder: Value(sortOrder),
       updatedAt: Value(updatedAt),
     );
@@ -1208,6 +1238,7 @@ class CanonDocumentRecord extends DataClass
       title: serializer.fromJson<String>(json['title']),
       body: serializer.fromJson<String>(json['body']),
       status: serializer.fromJson<String>(json['status']),
+      disclosureJson: serializer.fromJson<String>(json['disclosureJson']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1221,6 +1252,7 @@ class CanonDocumentRecord extends DataClass
       'title': serializer.toJson<String>(title),
       'body': serializer.toJson<String>(body),
       'status': serializer.toJson<String>(status),
+      'disclosureJson': serializer.toJson<String>(disclosureJson),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1232,6 +1264,7 @@ class CanonDocumentRecord extends DataClass
     String? title,
     String? body,
     String? status,
+    String? disclosureJson,
     int? sortOrder,
     DateTime? updatedAt,
   }) => CanonDocumentRecord(
@@ -1240,6 +1273,7 @@ class CanonDocumentRecord extends DataClass
     title: title ?? this.title,
     body: body ?? this.body,
     status: status ?? this.status,
+    disclosureJson: disclosureJson ?? this.disclosureJson,
     sortOrder: sortOrder ?? this.sortOrder,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1250,6 +1284,9 @@ class CanonDocumentRecord extends DataClass
       title: data.title.present ? data.title.value : this.title,
       body: data.body.present ? data.body.value : this.body,
       status: data.status.present ? data.status.value : this.status,
+      disclosureJson: data.disclosureJson.present
+          ? data.disclosureJson.value
+          : this.disclosureJson,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1263,6 +1300,7 @@ class CanonDocumentRecord extends DataClass
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('status: $status, ')
+          ..write('disclosureJson: $disclosureJson, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1270,8 +1308,16 @@ class CanonDocumentRecord extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, projectId, title, body, status, sortOrder, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    title,
+    body,
+    status,
+    disclosureJson,
+    sortOrder,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1281,6 +1327,7 @@ class CanonDocumentRecord extends DataClass
           other.title == this.title &&
           other.body == this.body &&
           other.status == this.status &&
+          other.disclosureJson == this.disclosureJson &&
           other.sortOrder == this.sortOrder &&
           other.updatedAt == this.updatedAt);
 }
@@ -1292,6 +1339,7 @@ class CanonDocumentRecordsCompanion
   final Value<String> title;
   final Value<String> body;
   final Value<String> status;
+  final Value<String> disclosureJson;
   final Value<int> sortOrder;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -1301,6 +1349,7 @@ class CanonDocumentRecordsCompanion
     this.title = const Value.absent(),
     this.body = const Value.absent(),
     this.status = const Value.absent(),
+    this.disclosureJson = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1311,6 +1360,7 @@ class CanonDocumentRecordsCompanion
     required String title,
     this.body = const Value.absent(),
     required String status,
+    this.disclosureJson = const Value.absent(),
     this.sortOrder = const Value.absent(),
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -1325,6 +1375,7 @@ class CanonDocumentRecordsCompanion
     Expression<String>? title,
     Expression<String>? body,
     Expression<String>? status,
+    Expression<String>? disclosureJson,
     Expression<int>? sortOrder,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -1335,6 +1386,7 @@ class CanonDocumentRecordsCompanion
       if (title != null) 'title': title,
       if (body != null) 'body': body,
       if (status != null) 'status': status,
+      if (disclosureJson != null) 'disclosure_json': disclosureJson,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1347,6 +1399,7 @@ class CanonDocumentRecordsCompanion
     Value<String>? title,
     Value<String>? body,
     Value<String>? status,
+    Value<String>? disclosureJson,
     Value<int>? sortOrder,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -1357,6 +1410,7 @@ class CanonDocumentRecordsCompanion
       title: title ?? this.title,
       body: body ?? this.body,
       status: status ?? this.status,
+      disclosureJson: disclosureJson ?? this.disclosureJson,
       sortOrder: sortOrder ?? this.sortOrder,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1381,6 +1435,9 @@ class CanonDocumentRecordsCompanion
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (disclosureJson.present) {
+      map['disclosure_json'] = Variable<String>(disclosureJson.value);
+    }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
@@ -1401,6 +1458,7 @@ class CanonDocumentRecordsCompanion
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('status: $status, ')
+          ..write('disclosureJson: $disclosureJson, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -1908,6 +1966,30 @@ class $WorldEntityRecordsTable extends WorldEntityRecords
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _playPolicyJsonMeta = const VerificationMeta(
+    'playPolicyJson',
+  );
+  @override
+  late final GeneratedColumn<String> playPolicyJson = GeneratedColumn<String>(
+    'play_policy_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _disclosureJsonMeta = const VerificationMeta(
+    'disclosureJson',
+  );
+  @override
+  late final GeneratedColumn<String> disclosureJson = GeneratedColumn<String>(
+    'disclosure_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -1929,6 +2011,8 @@ class $WorldEntityRecordsTable extends WorldEntityRecords
     valuesJson,
     tagsJson,
     seatJson,
+    playPolicyJson,
+    disclosureJson,
     updatedAt,
   ];
   @override
@@ -2002,6 +2086,24 @@ class $WorldEntityRecordsTable extends WorldEntityRecords
     } else if (isInserting) {
       context.missing(_seatJsonMeta);
     }
+    if (data.containsKey('play_policy_json')) {
+      context.handle(
+        _playPolicyJsonMeta,
+        playPolicyJson.isAcceptableOrUnknown(
+          data['play_policy_json']!,
+          _playPolicyJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('disclosure_json')) {
+      context.handle(
+        _disclosureJsonMeta,
+        disclosureJson.isAcceptableOrUnknown(
+          data['disclosure_json']!,
+          _disclosureJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -2051,6 +2153,14 @@ class $WorldEntityRecordsTable extends WorldEntityRecords
         DriftSqlType.string,
         data['${effectivePrefix}seat_json'],
       )!,
+      playPolicyJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}play_policy_json'],
+      )!,
+      disclosureJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}disclosure_json'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -2074,6 +2184,8 @@ class WorldEntityRecord extends DataClass
   final String valuesJson;
   final String tagsJson;
   final String seatJson;
+  final String playPolicyJson;
+  final String disclosureJson;
   final DateTime updatedAt;
   const WorldEntityRecord({
     required this.id,
@@ -2084,6 +2196,8 @@ class WorldEntityRecord extends DataClass
     required this.valuesJson,
     required this.tagsJson,
     required this.seatJson,
+    required this.playPolicyJson,
+    required this.disclosureJson,
     required this.updatedAt,
   });
   @override
@@ -2097,6 +2211,8 @@ class WorldEntityRecord extends DataClass
     map['values_json'] = Variable<String>(valuesJson);
     map['tags_json'] = Variable<String>(tagsJson);
     map['seat_json'] = Variable<String>(seatJson);
+    map['play_policy_json'] = Variable<String>(playPolicyJson);
+    map['disclosure_json'] = Variable<String>(disclosureJson);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -2111,6 +2227,8 @@ class WorldEntityRecord extends DataClass
       valuesJson: Value(valuesJson),
       tagsJson: Value(tagsJson),
       seatJson: Value(seatJson),
+      playPolicyJson: Value(playPolicyJson),
+      disclosureJson: Value(disclosureJson),
       updatedAt: Value(updatedAt),
     );
   }
@@ -2129,6 +2247,8 @@ class WorldEntityRecord extends DataClass
       valuesJson: serializer.fromJson<String>(json['valuesJson']),
       tagsJson: serializer.fromJson<String>(json['tagsJson']),
       seatJson: serializer.fromJson<String>(json['seatJson']),
+      playPolicyJson: serializer.fromJson<String>(json['playPolicyJson']),
+      disclosureJson: serializer.fromJson<String>(json['disclosureJson']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -2144,6 +2264,8 @@ class WorldEntityRecord extends DataClass
       'valuesJson': serializer.toJson<String>(valuesJson),
       'tagsJson': serializer.toJson<String>(tagsJson),
       'seatJson': serializer.toJson<String>(seatJson),
+      'playPolicyJson': serializer.toJson<String>(playPolicyJson),
+      'disclosureJson': serializer.toJson<String>(disclosureJson),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -2157,6 +2279,8 @@ class WorldEntityRecord extends DataClass
     String? valuesJson,
     String? tagsJson,
     String? seatJson,
+    String? playPolicyJson,
+    String? disclosureJson,
     DateTime? updatedAt,
   }) => WorldEntityRecord(
     id: id ?? this.id,
@@ -2167,6 +2291,8 @@ class WorldEntityRecord extends DataClass
     valuesJson: valuesJson ?? this.valuesJson,
     tagsJson: tagsJson ?? this.tagsJson,
     seatJson: seatJson ?? this.seatJson,
+    playPolicyJson: playPolicyJson ?? this.playPolicyJson,
+    disclosureJson: disclosureJson ?? this.disclosureJson,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   WorldEntityRecord copyWithCompanion(WorldEntityRecordsCompanion data) {
@@ -2181,6 +2307,12 @@ class WorldEntityRecord extends DataClass
           : this.valuesJson,
       tagsJson: data.tagsJson.present ? data.tagsJson.value : this.tagsJson,
       seatJson: data.seatJson.present ? data.seatJson.value : this.seatJson,
+      playPolicyJson: data.playPolicyJson.present
+          ? data.playPolicyJson.value
+          : this.playPolicyJson,
+      disclosureJson: data.disclosureJson.present
+          ? data.disclosureJson.value
+          : this.disclosureJson,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -2196,6 +2328,8 @@ class WorldEntityRecord extends DataClass
           ..write('valuesJson: $valuesJson, ')
           ..write('tagsJson: $tagsJson, ')
           ..write('seatJson: $seatJson, ')
+          ..write('playPolicyJson: $playPolicyJson, ')
+          ..write('disclosureJson: $disclosureJson, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -2211,6 +2345,8 @@ class WorldEntityRecord extends DataClass
     valuesJson,
     tagsJson,
     seatJson,
+    playPolicyJson,
+    disclosureJson,
     updatedAt,
   );
   @override
@@ -2225,6 +2361,8 @@ class WorldEntityRecord extends DataClass
           other.valuesJson == this.valuesJson &&
           other.tagsJson == this.tagsJson &&
           other.seatJson == this.seatJson &&
+          other.playPolicyJson == this.playPolicyJson &&
+          other.disclosureJson == this.disclosureJson &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -2237,6 +2375,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
   final Value<String> valuesJson;
   final Value<String> tagsJson;
   final Value<String> seatJson;
+  final Value<String> playPolicyJson;
+  final Value<String> disclosureJson;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const WorldEntityRecordsCompanion({
@@ -2248,6 +2388,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
     this.valuesJson = const Value.absent(),
     this.tagsJson = const Value.absent(),
     this.seatJson = const Value.absent(),
+    this.playPolicyJson = const Value.absent(),
+    this.disclosureJson = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -2260,6 +2402,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
     required String valuesJson,
     required String tagsJson,
     required String seatJson,
+    this.playPolicyJson = const Value.absent(),
+    this.disclosureJson = const Value.absent(),
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -2279,6 +2423,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
     Expression<String>? valuesJson,
     Expression<String>? tagsJson,
     Expression<String>? seatJson,
+    Expression<String>? playPolicyJson,
+    Expression<String>? disclosureJson,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -2291,6 +2437,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
       if (valuesJson != null) 'values_json': valuesJson,
       if (tagsJson != null) 'tags_json': tagsJson,
       if (seatJson != null) 'seat_json': seatJson,
+      if (playPolicyJson != null) 'play_policy_json': playPolicyJson,
+      if (disclosureJson != null) 'disclosure_json': disclosureJson,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -2305,6 +2453,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
     Value<String>? valuesJson,
     Value<String>? tagsJson,
     Value<String>? seatJson,
+    Value<String>? playPolicyJson,
+    Value<String>? disclosureJson,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -2317,6 +2467,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
       valuesJson: valuesJson ?? this.valuesJson,
       tagsJson: tagsJson ?? this.tagsJson,
       seatJson: seatJson ?? this.seatJson,
+      playPolicyJson: playPolicyJson ?? this.playPolicyJson,
+      disclosureJson: disclosureJson ?? this.disclosureJson,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -2349,6 +2501,12 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
     if (seatJson.present) {
       map['seat_json'] = Variable<String>(seatJson.value);
     }
+    if (playPolicyJson.present) {
+      map['play_policy_json'] = Variable<String>(playPolicyJson.value);
+    }
+    if (disclosureJson.present) {
+      map['disclosure_json'] = Variable<String>(disclosureJson.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -2369,6 +2527,8 @@ class WorldEntityRecordsCompanion extends UpdateCompanion<WorldEntityRecord> {
           ..write('valuesJson: $valuesJson, ')
           ..write('tagsJson: $tagsJson, ')
           ..write('seatJson: $seatJson, ')
+          ..write('playPolicyJson: $playPolicyJson, ')
+          ..write('disclosureJson: $disclosureJson, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -11708,6 +11868,2652 @@ class SchemaMigrationRecordsCompanion
   }
 }
 
+class $WorkspaceDraftRecordsTable extends WorkspaceDraftRecords
+    with TableInfo<$WorkspaceDraftRecordsTable, WorkspaceDraftRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WorkspaceDraftRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _surfaceMeta = const VerificationMeta(
+    'surface',
+  );
+  @override
+  late final GeneratedColumn<String> surface = GeneratedColumn<String>(
+    'surface',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contextKeyMeta = const VerificationMeta(
+    'contextKey',
+  );
+  @override
+  late final GeneratedColumn<String> contextKey = GeneratedColumn<String>(
+    'context_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _payloadJsonMeta = const VerificationMeta(
+    'payloadJson',
+  );
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+    'payload_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('editing'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    surface,
+    contextKey,
+    payloadJson,
+    status,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'workspace_draft_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WorkspaceDraftRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    }
+    if (data.containsKey('surface')) {
+      context.handle(
+        _surfaceMeta,
+        surface.isAcceptableOrUnknown(data['surface']!, _surfaceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_surfaceMeta);
+    }
+    if (data.containsKey('context_key')) {
+      context.handle(
+        _contextKeyMeta,
+        contextKey.isAcceptableOrUnknown(data['context_key']!, _contextKeyMeta),
+      );
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+        _payloadJsonMeta,
+        payloadJson.isAcceptableOrUnknown(
+          data['payload_json']!,
+          _payloadJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {projectId, branchId, surface, contextKey},
+  ];
+  @override
+  WorkspaceDraftRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WorkspaceDraftRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      surface: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}surface'],
+      )!,
+      contextKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}context_key'],
+      )!,
+      payloadJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload_json'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WorkspaceDraftRecordsTable createAlias(String alias) {
+    return $WorkspaceDraftRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class WorkspaceDraftRecord extends DataClass
+    implements Insertable<WorkspaceDraftRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String surface;
+  final String contextKey;
+  final String payloadJson;
+  final String status;
+  final DateTime updatedAt;
+  const WorkspaceDraftRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.surface,
+    required this.contextKey,
+    required this.payloadJson,
+    required this.status,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    map['surface'] = Variable<String>(surface);
+    map['context_key'] = Variable<String>(contextKey);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['status'] = Variable<String>(status);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  WorkspaceDraftRecordsCompanion toCompanion(bool nullToAbsent) {
+    return WorkspaceDraftRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      surface: Value(surface),
+      contextKey: Value(contextKey),
+      payloadJson: Value(payloadJson),
+      status: Value(status),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory WorkspaceDraftRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WorkspaceDraftRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      surface: serializer.fromJson<String>(json['surface']),
+      contextKey: serializer.fromJson<String>(json['contextKey']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      status: serializer.fromJson<String>(json['status']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'surface': serializer.toJson<String>(surface),
+      'contextKey': serializer.toJson<String>(contextKey),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'status': serializer.toJson<String>(status),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  WorkspaceDraftRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    String? surface,
+    String? contextKey,
+    String? payloadJson,
+    String? status,
+    DateTime? updatedAt,
+  }) => WorkspaceDraftRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    surface: surface ?? this.surface,
+    contextKey: contextKey ?? this.contextKey,
+    payloadJson: payloadJson ?? this.payloadJson,
+    status: status ?? this.status,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  WorkspaceDraftRecord copyWithCompanion(WorkspaceDraftRecordsCompanion data) {
+    return WorkspaceDraftRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      surface: data.surface.present ? data.surface.value : this.surface,
+      contextKey: data.contextKey.present
+          ? data.contextKey.value
+          : this.contextKey,
+      payloadJson: data.payloadJson.present
+          ? data.payloadJson.value
+          : this.payloadJson,
+      status: data.status.present ? data.status.value : this.status,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkspaceDraftRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('surface: $surface, ')
+          ..write('contextKey: $contextKey, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('status: $status, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    surface,
+    contextKey,
+    payloadJson,
+    status,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WorkspaceDraftRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.surface == this.surface &&
+          other.contextKey == this.contextKey &&
+          other.payloadJson == this.payloadJson &&
+          other.status == this.status &&
+          other.updatedAt == this.updatedAt);
+}
+
+class WorkspaceDraftRecordsCompanion
+    extends UpdateCompanion<WorkspaceDraftRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String> surface;
+  final Value<String> contextKey;
+  final Value<String> payloadJson;
+  final Value<String> status;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const WorkspaceDraftRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.surface = const Value.absent(),
+    this.contextKey = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorkspaceDraftRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    this.branchId = const Value.absent(),
+    required String surface,
+    this.contextKey = const Value.absent(),
+    required String payloadJson,
+    this.status = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       surface = Value(surface),
+       payloadJson = Value(payloadJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<WorkspaceDraftRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? surface,
+    Expression<String>? contextKey,
+    Expression<String>? payloadJson,
+    Expression<String>? status,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (surface != null) 'surface': surface,
+      if (contextKey != null) 'context_key': contextKey,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (status != null) 'status': status,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorkspaceDraftRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String>? surface,
+    Value<String>? contextKey,
+    Value<String>? payloadJson,
+    Value<String>? status,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return WorkspaceDraftRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      surface: surface ?? this.surface,
+      contextKey: contextKey ?? this.contextKey,
+      payloadJson: payloadJson ?? this.payloadJson,
+      status: status ?? this.status,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (surface.present) {
+      map['surface'] = Variable<String>(surface.value);
+    }
+    if (contextKey.present) {
+      map['context_key'] = Variable<String>(contextKey.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkspaceDraftRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('surface: $surface, ')
+          ..write('contextKey: $contextKey, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('status: $status, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ChatChannelRecordsTable extends ChatChannelRecords
+    with TableInfo<$ChatChannelRecordsTable, ChatChannelRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChatChannelRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberIdsJsonMeta = const VerificationMeta(
+    'memberIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> memberIdsJson = GeneratedColumn<String>(
+    'member_ids_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _linkedInteractionIdMeta =
+      const VerificationMeta('linkedInteractionId');
+  @override
+  late final GeneratedColumn<String> linkedInteractionId =
+      GeneratedColumn<String>(
+        'linked_interaction_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdByIdMeta = const VerificationMeta(
+    'createdById',
+  );
+  @override
+  late final GeneratedColumn<String> createdById = GeneratedColumn<String>(
+    'created_by_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    kind,
+    title,
+    memberIdsJson,
+    linkedInteractionId,
+    createdById,
+    isActive,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chat_channel_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ChatChannelRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('member_ids_json')) {
+      context.handle(
+        _memberIdsJsonMeta,
+        memberIdsJson.isAcceptableOrUnknown(
+          data['member_ids_json']!,
+          _memberIdsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdsJsonMeta);
+    }
+    if (data.containsKey('linked_interaction_id')) {
+      context.handle(
+        _linkedInteractionIdMeta,
+        linkedInteractionId.isAcceptableOrUnknown(
+          data['linked_interaction_id']!,
+          _linkedInteractionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_by_id')) {
+      context.handle(
+        _createdByIdMeta,
+        createdById.isAcceptableOrUnknown(
+          data['created_by_id']!,
+          _createdByIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ChatChannelRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChatChannelRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      memberIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_ids_json'],
+      )!,
+      linkedInteractionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_interaction_id'],
+      ),
+      createdById: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by_id'],
+      ),
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ChatChannelRecordsTable createAlias(String alias) {
+    return $ChatChannelRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ChatChannelRecord extends DataClass
+    implements Insertable<ChatChannelRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String kind;
+  final String title;
+  final String memberIdsJson;
+  final String? linkedInteractionId;
+  final String? createdById;
+  final bool isActive;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ChatChannelRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.kind,
+    required this.title,
+    required this.memberIdsJson,
+    this.linkedInteractionId,
+    this.createdById,
+    required this.isActive,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    map['member_ids_json'] = Variable<String>(memberIdsJson);
+    if (!nullToAbsent || linkedInteractionId != null) {
+      map['linked_interaction_id'] = Variable<String>(linkedInteractionId);
+    }
+    if (!nullToAbsent || createdById != null) {
+      map['created_by_id'] = Variable<String>(createdById);
+    }
+    map['is_active'] = Variable<bool>(isActive);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ChatChannelRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ChatChannelRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      kind: Value(kind),
+      title: Value(title),
+      memberIdsJson: Value(memberIdsJson),
+      linkedInteractionId: linkedInteractionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedInteractionId),
+      createdById: createdById == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdById),
+      isActive: Value(isActive),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ChatChannelRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChatChannelRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      memberIdsJson: serializer.fromJson<String>(json['memberIdsJson']),
+      linkedInteractionId: serializer.fromJson<String?>(
+        json['linkedInteractionId'],
+      ),
+      createdById: serializer.fromJson<String?>(json['createdById']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'memberIdsJson': serializer.toJson<String>(memberIdsJson),
+      'linkedInteractionId': serializer.toJson<String?>(linkedInteractionId),
+      'createdById': serializer.toJson<String?>(createdById),
+      'isActive': serializer.toJson<bool>(isActive),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ChatChannelRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    String? kind,
+    String? title,
+    String? memberIdsJson,
+    Value<String?> linkedInteractionId = const Value.absent(),
+    Value<String?> createdById = const Value.absent(),
+    bool? isActive,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => ChatChannelRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    memberIdsJson: memberIdsJson ?? this.memberIdsJson,
+    linkedInteractionId: linkedInteractionId.present
+        ? linkedInteractionId.value
+        : this.linkedInteractionId,
+    createdById: createdById.present ? createdById.value : this.createdById,
+    isActive: isActive ?? this.isActive,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ChatChannelRecord copyWithCompanion(ChatChannelRecordsCompanion data) {
+    return ChatChannelRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      memberIdsJson: data.memberIdsJson.present
+          ? data.memberIdsJson.value
+          : this.memberIdsJson,
+      linkedInteractionId: data.linkedInteractionId.present
+          ? data.linkedInteractionId.value
+          : this.linkedInteractionId,
+      createdById: data.createdById.present
+          ? data.createdById.value
+          : this.createdById,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatChannelRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('memberIdsJson: $memberIdsJson, ')
+          ..write('linkedInteractionId: $linkedInteractionId, ')
+          ..write('createdById: $createdById, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    kind,
+    title,
+    memberIdsJson,
+    linkedInteractionId,
+    createdById,
+    isActive,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChatChannelRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.memberIdsJson == this.memberIdsJson &&
+          other.linkedInteractionId == this.linkedInteractionId &&
+          other.createdById == this.createdById &&
+          other.isActive == this.isActive &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ChatChannelRecordsCompanion extends UpdateCompanion<ChatChannelRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<String> memberIdsJson;
+  final Value<String?> linkedInteractionId;
+  final Value<String?> createdById;
+  final Value<bool> isActive;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ChatChannelRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.memberIdsJson = const Value.absent(),
+    this.linkedInteractionId = const Value.absent(),
+    this.createdById = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChatChannelRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    required String kind,
+    required String title,
+    required String memberIdsJson,
+    this.linkedInteractionId = const Value.absent(),
+    this.createdById = const Value.absent(),
+    this.isActive = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       kind = Value(kind),
+       title = Value(title),
+       memberIdsJson = Value(memberIdsJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<ChatChannelRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<String>? memberIdsJson,
+    Expression<String>? linkedInteractionId,
+    Expression<String>? createdById,
+    Expression<bool>? isActive,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (memberIdsJson != null) 'member_ids_json': memberIdsJson,
+      if (linkedInteractionId != null)
+        'linked_interaction_id': linkedInteractionId,
+      if (createdById != null) 'created_by_id': createdById,
+      if (isActive != null) 'is_active': isActive,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChatChannelRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String>? kind,
+    Value<String>? title,
+    Value<String>? memberIdsJson,
+    Value<String?>? linkedInteractionId,
+    Value<String?>? createdById,
+    Value<bool>? isActive,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ChatChannelRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      memberIdsJson: memberIdsJson ?? this.memberIdsJson,
+      linkedInteractionId: linkedInteractionId ?? this.linkedInteractionId,
+      createdById: createdById ?? this.createdById,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (memberIdsJson.present) {
+      map['member_ids_json'] = Variable<String>(memberIdsJson.value);
+    }
+    if (linkedInteractionId.present) {
+      map['linked_interaction_id'] = Variable<String>(
+        linkedInteractionId.value,
+      );
+    }
+    if (createdById.present) {
+      map['created_by_id'] = Variable<String>(createdById.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatChannelRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('memberIdsJson: $memberIdsJson, ')
+          ..write('linkedInteractionId: $linkedInteractionId, ')
+          ..write('createdById: $createdById, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ChatMessageRecordsTable extends ChatMessageRecords
+    with TableInfo<$ChatMessageRecordsTable, ChatMessageRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChatMessageRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _channelIdMeta = const VerificationMeta(
+    'channelId',
+  );
+  @override
+  late final GeneratedColumn<String> channelId = GeneratedColumn<String>(
+    'channel_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderIdMeta = const VerificationMeta(
+    'senderId',
+  );
+  @override
+  late final GeneratedColumn<String> senderId = GeneratedColumn<String>(
+    'sender_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceEventIdMeta = const VerificationMeta(
+    'sourceEventId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceEventId = GeneratedColumn<String>(
+    'source_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deliverAtMeta = const VerificationMeta(
+    'deliverAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deliverAt = GeneratedColumn<DateTime>(
+    'deliver_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    channelId,
+    senderId,
+    body,
+    visibility,
+    sourceEventId,
+    deliverAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chat_message_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ChatMessageRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('channel_id')) {
+      context.handle(
+        _channelIdMeta,
+        channelId.isAcceptableOrUnknown(data['channel_id']!, _channelIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_channelIdMeta);
+    }
+    if (data.containsKey('sender_id')) {
+      context.handle(
+        _senderIdMeta,
+        senderId.isAcceptableOrUnknown(data['sender_id']!, _senderIdMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visibilityMeta);
+    }
+    if (data.containsKey('source_event_id')) {
+      context.handle(
+        _sourceEventIdMeta,
+        sourceEventId.isAcceptableOrUnknown(
+          data['source_event_id']!,
+          _sourceEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deliver_at')) {
+      context.handle(
+        _deliverAtMeta,
+        deliverAt.isAcceptableOrUnknown(data['deliver_at']!, _deliverAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deliverAtMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ChatMessageRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChatMessageRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      channelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}channel_id'],
+      )!,
+      senderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender_id'],
+      ),
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      sourceEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_event_id'],
+      ),
+      deliverAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deliver_at'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ChatMessageRecordsTable createAlias(String alias) {
+    return $ChatMessageRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ChatMessageRecord extends DataClass
+    implements Insertable<ChatMessageRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String channelId;
+  final String? senderId;
+  final String body;
+  final String visibility;
+  final String? sourceEventId;
+  final DateTime deliverAt;
+  final DateTime createdAt;
+  const ChatMessageRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    required this.channelId,
+    this.senderId,
+    required this.body,
+    required this.visibility,
+    this.sourceEventId,
+    required this.deliverAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    map['channel_id'] = Variable<String>(channelId);
+    if (!nullToAbsent || senderId != null) {
+      map['sender_id'] = Variable<String>(senderId);
+    }
+    map['body'] = Variable<String>(body);
+    map['visibility'] = Variable<String>(visibility);
+    if (!nullToAbsent || sourceEventId != null) {
+      map['source_event_id'] = Variable<String>(sourceEventId);
+    }
+    map['deliver_at'] = Variable<DateTime>(deliverAt);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ChatMessageRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ChatMessageRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      channelId: Value(channelId),
+      senderId: senderId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(senderId),
+      body: Value(body),
+      visibility: Value(visibility),
+      sourceEventId: sourceEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceEventId),
+      deliverAt: Value(deliverAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ChatMessageRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChatMessageRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      channelId: serializer.fromJson<String>(json['channelId']),
+      senderId: serializer.fromJson<String?>(json['senderId']),
+      body: serializer.fromJson<String>(json['body']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      sourceEventId: serializer.fromJson<String?>(json['sourceEventId']),
+      deliverAt: serializer.fromJson<DateTime>(json['deliverAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'channelId': serializer.toJson<String>(channelId),
+      'senderId': serializer.toJson<String?>(senderId),
+      'body': serializer.toJson<String>(body),
+      'visibility': serializer.toJson<String>(visibility),
+      'sourceEventId': serializer.toJson<String?>(sourceEventId),
+      'deliverAt': serializer.toJson<DateTime>(deliverAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ChatMessageRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    String? channelId,
+    Value<String?> senderId = const Value.absent(),
+    String? body,
+    String? visibility,
+    Value<String?> sourceEventId = const Value.absent(),
+    DateTime? deliverAt,
+    DateTime? createdAt,
+  }) => ChatMessageRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    channelId: channelId ?? this.channelId,
+    senderId: senderId.present ? senderId.value : this.senderId,
+    body: body ?? this.body,
+    visibility: visibility ?? this.visibility,
+    sourceEventId: sourceEventId.present
+        ? sourceEventId.value
+        : this.sourceEventId,
+    deliverAt: deliverAt ?? this.deliverAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ChatMessageRecord copyWithCompanion(ChatMessageRecordsCompanion data) {
+    return ChatMessageRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      channelId: data.channelId.present ? data.channelId.value : this.channelId,
+      senderId: data.senderId.present ? data.senderId.value : this.senderId,
+      body: data.body.present ? data.body.value : this.body,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      sourceEventId: data.sourceEventId.present
+          ? data.sourceEventId.value
+          : this.sourceEventId,
+      deliverAt: data.deliverAt.present ? data.deliverAt.value : this.deliverAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatMessageRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('channelId: $channelId, ')
+          ..write('senderId: $senderId, ')
+          ..write('body: $body, ')
+          ..write('visibility: $visibility, ')
+          ..write('sourceEventId: $sourceEventId, ')
+          ..write('deliverAt: $deliverAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    channelId,
+    senderId,
+    body,
+    visibility,
+    sourceEventId,
+    deliverAt,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChatMessageRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.channelId == this.channelId &&
+          other.senderId == this.senderId &&
+          other.body == this.body &&
+          other.visibility == this.visibility &&
+          other.sourceEventId == this.sourceEventId &&
+          other.deliverAt == this.deliverAt &&
+          other.createdAt == this.createdAt);
+}
+
+class ChatMessageRecordsCompanion extends UpdateCompanion<ChatMessageRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String> channelId;
+  final Value<String?> senderId;
+  final Value<String> body;
+  final Value<String> visibility;
+  final Value<String?> sourceEventId;
+  final Value<DateTime> deliverAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ChatMessageRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.channelId = const Value.absent(),
+    this.senderId = const Value.absent(),
+    this.body = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.sourceEventId = const Value.absent(),
+    this.deliverAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChatMessageRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    required String channelId,
+    this.senderId = const Value.absent(),
+    required String body,
+    required String visibility,
+    this.sourceEventId = const Value.absent(),
+    required DateTime deliverAt,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       channelId = Value(channelId),
+       body = Value(body),
+       visibility = Value(visibility),
+       deliverAt = Value(deliverAt),
+       createdAt = Value(createdAt);
+  static Insertable<ChatMessageRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? channelId,
+    Expression<String>? senderId,
+    Expression<String>? body,
+    Expression<String>? visibility,
+    Expression<String>? sourceEventId,
+    Expression<DateTime>? deliverAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (channelId != null) 'channel_id': channelId,
+      if (senderId != null) 'sender_id': senderId,
+      if (body != null) 'body': body,
+      if (visibility != null) 'visibility': visibility,
+      if (sourceEventId != null) 'source_event_id': sourceEventId,
+      if (deliverAt != null) 'deliver_at': deliverAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChatMessageRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String>? channelId,
+    Value<String?>? senderId,
+    Value<String>? body,
+    Value<String>? visibility,
+    Value<String?>? sourceEventId,
+    Value<DateTime>? deliverAt,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return ChatMessageRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      channelId: channelId ?? this.channelId,
+      senderId: senderId ?? this.senderId,
+      body: body ?? this.body,
+      visibility: visibility ?? this.visibility,
+      sourceEventId: sourceEventId ?? this.sourceEventId,
+      deliverAt: deliverAt ?? this.deliverAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (channelId.present) {
+      map['channel_id'] = Variable<String>(channelId.value);
+    }
+    if (senderId.present) {
+      map['sender_id'] = Variable<String>(senderId.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (sourceEventId.present) {
+      map['source_event_id'] = Variable<String>(sourceEventId.value);
+    }
+    if (deliverAt.present) {
+      map['deliver_at'] = Variable<DateTime>(deliverAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatMessageRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('channelId: $channelId, ')
+          ..write('senderId: $senderId, ')
+          ..write('body: $body, ')
+          ..write('visibility: $visibility, ')
+          ..write('sourceEventId: $sourceEventId, ')
+          ..write('deliverAt: $deliverAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InteractionRecordsTable extends InteractionRecords
+    with TableInfo<$InteractionRecordsTable, InteractionRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InteractionRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchIdMeta = const VerificationMeta(
+    'branchId',
+  );
+  @override
+  late final GeneratedColumn<String> branchId = GeneratedColumn<String>(
+    'branch_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _simulationRunIdMeta = const VerificationMeta(
+    'simulationRunId',
+  );
+  @override
+  late final GeneratedColumn<String> simulationRunId = GeneratedColumn<String>(
+    'simulation_run_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceActionIdMeta = const VerificationMeta(
+    'sourceActionId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceActionId = GeneratedColumn<String>(
+    'source_action_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _initiatorIdMeta = const VerificationMeta(
+    'initiatorId',
+  );
+  @override
+  late final GeneratedColumn<String> initiatorId = GeneratedColumn<String>(
+    'initiator_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdsJsonMeta = const VerificationMeta(
+    'targetIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> targetIdsJson = GeneratedColumn<String>(
+    'target_ids_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requestJsonMeta = const VerificationMeta(
+    'requestJson',
+  );
+  @override
+  late final GeneratedColumn<String> requestJson = GeneratedColumn<String>(
+    'request_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _responseJsonMeta = const VerificationMeta(
+    'responseJson',
+  );
+  @override
+  late final GeneratedColumn<String> responseJson = GeneratedColumn<String>(
+    'response_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    branchId,
+    simulationRunId,
+    sourceActionId,
+    initiatorId,
+    targetIdsJson,
+    kind,
+    status,
+    requestJson,
+    responseJson,
+    visibility,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'interaction_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InteractionRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('branch_id')) {
+      context.handle(
+        _branchIdMeta,
+        branchId.isAcceptableOrUnknown(data['branch_id']!, _branchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchIdMeta);
+    }
+    if (data.containsKey('simulation_run_id')) {
+      context.handle(
+        _simulationRunIdMeta,
+        simulationRunId.isAcceptableOrUnknown(
+          data['simulation_run_id']!,
+          _simulationRunIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_action_id')) {
+      context.handle(
+        _sourceActionIdMeta,
+        sourceActionId.isAcceptableOrUnknown(
+          data['source_action_id']!,
+          _sourceActionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('initiator_id')) {
+      context.handle(
+        _initiatorIdMeta,
+        initiatorId.isAcceptableOrUnknown(
+          data['initiator_id']!,
+          _initiatorIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_initiatorIdMeta);
+    }
+    if (data.containsKey('target_ids_json')) {
+      context.handle(
+        _targetIdsJsonMeta,
+        targetIdsJson.isAcceptableOrUnknown(
+          data['target_ids_json']!,
+          _targetIdsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdsJsonMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('request_json')) {
+      context.handle(
+        _requestJsonMeta,
+        requestJson.isAcceptableOrUnknown(
+          data['request_json']!,
+          _requestJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_requestJsonMeta);
+    }
+    if (data.containsKey('response_json')) {
+      context.handle(
+        _responseJsonMeta,
+        responseJson.isAcceptableOrUnknown(
+          data['response_json']!,
+          _responseJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visibilityMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  InteractionRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InteractionRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      branchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch_id'],
+      )!,
+      simulationRunId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}simulation_run_id'],
+      ),
+      sourceActionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_action_id'],
+      ),
+      initiatorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}initiator_id'],
+      )!,
+      targetIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_ids_json'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      requestJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_json'],
+      )!,
+      responseJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}response_json'],
+      )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InteractionRecordsTable createAlias(String alias) {
+    return $InteractionRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class InteractionRecord extends DataClass
+    implements Insertable<InteractionRecord> {
+  final String id;
+  final String projectId;
+  final String branchId;
+  final String? simulationRunId;
+  final String? sourceActionId;
+  final String initiatorId;
+  final String targetIdsJson;
+  final String kind;
+  final String status;
+  final String requestJson;
+  final String responseJson;
+  final String visibility;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const InteractionRecord({
+    required this.id,
+    required this.projectId,
+    required this.branchId,
+    this.simulationRunId,
+    this.sourceActionId,
+    required this.initiatorId,
+    required this.targetIdsJson,
+    required this.kind,
+    required this.status,
+    required this.requestJson,
+    required this.responseJson,
+    required this.visibility,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['branch_id'] = Variable<String>(branchId);
+    if (!nullToAbsent || simulationRunId != null) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId);
+    }
+    if (!nullToAbsent || sourceActionId != null) {
+      map['source_action_id'] = Variable<String>(sourceActionId);
+    }
+    map['initiator_id'] = Variable<String>(initiatorId);
+    map['target_ids_json'] = Variable<String>(targetIdsJson);
+    map['kind'] = Variable<String>(kind);
+    map['status'] = Variable<String>(status);
+    map['request_json'] = Variable<String>(requestJson);
+    map['response_json'] = Variable<String>(responseJson);
+    map['visibility'] = Variable<String>(visibility);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  InteractionRecordsCompanion toCompanion(bool nullToAbsent) {
+    return InteractionRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      branchId: Value(branchId),
+      simulationRunId: simulationRunId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(simulationRunId),
+      sourceActionId: sourceActionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceActionId),
+      initiatorId: Value(initiatorId),
+      targetIdsJson: Value(targetIdsJson),
+      kind: Value(kind),
+      status: Value(status),
+      requestJson: Value(requestJson),
+      responseJson: Value(responseJson),
+      visibility: Value(visibility),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InteractionRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InteractionRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      branchId: serializer.fromJson<String>(json['branchId']),
+      simulationRunId: serializer.fromJson<String?>(json['simulationRunId']),
+      sourceActionId: serializer.fromJson<String?>(json['sourceActionId']),
+      initiatorId: serializer.fromJson<String>(json['initiatorId']),
+      targetIdsJson: serializer.fromJson<String>(json['targetIdsJson']),
+      kind: serializer.fromJson<String>(json['kind']),
+      status: serializer.fromJson<String>(json['status']),
+      requestJson: serializer.fromJson<String>(json['requestJson']),
+      responseJson: serializer.fromJson<String>(json['responseJson']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'branchId': serializer.toJson<String>(branchId),
+      'simulationRunId': serializer.toJson<String?>(simulationRunId),
+      'sourceActionId': serializer.toJson<String?>(sourceActionId),
+      'initiatorId': serializer.toJson<String>(initiatorId),
+      'targetIdsJson': serializer.toJson<String>(targetIdsJson),
+      'kind': serializer.toJson<String>(kind),
+      'status': serializer.toJson<String>(status),
+      'requestJson': serializer.toJson<String>(requestJson),
+      'responseJson': serializer.toJson<String>(responseJson),
+      'visibility': serializer.toJson<String>(visibility),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  InteractionRecord copyWith({
+    String? id,
+    String? projectId,
+    String? branchId,
+    Value<String?> simulationRunId = const Value.absent(),
+    Value<String?> sourceActionId = const Value.absent(),
+    String? initiatorId,
+    String? targetIdsJson,
+    String? kind,
+    String? status,
+    String? requestJson,
+    String? responseJson,
+    String? visibility,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => InteractionRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    branchId: branchId ?? this.branchId,
+    simulationRunId: simulationRunId.present
+        ? simulationRunId.value
+        : this.simulationRunId,
+    sourceActionId: sourceActionId.present
+        ? sourceActionId.value
+        : this.sourceActionId,
+    initiatorId: initiatorId ?? this.initiatorId,
+    targetIdsJson: targetIdsJson ?? this.targetIdsJson,
+    kind: kind ?? this.kind,
+    status: status ?? this.status,
+    requestJson: requestJson ?? this.requestJson,
+    responseJson: responseJson ?? this.responseJson,
+    visibility: visibility ?? this.visibility,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  InteractionRecord copyWithCompanion(InteractionRecordsCompanion data) {
+    return InteractionRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      branchId: data.branchId.present ? data.branchId.value : this.branchId,
+      simulationRunId: data.simulationRunId.present
+          ? data.simulationRunId.value
+          : this.simulationRunId,
+      sourceActionId: data.sourceActionId.present
+          ? data.sourceActionId.value
+          : this.sourceActionId,
+      initiatorId: data.initiatorId.present
+          ? data.initiatorId.value
+          : this.initiatorId,
+      targetIdsJson: data.targetIdsJson.present
+          ? data.targetIdsJson.value
+          : this.targetIdsJson,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      status: data.status.present ? data.status.value : this.status,
+      requestJson: data.requestJson.present
+          ? data.requestJson.value
+          : this.requestJson,
+      responseJson: data.responseJson.present
+          ? data.responseJson.value
+          : this.responseJson,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InteractionRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('sourceActionId: $sourceActionId, ')
+          ..write('initiatorId: $initiatorId, ')
+          ..write('targetIdsJson: $targetIdsJson, ')
+          ..write('kind: $kind, ')
+          ..write('status: $status, ')
+          ..write('requestJson: $requestJson, ')
+          ..write('responseJson: $responseJson, ')
+          ..write('visibility: $visibility, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    branchId,
+    simulationRunId,
+    sourceActionId,
+    initiatorId,
+    targetIdsJson,
+    kind,
+    status,
+    requestJson,
+    responseJson,
+    visibility,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InteractionRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.branchId == this.branchId &&
+          other.simulationRunId == this.simulationRunId &&
+          other.sourceActionId == this.sourceActionId &&
+          other.initiatorId == this.initiatorId &&
+          other.targetIdsJson == this.targetIdsJson &&
+          other.kind == this.kind &&
+          other.status == this.status &&
+          other.requestJson == this.requestJson &&
+          other.responseJson == this.responseJson &&
+          other.visibility == this.visibility &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InteractionRecordsCompanion extends UpdateCompanion<InteractionRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> branchId;
+  final Value<String?> simulationRunId;
+  final Value<String?> sourceActionId;
+  final Value<String> initiatorId;
+  final Value<String> targetIdsJson;
+  final Value<String> kind;
+  final Value<String> status;
+  final Value<String> requestJson;
+  final Value<String> responseJson;
+  final Value<String> visibility;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const InteractionRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.branchId = const Value.absent(),
+    this.simulationRunId = const Value.absent(),
+    this.sourceActionId = const Value.absent(),
+    this.initiatorId = const Value.absent(),
+    this.targetIdsJson = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.status = const Value.absent(),
+    this.requestJson = const Value.absent(),
+    this.responseJson = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InteractionRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String branchId,
+    this.simulationRunId = const Value.absent(),
+    this.sourceActionId = const Value.absent(),
+    required String initiatorId,
+    required String targetIdsJson,
+    required String kind,
+    required String status,
+    required String requestJson,
+    this.responseJson = const Value.absent(),
+    required String visibility,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       branchId = Value(branchId),
+       initiatorId = Value(initiatorId),
+       targetIdsJson = Value(targetIdsJson),
+       kind = Value(kind),
+       status = Value(status),
+       requestJson = Value(requestJson),
+       visibility = Value(visibility),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<InteractionRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? branchId,
+    Expression<String>? simulationRunId,
+    Expression<String>? sourceActionId,
+    Expression<String>? initiatorId,
+    Expression<String>? targetIdsJson,
+    Expression<String>? kind,
+    Expression<String>? status,
+    Expression<String>? requestJson,
+    Expression<String>? responseJson,
+    Expression<String>? visibility,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (branchId != null) 'branch_id': branchId,
+      if (simulationRunId != null) 'simulation_run_id': simulationRunId,
+      if (sourceActionId != null) 'source_action_id': sourceActionId,
+      if (initiatorId != null) 'initiator_id': initiatorId,
+      if (targetIdsJson != null) 'target_ids_json': targetIdsJson,
+      if (kind != null) 'kind': kind,
+      if (status != null) 'status': status,
+      if (requestJson != null) 'request_json': requestJson,
+      if (responseJson != null) 'response_json': responseJson,
+      if (visibility != null) 'visibility': visibility,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InteractionRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? branchId,
+    Value<String?>? simulationRunId,
+    Value<String?>? sourceActionId,
+    Value<String>? initiatorId,
+    Value<String>? targetIdsJson,
+    Value<String>? kind,
+    Value<String>? status,
+    Value<String>? requestJson,
+    Value<String>? responseJson,
+    Value<String>? visibility,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return InteractionRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      branchId: branchId ?? this.branchId,
+      simulationRunId: simulationRunId ?? this.simulationRunId,
+      sourceActionId: sourceActionId ?? this.sourceActionId,
+      initiatorId: initiatorId ?? this.initiatorId,
+      targetIdsJson: targetIdsJson ?? this.targetIdsJson,
+      kind: kind ?? this.kind,
+      status: status ?? this.status,
+      requestJson: requestJson ?? this.requestJson,
+      responseJson: responseJson ?? this.responseJson,
+      visibility: visibility ?? this.visibility,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (branchId.present) {
+      map['branch_id'] = Variable<String>(branchId.value);
+    }
+    if (simulationRunId.present) {
+      map['simulation_run_id'] = Variable<String>(simulationRunId.value);
+    }
+    if (sourceActionId.present) {
+      map['source_action_id'] = Variable<String>(sourceActionId.value);
+    }
+    if (initiatorId.present) {
+      map['initiator_id'] = Variable<String>(initiatorId.value);
+    }
+    if (targetIdsJson.present) {
+      map['target_ids_json'] = Variable<String>(targetIdsJson.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (requestJson.present) {
+      map['request_json'] = Variable<String>(requestJson.value);
+    }
+    if (responseJson.present) {
+      map['response_json'] = Variable<String>(responseJson.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InteractionRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('branchId: $branchId, ')
+          ..write('simulationRunId: $simulationRunId, ')
+          ..write('sourceActionId: $sourceActionId, ')
+          ..write('initiatorId: $initiatorId, ')
+          ..write('targetIdsJson: $targetIdsJson, ')
+          ..write('kind: $kind, ')
+          ..write('status: $status, ')
+          ..write('requestJson: $requestJson, ')
+          ..write('responseJson: $responseJson, ')
+          ..write('visibility: $visibility, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -11749,6 +14555,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ArchiveImportRecordsTable(this);
   late final $SchemaMigrationRecordsTable schemaMigrationRecords =
       $SchemaMigrationRecordsTable(this);
+  late final $WorkspaceDraftRecordsTable workspaceDraftRecords =
+      $WorkspaceDraftRecordsTable(this);
+  late final $ChatChannelRecordsTable chatChannelRecords =
+      $ChatChannelRecordsTable(this);
+  late final $ChatMessageRecordsTable chatMessageRecords =
+      $ChatMessageRecordsTable(this);
+  late final $InteractionRecordsTable interactionRecords =
+      $InteractionRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11774,6 +14588,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     modelUsageRecords,
     archiveImportRecords,
     schemaMigrationRecords,
+    workspaceDraftRecords,
+    chatChannelRecords,
+    chatMessageRecords,
+    interactionRecords,
   ];
 }
 
@@ -12274,6 +15092,7 @@ typedef $$CanonDocumentRecordsTableCreateCompanionBuilder =
       required String title,
       Value<String> body,
       required String status,
+      Value<String> disclosureJson,
       Value<int> sortOrder,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -12285,6 +15104,7 @@ typedef $$CanonDocumentRecordsTableUpdateCompanionBuilder =
       Value<String> title,
       Value<String> body,
       Value<String> status,
+      Value<String> disclosureJson,
       Value<int> sortOrder,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -12321,6 +15141,11 @@ class $$CanonDocumentRecordsTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12369,6 +15194,11 @@ class $$CanonDocumentRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -12403,6 +15233,11 @@ class $$CanonDocumentRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
@@ -12459,6 +15294,7 @@ class $$CanonDocumentRecordsTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> body = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String> disclosureJson = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -12468,6 +15304,7 @@ class $$CanonDocumentRecordsTableTableManager
                 title: title,
                 body: body,
                 status: status,
+                disclosureJson: disclosureJson,
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -12479,6 +15316,7 @@ class $$CanonDocumentRecordsTableTableManager
                 required String title,
                 Value<String> body = const Value.absent(),
                 required String status,
+                Value<String> disclosureJson = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -12488,6 +15326,7 @@ class $$CanonDocumentRecordsTableTableManager
                 title: title,
                 body: body,
                 status: status,
+                disclosureJson: disclosureJson,
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -12767,6 +15606,8 @@ typedef $$WorldEntityRecordsTableCreateCompanionBuilder =
       required String valuesJson,
       required String tagsJson,
       required String seatJson,
+      Value<String> playPolicyJson,
+      Value<String> disclosureJson,
       required DateTime updatedAt,
       Value<int> rowid,
     });
@@ -12780,6 +15621,8 @@ typedef $$WorldEntityRecordsTableUpdateCompanionBuilder =
       Value<String> valuesJson,
       Value<String> tagsJson,
       Value<String> seatJson,
+      Value<String> playPolicyJson,
+      Value<String> disclosureJson,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -12830,6 +15673,16 @@ class $$WorldEntityRecordsTableFilterComposer
 
   ColumnFilters<String> get seatJson => $composableBuilder(
     column: $table.seatJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get playPolicyJson => $composableBuilder(
+    column: $table.playPolicyJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12888,6 +15741,16 @@ class $$WorldEntityRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get playPolicyJson => $composableBuilder(
+    column: $table.playPolicyJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -12928,6 +15791,16 @@ class $$WorldEntityRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get seatJson =>
       $composableBuilder(column: $table.seatJson, builder: (column) => column);
+
+  GeneratedColumn<String> get playPolicyJson => $composableBuilder(
+    column: $table.playPolicyJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -12981,6 +15854,8 @@ class $$WorldEntityRecordsTableTableManager
                 Value<String> valuesJson = const Value.absent(),
                 Value<String> tagsJson = const Value.absent(),
                 Value<String> seatJson = const Value.absent(),
+                Value<String> playPolicyJson = const Value.absent(),
+                Value<String> disclosureJson = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorldEntityRecordsCompanion(
@@ -12992,6 +15867,8 @@ class $$WorldEntityRecordsTableTableManager
                 valuesJson: valuesJson,
                 tagsJson: tagsJson,
                 seatJson: seatJson,
+                playPolicyJson: playPolicyJson,
+                disclosureJson: disclosureJson,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -13005,6 +15882,8 @@ class $$WorldEntityRecordsTableTableManager
                 required String valuesJson,
                 required String tagsJson,
                 required String seatJson,
+                Value<String> playPolicyJson = const Value.absent(),
+                Value<String> disclosureJson = const Value.absent(),
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => WorldEntityRecordsCompanion.insert(
@@ -13016,6 +15895,8 @@ class $$WorldEntityRecordsTableTableManager
                 valuesJson: valuesJson,
                 tagsJson: tagsJson,
                 seatJson: seatJson,
+                playPolicyJson: playPolicyJson,
+                disclosureJson: disclosureJson,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -17744,6 +20625,1329 @@ typedef $$SchemaMigrationRecordsTableProcessedTableManager =
       SchemaMigrationRecord,
       PrefetchHooks Function()
     >;
+typedef $$WorkspaceDraftRecordsTableCreateCompanionBuilder =
+    WorkspaceDraftRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      Value<String> branchId,
+      required String surface,
+      Value<String> contextKey,
+      required String payloadJson,
+      Value<String> status,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$WorkspaceDraftRecordsTableUpdateCompanionBuilder =
+    WorkspaceDraftRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String> surface,
+      Value<String> contextKey,
+      Value<String> payloadJson,
+      Value<String> status,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$WorkspaceDraftRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $WorkspaceDraftRecordsTable> {
+  $$WorkspaceDraftRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get surface => $composableBuilder(
+    column: $table.surface,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contextKey => $composableBuilder(
+    column: $table.contextKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WorkspaceDraftRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WorkspaceDraftRecordsTable> {
+  $$WorkspaceDraftRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get surface => $composableBuilder(
+    column: $table.surface,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contextKey => $composableBuilder(
+    column: $table.contextKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WorkspaceDraftRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WorkspaceDraftRecordsTable> {
+  $$WorkspaceDraftRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get surface =>
+      $composableBuilder(column: $table.surface, builder: (column) => column);
+
+  GeneratedColumn<String> get contextKey => $composableBuilder(
+    column: $table.contextKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$WorkspaceDraftRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WorkspaceDraftRecordsTable,
+          WorkspaceDraftRecord,
+          $$WorkspaceDraftRecordsTableFilterComposer,
+          $$WorkspaceDraftRecordsTableOrderingComposer,
+          $$WorkspaceDraftRecordsTableAnnotationComposer,
+          $$WorkspaceDraftRecordsTableCreateCompanionBuilder,
+          $$WorkspaceDraftRecordsTableUpdateCompanionBuilder,
+          (
+            WorkspaceDraftRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $WorkspaceDraftRecordsTable,
+              WorkspaceDraftRecord
+            >,
+          ),
+          WorkspaceDraftRecord,
+          PrefetchHooks Function()
+        > {
+  $$WorkspaceDraftRecordsTableTableManager(
+    _$AppDatabase db,
+    $WorkspaceDraftRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WorkspaceDraftRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$WorkspaceDraftRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$WorkspaceDraftRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String> surface = const Value.absent(),
+                Value<String> contextKey = const Value.absent(),
+                Value<String> payloadJson = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkspaceDraftRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                surface: surface,
+                contextKey: contextKey,
+                payloadJson: payloadJson,
+                status: status,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                Value<String> branchId = const Value.absent(),
+                required String surface,
+                Value<String> contextKey = const Value.absent(),
+                required String payloadJson,
+                Value<String> status = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => WorkspaceDraftRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                surface: surface,
+                contextKey: contextKey,
+                payloadJson: payloadJson,
+                status: status,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WorkspaceDraftRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WorkspaceDraftRecordsTable,
+      WorkspaceDraftRecord,
+      $$WorkspaceDraftRecordsTableFilterComposer,
+      $$WorkspaceDraftRecordsTableOrderingComposer,
+      $$WorkspaceDraftRecordsTableAnnotationComposer,
+      $$WorkspaceDraftRecordsTableCreateCompanionBuilder,
+      $$WorkspaceDraftRecordsTableUpdateCompanionBuilder,
+      (
+        WorkspaceDraftRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $WorkspaceDraftRecordsTable,
+          WorkspaceDraftRecord
+        >,
+      ),
+      WorkspaceDraftRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$ChatChannelRecordsTableCreateCompanionBuilder =
+    ChatChannelRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      required String kind,
+      required String title,
+      required String memberIdsJson,
+      Value<String?> linkedInteractionId,
+      Value<String?> createdById,
+      Value<bool> isActive,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ChatChannelRecordsTableUpdateCompanionBuilder =
+    ChatChannelRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String> kind,
+      Value<String> title,
+      Value<String> memberIdsJson,
+      Value<String?> linkedInteractionId,
+      Value<String?> createdById,
+      Value<bool> isActive,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ChatChannelRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ChatChannelRecordsTable> {
+  $$ChatChannelRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberIdsJson => $composableBuilder(
+    column: $table.memberIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get linkedInteractionId => $composableBuilder(
+    column: $table.linkedInteractionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdById => $composableBuilder(
+    column: $table.createdById,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ChatChannelRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChatChannelRecordsTable> {
+  $$ChatChannelRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberIdsJson => $composableBuilder(
+    column: $table.memberIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get linkedInteractionId => $composableBuilder(
+    column: $table.linkedInteractionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdById => $composableBuilder(
+    column: $table.createdById,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ChatChannelRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChatChannelRecordsTable> {
+  $$ChatChannelRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get memberIdsJson => $composableBuilder(
+    column: $table.memberIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get linkedInteractionId => $composableBuilder(
+    column: $table.linkedInteractionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get createdById => $composableBuilder(
+    column: $table.createdById,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ChatChannelRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ChatChannelRecordsTable,
+          ChatChannelRecord,
+          $$ChatChannelRecordsTableFilterComposer,
+          $$ChatChannelRecordsTableOrderingComposer,
+          $$ChatChannelRecordsTableAnnotationComposer,
+          $$ChatChannelRecordsTableCreateCompanionBuilder,
+          $$ChatChannelRecordsTableUpdateCompanionBuilder,
+          (
+            ChatChannelRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ChatChannelRecordsTable,
+              ChatChannelRecord
+            >,
+          ),
+          ChatChannelRecord,
+          PrefetchHooks Function()
+        > {
+  $$ChatChannelRecordsTableTableManager(
+    _$AppDatabase db,
+    $ChatChannelRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChatChannelRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChatChannelRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChatChannelRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> memberIdsJson = const Value.absent(),
+                Value<String?> linkedInteractionId = const Value.absent(),
+                Value<String?> createdById = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChatChannelRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                kind: kind,
+                title: title,
+                memberIdsJson: memberIdsJson,
+                linkedInteractionId: linkedInteractionId,
+                createdById: createdById,
+                isActive: isActive,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                required String kind,
+                required String title,
+                required String memberIdsJson,
+                Value<String?> linkedInteractionId = const Value.absent(),
+                Value<String?> createdById = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ChatChannelRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                kind: kind,
+                title: title,
+                memberIdsJson: memberIdsJson,
+                linkedInteractionId: linkedInteractionId,
+                createdById: createdById,
+                isActive: isActive,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ChatChannelRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ChatChannelRecordsTable,
+      ChatChannelRecord,
+      $$ChatChannelRecordsTableFilterComposer,
+      $$ChatChannelRecordsTableOrderingComposer,
+      $$ChatChannelRecordsTableAnnotationComposer,
+      $$ChatChannelRecordsTableCreateCompanionBuilder,
+      $$ChatChannelRecordsTableUpdateCompanionBuilder,
+      (
+        ChatChannelRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ChatChannelRecordsTable,
+          ChatChannelRecord
+        >,
+      ),
+      ChatChannelRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$ChatMessageRecordsTableCreateCompanionBuilder =
+    ChatMessageRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      required String channelId,
+      Value<String?> senderId,
+      required String body,
+      required String visibility,
+      Value<String?> sourceEventId,
+      required DateTime deliverAt,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$ChatMessageRecordsTableUpdateCompanionBuilder =
+    ChatMessageRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String> channelId,
+      Value<String?> senderId,
+      Value<String> body,
+      Value<String> visibility,
+      Value<String?> sourceEventId,
+      Value<DateTime> deliverAt,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$ChatMessageRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ChatMessageRecordsTable> {
+  $$ChatMessageRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get channelId => $composableBuilder(
+    column: $table.channelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get senderId => $composableBuilder(
+    column: $table.senderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceEventId => $composableBuilder(
+    column: $table.sourceEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deliverAt => $composableBuilder(
+    column: $table.deliverAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ChatMessageRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChatMessageRecordsTable> {
+  $$ChatMessageRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get channelId => $composableBuilder(
+    column: $table.channelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get senderId => $composableBuilder(
+    column: $table.senderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceEventId => $composableBuilder(
+    column: $table.sourceEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deliverAt => $composableBuilder(
+    column: $table.deliverAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ChatMessageRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChatMessageRecordsTable> {
+  $$ChatMessageRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get channelId =>
+      $composableBuilder(column: $table.channelId, builder: (column) => column);
+
+  GeneratedColumn<String> get senderId =>
+      $composableBuilder(column: $table.senderId, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceEventId => $composableBuilder(
+    column: $table.sourceEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get deliverAt =>
+      $composableBuilder(column: $table.deliverAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$ChatMessageRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ChatMessageRecordsTable,
+          ChatMessageRecord,
+          $$ChatMessageRecordsTableFilterComposer,
+          $$ChatMessageRecordsTableOrderingComposer,
+          $$ChatMessageRecordsTableAnnotationComposer,
+          $$ChatMessageRecordsTableCreateCompanionBuilder,
+          $$ChatMessageRecordsTableUpdateCompanionBuilder,
+          (
+            ChatMessageRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ChatMessageRecordsTable,
+              ChatMessageRecord
+            >,
+          ),
+          ChatMessageRecord,
+          PrefetchHooks Function()
+        > {
+  $$ChatMessageRecordsTableTableManager(
+    _$AppDatabase db,
+    $ChatMessageRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChatMessageRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChatMessageRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChatMessageRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String> channelId = const Value.absent(),
+                Value<String?> senderId = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<String?> sourceEventId = const Value.absent(),
+                Value<DateTime> deliverAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChatMessageRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                channelId: channelId,
+                senderId: senderId,
+                body: body,
+                visibility: visibility,
+                sourceEventId: sourceEventId,
+                deliverAt: deliverAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                required String channelId,
+                Value<String?> senderId = const Value.absent(),
+                required String body,
+                required String visibility,
+                Value<String?> sourceEventId = const Value.absent(),
+                required DateTime deliverAt,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ChatMessageRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                channelId: channelId,
+                senderId: senderId,
+                body: body,
+                visibility: visibility,
+                sourceEventId: sourceEventId,
+                deliverAt: deliverAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ChatMessageRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ChatMessageRecordsTable,
+      ChatMessageRecord,
+      $$ChatMessageRecordsTableFilterComposer,
+      $$ChatMessageRecordsTableOrderingComposer,
+      $$ChatMessageRecordsTableAnnotationComposer,
+      $$ChatMessageRecordsTableCreateCompanionBuilder,
+      $$ChatMessageRecordsTableUpdateCompanionBuilder,
+      (
+        ChatMessageRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ChatMessageRecordsTable,
+          ChatMessageRecord
+        >,
+      ),
+      ChatMessageRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$InteractionRecordsTableCreateCompanionBuilder =
+    InteractionRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String branchId,
+      Value<String?> simulationRunId,
+      Value<String?> sourceActionId,
+      required String initiatorId,
+      required String targetIdsJson,
+      required String kind,
+      required String status,
+      required String requestJson,
+      Value<String> responseJson,
+      required String visibility,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$InteractionRecordsTableUpdateCompanionBuilder =
+    InteractionRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> branchId,
+      Value<String?> simulationRunId,
+      Value<String?> sourceActionId,
+      Value<String> initiatorId,
+      Value<String> targetIdsJson,
+      Value<String> kind,
+      Value<String> status,
+      Value<String> requestJson,
+      Value<String> responseJson,
+      Value<String> visibility,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$InteractionRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $InteractionRecordsTable> {
+  $$InteractionRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceActionId => $composableBuilder(
+    column: $table.sourceActionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get initiatorId => $composableBuilder(
+    column: $table.initiatorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetIdsJson => $composableBuilder(
+    column: $table.targetIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestJson => $composableBuilder(
+    column: $table.requestJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get responseJson => $composableBuilder(
+    column: $table.responseJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$InteractionRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InteractionRecordsTable> {
+  $$InteractionRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branchId => $composableBuilder(
+    column: $table.branchId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceActionId => $composableBuilder(
+    column: $table.sourceActionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get initiatorId => $composableBuilder(
+    column: $table.initiatorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetIdsJson => $composableBuilder(
+    column: $table.targetIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestJson => $composableBuilder(
+    column: $table.requestJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get responseJson => $composableBuilder(
+    column: $table.responseJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$InteractionRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InteractionRecordsTable> {
+  $$InteractionRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get branchId =>
+      $composableBuilder(column: $table.branchId, builder: (column) => column);
+
+  GeneratedColumn<String> get simulationRunId => $composableBuilder(
+    column: $table.simulationRunId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceActionId => $composableBuilder(
+    column: $table.sourceActionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get initiatorId => $composableBuilder(
+    column: $table.initiatorId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetIdsJson => $composableBuilder(
+    column: $table.targetIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get requestJson => $composableBuilder(
+    column: $table.requestJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get responseJson => $composableBuilder(
+    column: $table.responseJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$InteractionRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InteractionRecordsTable,
+          InteractionRecord,
+          $$InteractionRecordsTableFilterComposer,
+          $$InteractionRecordsTableOrderingComposer,
+          $$InteractionRecordsTableAnnotationComposer,
+          $$InteractionRecordsTableCreateCompanionBuilder,
+          $$InteractionRecordsTableUpdateCompanionBuilder,
+          (
+            InteractionRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $InteractionRecordsTable,
+              InteractionRecord
+            >,
+          ),
+          InteractionRecord,
+          PrefetchHooks Function()
+        > {
+  $$InteractionRecordsTableTableManager(
+    _$AppDatabase db,
+    $InteractionRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InteractionRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InteractionRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InteractionRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> branchId = const Value.absent(),
+                Value<String?> simulationRunId = const Value.absent(),
+                Value<String?> sourceActionId = const Value.absent(),
+                Value<String> initiatorId = const Value.absent(),
+                Value<String> targetIdsJson = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> requestJson = const Value.absent(),
+                Value<String> responseJson = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InteractionRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                sourceActionId: sourceActionId,
+                initiatorId: initiatorId,
+                targetIdsJson: targetIdsJson,
+                kind: kind,
+                status: status,
+                requestJson: requestJson,
+                responseJson: responseJson,
+                visibility: visibility,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String branchId,
+                Value<String?> simulationRunId = const Value.absent(),
+                Value<String?> sourceActionId = const Value.absent(),
+                required String initiatorId,
+                required String targetIdsJson,
+                required String kind,
+                required String status,
+                required String requestJson,
+                Value<String> responseJson = const Value.absent(),
+                required String visibility,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => InteractionRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                branchId: branchId,
+                simulationRunId: simulationRunId,
+                sourceActionId: sourceActionId,
+                initiatorId: initiatorId,
+                targetIdsJson: targetIdsJson,
+                kind: kind,
+                status: status,
+                requestJson: requestJson,
+                responseJson: responseJson,
+                visibility: visibility,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$InteractionRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InteractionRecordsTable,
+      InteractionRecord,
+      $$InteractionRecordsTableFilterComposer,
+      $$InteractionRecordsTableOrderingComposer,
+      $$InteractionRecordsTableAnnotationComposer,
+      $$InteractionRecordsTableCreateCompanionBuilder,
+      $$InteractionRecordsTableUpdateCompanionBuilder,
+      (
+        InteractionRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $InteractionRecordsTable,
+          InteractionRecord
+        >,
+      ),
+      InteractionRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -17794,4 +21998,12 @@ class $AppDatabaseManager {
         _db,
         _db.schemaMigrationRecords,
       );
+  $$WorkspaceDraftRecordsTableTableManager get workspaceDraftRecords =>
+      $$WorkspaceDraftRecordsTableTableManager(_db, _db.workspaceDraftRecords);
+  $$ChatChannelRecordsTableTableManager get chatChannelRecords =>
+      $$ChatChannelRecordsTableTableManager(_db, _db.chatChannelRecords);
+  $$ChatMessageRecordsTableTableManager get chatMessageRecords =>
+      $$ChatMessageRecordsTableTableManager(_db, _db.chatMessageRecords);
+  $$InteractionRecordsTableTableManager get interactionRecords =>
+      $$InteractionRecordsTableTableManager(_db, _db.interactionRecords);
 }

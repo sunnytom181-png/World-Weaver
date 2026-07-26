@@ -75,6 +75,9 @@ class CanonDocumentRecords extends Table {
   TextColumn get title => text()();
   TextColumn get body => text().withDefault(const Constant(''))();
   TextColumn get status => text()();
+  TextColumn get disclosureJson => text().withDefault(
+    const Constant('{"tier":"public","audienceIds":[]}'),
+  )();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -103,6 +106,8 @@ class WorldEntityRecords extends Table {
   TextColumn get valuesJson => text()();
   TextColumn get tagsJson => text()();
   TextColumn get seatJson => text()();
+  TextColumn get playPolicyJson => text().withDefault(const Constant('{}'))();
+  TextColumn get disclosureJson => text().withDefault(const Constant('{}'))();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
@@ -368,6 +373,78 @@ class SchemaMigrationRecords extends Table {
   Set<Column<Object>> get primaryKey => {version};
 }
 
+class WorkspaceDraftRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text().withDefault(const Constant(''))();
+  TextColumn get surface => text()();
+  TextColumn get contextKey => text().withDefault(const Constant(''))();
+  TextColumn get payloadJson => text()();
+  TextColumn get status => text().withDefault(const Constant('editing'))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {projectId, branchId, surface, contextKey},
+  ];
+}
+
+class ChatChannelRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+  TextColumn get memberIdsJson => text()();
+  TextColumn get linkedInteractionId => text().nullable()();
+  TextColumn get createdById => text().nullable()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ChatMessageRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get channelId => text()();
+  TextColumn get senderId => text().nullable()();
+  TextColumn get body => text()();
+  TextColumn get visibility => text()();
+  TextColumn get sourceEventId => text().nullable()();
+  DateTimeColumn get deliverAt => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class InteractionRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get branchId => text()();
+  TextColumn get simulationRunId => text().nullable()();
+  TextColumn get sourceActionId => text().nullable()();
+  TextColumn get initiatorId => text()();
+  TextColumn get targetIdsJson => text()();
+  TextColumn get kind => text()();
+  TextColumn get status => text()();
+  TextColumn get requestJson => text()();
+  TextColumn get responseJson => text().withDefault(const Constant('{}'))();
+  TextColumn get visibility => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class WorldSearchResult {
   const WorldSearchResult({
     required this.kind,
@@ -406,6 +483,10 @@ class WorldSearchResult {
     ModelUsageRecords,
     ArchiveImportRecords,
     SchemaMigrationRecords,
+    WorkspaceDraftRecords,
+    ChatChannelRecords,
+    ChatMessageRecords,
+    InteractionRecords,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -416,7 +497,7 @@ class AppDatabase extends _$AppDatabase {
   static const checkpointInterval = 250;
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -455,6 +536,26 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(schemaMigrationRecords);
         await _recordSchemaHistory();
       }
+      if (from < 7) {
+        await migrator.addColumn(
+          canonDocumentRecords,
+          canonDocumentRecords.disclosureJson,
+        );
+        await migrator.addColumn(
+          worldEntityRecords,
+          worldEntityRecords.playPolicyJson,
+        );
+        await migrator.addColumn(
+          worldEntityRecords,
+          worldEntityRecords.disclosureJson,
+        );
+        await migrator.createTable(workspaceDraftRecords);
+        await migrator.createTable(chatChannelRecords);
+        await migrator.createTable(chatMessageRecords);
+        await migrator.createTable(interactionRecords);
+        await _clearLegacyTestWorlds();
+        await _recordSchemaHistory();
+      }
     },
     beforeOpen: (details) async {
       await _createSearchIndex();
@@ -485,7 +586,37 @@ class AppDatabase extends _$AppDatabase {
     4: 'model-budgets',
     5: 'long-term-memory-and-world-time',
     6: 'attachments-and-import-receipts',
+    7: 'game-types-drafts-information-and-social-play',
   };
+
+  Future<void> _clearLegacyTestWorlds() async {
+    for (final table in const [
+      'chat_message_records',
+      'chat_channel_records',
+      'interaction_records',
+      'workspace_draft_records',
+      'model_usage_records',
+      'auto_run_records',
+      'action_proposal_records',
+      'simulation_run_records',
+      'knowledge_records',
+      'memory_summary_records',
+      'checkpoint_records',
+      'attachment_records',
+      'world_event_records',
+      'rule_records',
+      'relation_records',
+      'world_entity_records',
+      'entity_type_records',
+      'canon_document_records',
+      'branch_records',
+      'archive_import_records',
+      'project_records',
+    ]) {
+      await customStatement('DELETE FROM $table');
+    }
+    await customStatement('DELETE FROM world_search');
+  }
 
   Future<void> _recordSchemaHistory() async {
     final now = DateTime.now().toUtc().toIso8601String();
@@ -555,6 +686,314 @@ class AppDatabase extends _$AppDatabase {
     )..where((row) => row.id.equals(projectId))).write(
       ProjectRecordsCompanion(
         settingsJson: Value(encodeJson(settings)),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  Future<void> clearAllWorlds() => transaction(_clearLegacyTestWorlds);
+
+  String workspaceDraftId({
+    required String projectId,
+    String branchId = '',
+    required String surface,
+    String contextKey = '',
+  }) => '$projectId::$branchId::$surface::$contextKey';
+
+  Future<WorkspaceDraftRecord?> loadWorkspaceDraft({
+    required String projectId,
+    String branchId = '',
+    required String surface,
+    String contextKey = '',
+  }) {
+    return (select(workspaceDraftRecords)..where(
+          (row) =>
+              row.projectId.equals(projectId) &
+              row.branchId.equals(branchId) &
+              row.surface.equals(surface) &
+              row.contextKey.equals(contextKey),
+        ))
+        .getSingleOrNull();
+  }
+
+  Stream<WorkspaceDraftRecord?> watchWorkspaceDraft({
+    required String projectId,
+    String branchId = '',
+    required String surface,
+    String contextKey = '',
+  }) {
+    return (select(workspaceDraftRecords)..where(
+          (row) =>
+              row.projectId.equals(projectId) &
+              row.branchId.equals(branchId) &
+              row.surface.equals(surface) &
+              row.contextKey.equals(contextKey),
+        ))
+        .watchSingleOrNull();
+  }
+
+  Future<void> saveWorkspaceDraft({
+    required String projectId,
+    String branchId = '',
+    required String surface,
+    String contextKey = '',
+    required Map<String, Object?> payload,
+    String status = 'editing',
+  }) {
+    final id = workspaceDraftId(
+      projectId: projectId,
+      branchId: branchId,
+      surface: surface,
+      contextKey: contextKey,
+    );
+    return into(workspaceDraftRecords).insertOnConflictUpdate(
+      WorkspaceDraftRecordsCompanion.insert(
+        id: id,
+        projectId: projectId,
+        branchId: Value(branchId),
+        surface: surface,
+        contextKey: Value(contextKey),
+        payloadJson: encodeJson(payload),
+        status: Value(status),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<int> deleteWorkspaceDraft({
+    required String projectId,
+    String branchId = '',
+    required String surface,
+    String contextKey = '',
+  }) {
+    return (delete(workspaceDraftRecords)..where(
+          (row) =>
+              row.projectId.equals(projectId) &
+              row.branchId.equals(branchId) &
+              row.surface.equals(surface) &
+              row.contextKey.equals(contextKey),
+        ))
+        .go();
+  }
+
+  Stream<List<ChatChannelRecord>> watchChatChannels({
+    required String projectId,
+    required String branchId,
+  }) {
+    return (select(chatChannelRecords)
+          ..where(
+            (row) =>
+                row.projectId.equals(projectId) &
+                row.branchId.equals(branchId) &
+                row.isActive.equals(true),
+          )
+          ..orderBy([(row) => OrderingTerm.desc(row.updatedAt)]))
+        .watch();
+  }
+
+  Future<List<ChatChannelRecord>> loadChatChannels({
+    required String projectId,
+    required String branchId,
+  }) {
+    return (select(chatChannelRecords)
+          ..where(
+            (row) =>
+                row.projectId.equals(projectId) &
+                row.branchId.equals(branchId) &
+                row.isActive.equals(true),
+          )
+          ..orderBy([(row) => OrderingTerm.desc(row.updatedAt)]))
+        .get();
+  }
+
+  Stream<List<ChatMessageRecord>> watchChatMessages(String channelId) {
+    return (select(chatMessageRecords)
+          ..where((row) => row.channelId.equals(channelId))
+          ..orderBy([(row) => OrderingTerm.asc(row.deliverAt)]))
+        .watch();
+  }
+
+  Future<String> createChatChannel({
+    required String projectId,
+    required String branchId,
+    required ChatChannelKind kind,
+    required String title,
+    required List<String> memberIds,
+    String? createdById,
+    String? linkedInteractionId,
+  }) async {
+    final id = _uuid.v4();
+    final now = DateTime.now().toUtc();
+    await into(chatChannelRecords).insert(
+      ChatChannelRecordsCompanion.insert(
+        id: id,
+        projectId: projectId,
+        branchId: branchId,
+        kind: kind.name,
+        title: title,
+        memberIdsJson: encodeJson(memberIds.toSet().toList()..sort()),
+        linkedInteractionId: Value(linkedInteractionId),
+        createdById: Value(createdById),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return id;
+  }
+
+  Future<String> saveChatMessage({
+    required String projectId,
+    required String branchId,
+    required String channelId,
+    required String body,
+    required VisibilityLevel visibility,
+    String? senderId,
+    String? sourceEventId,
+    DateTime? deliverAt,
+  }) async {
+    final id = _uuid.v4();
+    final now = DateTime.now().toUtc();
+    await into(chatMessageRecords).insert(
+      ChatMessageRecordsCompanion.insert(
+        id: id,
+        projectId: projectId,
+        branchId: branchId,
+        channelId: channelId,
+        senderId: Value(senderId),
+        body: body,
+        visibility: visibility.name,
+        sourceEventId: Value(sourceEventId),
+        deliverAt: deliverAt ?? now,
+        createdAt: now,
+      ),
+    );
+    await (update(chatChannelRecords)..where((row) => row.id.equals(channelId)))
+        .write(ChatChannelRecordsCompanion(updatedAt: Value(now)));
+    return id;
+  }
+
+  Stream<List<InteractionRecord>> watchInteractions({
+    required String projectId,
+    required String branchId,
+  }) {
+    return (select(interactionRecords)
+          ..where(
+            (row) =>
+                row.projectId.equals(projectId) & row.branchId.equals(branchId),
+          )
+          ..orderBy([(row) => OrderingTerm.desc(row.updatedAt)]))
+        .watch();
+  }
+
+  Future<List<InteractionRecord>> loadInteractions({
+    required String projectId,
+    required String branchId,
+  }) {
+    return (select(interactionRecords)
+          ..where(
+            (row) =>
+                row.projectId.equals(projectId) & row.branchId.equals(branchId),
+          )
+          ..orderBy([(row) => OrderingTerm.desc(row.updatedAt)]))
+        .get();
+  }
+
+  Future<String> createInteraction({
+    required String projectId,
+    required String branchId,
+    required String initiatorId,
+    required List<String> targetIds,
+    required InteractionKind kind,
+    required Map<String, Object?> request,
+    required VisibilityLevel visibility,
+    String? simulationRunId,
+    String? sourceActionId,
+  }) async {
+    final id = _uuid.v4();
+    final now = DateTime.now().toUtc();
+    await into(interactionRecords).insert(
+      InteractionRecordsCompanion.insert(
+        id: id,
+        projectId: projectId,
+        branchId: branchId,
+        simulationRunId: Value(simulationRunId),
+        sourceActionId: Value(sourceActionId),
+        initiatorId: initiatorId,
+        targetIdsJson: encodeJson(targetIds.toSet().toList()..sort()),
+        kind: kind.name,
+        status: InteractionStatus.awaitingResponse.name,
+        requestJson: encodeJson(request),
+        visibility: visibility.name,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return id;
+  }
+
+  Future<void> respondToInteraction({
+    required String interactionId,
+    required InteractionStatus status,
+    required Map<String, Object?> response,
+    String? responderId,
+  }) async {
+    if (!{
+      InteractionStatus.accepted,
+      InteractionStatus.rejected,
+      InteractionStatus.countered,
+      InteractionStatus.expired,
+    }.contains(status)) {
+      throw ArgumentError.value(status, 'status', '无效的协商回复状态');
+    }
+    final interaction = await (select(
+      interactionRecords,
+    )..where((row) => row.id.equals(interactionId))).getSingleOrNull();
+    if (interaction == null) throw StateError('协商已经不存在');
+    if (responderId == null) {
+      await (update(
+        interactionRecords,
+      )..where((row) => row.id.equals(interactionId))).write(
+        InteractionRecordsCompanion(
+          status: Value(status.name),
+          responseJson: Value(encodeJson(response)),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+      return;
+    }
+    final targets = (jsonDecode(interaction.targetIdsJson) as List<Object?>)
+        .whereType<String>()
+        .toSet();
+    if (!targets.contains(responderId)) {
+      throw StateError('只有该协商的目标方可以回复');
+    }
+    final existing = decodeJsonMap(interaction.responseJson);
+    final rawResponses =
+        existing['responses'] as Map<Object?, Object?>? ?? const {};
+    final responses = {
+      for (final entry in rawResponses.entries)
+        entry.key.toString(): entry.value,
+      responderId: {'status': status.name, ...response},
+    };
+    var aggregate = InteractionStatus.awaitingResponse;
+    if (targets.every(responses.containsKey)) {
+      final statuses = responses.values
+          .whereType<Map<Object?, Object?>>()
+          .map((value) => value['status'])
+          .whereType<String>()
+          .toSet();
+      aggregate = statuses.contains(InteractionStatus.rejected.name)
+          ? InteractionStatus.rejected
+          : statuses.contains(InteractionStatus.countered.name)
+          ? InteractionStatus.countered
+          : InteractionStatus.accepted;
+    }
+    await (update(
+      interactionRecords,
+    )..where((row) => row.id.equals(interactionId))).write(
+      InteractionRecordsCompanion(
+        status: Value(aggregate.name),
+        responseJson: Value(encodeJson({'responses': responses})),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
@@ -687,6 +1126,8 @@ class AppDatabase extends _$AppDatabase {
     String description = '',
     String workspaceMode = 'advanced',
     String contentLanguage = 'zh',
+    GameType gameType = GameType.strategy,
+    NarrativeDensity narrativeDensity = NarrativeDensity.concise,
   }) async {
     final now = DateTime.now().toUtc();
     final projectId = _uuid.v4();
@@ -697,6 +1138,10 @@ class AppDatabase extends _$AppDatabase {
       'scale': SimulationScale.strategic.name,
       'workspaceMode': workspaceMode,
       'contentLanguage': contentLanguage == 'en' ? 'en' : 'zh',
+      'gameType': gameType.name,
+      'narrativeDensity': narrativeDensity.name,
+      'socialSimulationEnabled': true,
+      'ambientChatChance': 0.35,
       'hostAuthority': const HostAuthority().toJson(),
       'worldClock': const WorldClockState().toJson(),
       'autoRun': {
@@ -746,8 +1191,378 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
     });
+    for (final definition in _builtInEntityTypes(
+      projectId: projectId,
+      gameType: gameType,
+      english: contentLanguage == 'en',
+    )) {
+      await saveEntityType(definition);
+    }
+    await createChatChannel(
+      projectId: projectId,
+      branchId: branchId,
+      kind: ChatChannelKind.publicLobby,
+      title: contentLanguage == 'en' ? 'World Lobby' : '世界大厅',
+      memberIds: const [],
+    );
     await rebuildSearchIndex(projectId);
     return projectId;
+  }
+
+  List<EntityTypeDefinition> _builtInEntityTypes({
+    required String projectId,
+    required GameType gameType,
+    required bool english,
+  }) {
+    EntityFieldDefinition field(
+      String key,
+      String zhLabel,
+      String enLabel,
+      FieldKind kind, {
+      DisclosureTier disclosure = DisclosureTier.creatorOnly,
+      String zhDescription = '',
+      String enDescription = '',
+    }) {
+      return EntityFieldDefinition(
+        key: key,
+        label: english ? enLabel : zhLabel,
+        kind: kind,
+        description: english ? enDescription : zhDescription,
+        defaultDisclosure: disclosure,
+      );
+    }
+
+    final richGovernment = <EntityFieldDefinition>[
+      field(
+        'history',
+        '历史沿革',
+        'History',
+        FieldKind.longText,
+        zhDescription: '按阶段写建国、扩张、改革、战争、危机与当下遗留问题。',
+        enDescription:
+            'Founding, expansion, reforms, wars, crises, and unresolved legacies.',
+      ),
+      field(
+        'system',
+        '政治制度与决策结构',
+        'Political system and decision structure',
+        FieldKind.longText,
+        disclosure: DisclosureTier.public,
+        zhDescription: '写清最高权力、决策流程、否决机制、地方权限、继承或选举方式。',
+        enDescription:
+            'Supreme authority, decision flow, vetoes, local powers, and succession.',
+      ),
+      field(
+        'leadership',
+        '领袖与核心集团',
+        'Leadership',
+        FieldKind.longText,
+        zhDescription: '列出关键职位、掌权者、能力、利益、相互依赖与潜在裂痕。',
+        enDescription:
+            'Key offices, leaders, capabilities, interests, dependencies, and fractures.',
+      ),
+      field(
+        'territoryPopulation',
+        '领土、人口与行政区',
+        'Territory, population and administration',
+        FieldKind.longText,
+        disclosure: DisclosureTier.public,
+        zhDescription: '给出面积或相对规模、总人口、族群分布、核心区、边疆和行政层级。',
+        enDescription:
+            'Scale, population, demographics, core regions, frontiers, and administration.',
+      ),
+      field(
+        'economyFinance',
+        '经济与财政',
+        'Economy and finance',
+        FieldKind.longText,
+        zhDescription: '写 GDP 或相对体量、税源、预算结构、债务、通胀、就业和财政瓶颈。',
+        enDescription:
+            'Economic scale, tax base, budget, debt, inflation, employment, and constraints.',
+      ),
+      field(
+        'tradeCurrency',
+        '贸易与货币',
+        'Trade and currency',
+        FieldKind.longText,
+        zhDescription: '写货币制度、汇率或信用、主要进出口、贸易伙伴、航线与制裁风险。',
+        enDescription:
+            'Currency, exchange or credit, imports, exports, partners, routes, and sanctions.',
+      ),
+      field(
+        'militaryScale',
+        '军队规模与兵员',
+        'Military scale and manpower',
+        FieldKind.longText,
+        zhDescription: '给出现役、预备役、准军事力量、征募制度、训练水平与真实可用兵力。',
+        enDescription:
+            'Active, reserve, paramilitary forces, recruitment, training, and usable strength.',
+      ),
+      field(
+        'militaryStructure',
+        '军种、编制与装备',
+        'Military structure and equipment',
+        FieldKind.longText,
+        zhDescription: '按军种写主要编制、指挥链、代表装备、战术传统、质量与短板。',
+        enDescription:
+            'Services, formations, command, representative equipment, doctrine, and weaknesses.',
+      ),
+      field(
+        'mobilizationLogistics',
+        '动员与后勤',
+        'Mobilization and logistics',
+        FieldKind.longText,
+        zhDescription: '写动员速度、运输能力、库存、补给线、军工补充和可持续作战时长。',
+        enDescription:
+            'Mobilization speed, transport, stocks, supply lines, replacements, and endurance.',
+      ),
+      field(
+        'resources',
+        '资源与战略储备',
+        'Resources and strategic reserves',
+        FieldKind.longText,
+        zhDescription: '列出能源、粮食、矿产、外汇、关键材料的产地、年产量、库存与缺口。',
+        enDescription:
+            'Energy, food, minerals, reserves, critical materials, output, stocks, and gaps.',
+      ),
+      field('industries', '主要工业', 'Major industries', FieldKind.list),
+      field(
+        'productOutputs',
+        '主流产品及产量',
+        'Major products and output',
+        FieldKind.longText,
+        zhDescription: '按产品写当前产量、最大产能、国内消耗、出口量、主要产区与瓶颈。',
+        enDescription:
+            'For each product: current and maximum output, consumption, exports, regions, bottlenecks.',
+      ),
+      field(
+        'technologyInfrastructure',
+        '科技与基础设施',
+        'Technology and infrastructure',
+        FieldKind.longText,
+        zhDescription: '写关键技术、研发体系、交通、能源、通信、工业设施与地区差异。',
+        enDescription:
+            'Key technology, R&D, transport, energy, communications, industry, and regional gaps.',
+      ),
+      field(
+        'diplomacy',
+        '外交网络',
+        'Diplomatic network',
+        FieldKind.longText,
+        zhDescription: '逐一说明盟友、对手、附庸、中立伙伴、条约义务、争议与可交换筹码。',
+        enDescription:
+            'Allies, rivals, clients, neutral partners, obligations, disputes, and leverage.',
+      ),
+      field(
+        'internalFactions',
+        '内部派系与矛盾',
+        'Internal factions and tensions',
+        FieldKind.longText,
+        zhDescription: '写各派系的社会基础、掌握机构、领袖、目标、联盟与冲突红线。',
+        enDescription:
+            'Faction bases, institutions, leaders, goals, alliances, and red lines.',
+      ),
+      field(
+        'stability',
+        '社会稳定与民意',
+        'Stability and public opinion',
+        FieldKind.longText,
+        zhDescription: '写合法性来源、支持群体、反对力量、地区问题、舆论议题与引爆点。',
+        enDescription:
+            'Legitimacy, supporters, opposition, regional issues, opinion, and flashpoints.',
+      ),
+      field(
+        'intelligence',
+        '情报与反情报能力',
+        'Intelligence capabilities',
+        FieldKind.longText,
+        zhDescription: '写机构、重点方向、海外网络、技术能力、反谍水平、已知优势与盲区。',
+        enDescription:
+            'Agencies, priorities, foreign networks, technical capacity, counterintelligence, and blind spots.',
+      ),
+      field('goals', '战略目标', 'Strategic goals', FieldKind.list),
+      field('secrets', '机密与伏笔', 'Secrets and hooks', FieldKind.list),
+    ];
+    final compactGovernment = <EntityFieldDefinition>[
+      field(
+        'system',
+        '制度与定位',
+        'System and role',
+        FieldKind.longText,
+        disclosure: DisclosureTier.public,
+      ),
+      field('territory', '核心地域', 'Core territory', FieldKind.longText),
+      field('resources', '主要资源', 'Key resources', FieldKind.list),
+      field('goals', '当前目标', 'Current goals', FieldKind.list),
+      field('conflicts', '主要矛盾', 'Key tensions', FieldKind.list),
+      field('secrets', '秘密', 'Secrets', FieldKind.list),
+    ];
+    final richCharacter = <EntityFieldDefinition>[
+      field(
+        'identity',
+        '身份与公开形象',
+        'Identity and public image',
+        FieldKind.longText,
+        disclosure: DisclosureTier.public,
+        zhDescription: '写公开身份、社会位置、职责、外界印象，以及不同圈层如何称呼此人。',
+        enDescription:
+            'Public identity, standing, duties, reputation, and how different circles see them.',
+      ),
+      field(
+        'appearance',
+        '外貌与习惯',
+        'Appearance and habits',
+        FieldKind.longText,
+        zhDescription: '写可辨识外貌、衣着、动作、语气、日常习惯和压力下的身体反应。',
+        enDescription:
+            'Distinctive appearance, dress, movement, voice, habits, and stress tells.',
+      ),
+      field(
+        'upbringing',
+        '出生与成长',
+        'Origins and upbringing',
+        FieldKind.longText,
+        zhDescription: '写家庭、阶层、地域、教育、重要照料者，以及这些经历留下的判断习惯。',
+        enDescription:
+            'Family, class, place, education, caregivers, and lasting habits of judgment.',
+      ),
+      field(
+        'history',
+        '关键经历',
+        'Defining history',
+        FieldKind.longText,
+        zhDescription: '按时间写转折、成功、失败、创伤、债务和至今仍影响选择的旧事。',
+        enDescription:
+            'Turning points, successes, failures, trauma, debts, and unresolved history.',
+      ),
+      field(
+        'personality',
+        '性格与行为方式',
+        'Personality and behavior',
+        FieldKind.longText,
+        zhDescription: '分别写平时、冲突、恐惧、得势和失控时的行为，不只列性格词。',
+        enDescription:
+            'Behavior in ordinary life, conflict, fear, power, and loss of control.',
+      ),
+      field(
+        'values',
+        '价值观与底线',
+        'Values and boundaries',
+        FieldKind.longText,
+        zhDescription: '写此人认为什么值得牺牲、绝不接受什么，以及现实利益如何动摇原则。',
+        enDescription:
+            'What deserves sacrifice, hard boundaries, and how interests test principles.',
+      ),
+      field(
+        'abilities',
+        '能力、专长与弱点',
+        'Abilities and weaknesses',
+        FieldKind.longText,
+        zhDescription: '写技能水平、经验来源、可靠优势、条件限制、盲点和会付出的代价。',
+        enDescription:
+            'Skill level, experience, reliable strengths, constraints, blind spots, and costs.',
+      ),
+      field(
+        'relationships',
+        '社会关系',
+        'Relationships',
+        FieldKind.longText,
+        zhDescription: '逐人写关系历史、亲密度、权力差、信任、隐瞒、需求和可能破裂的条件。',
+        enDescription:
+            'History, closeness, power, trust, concealment, needs, and breaking points.',
+      ),
+      field(
+        'possessions',
+        '财产与装备',
+        'Possessions and equipment',
+        FieldKind.longText,
+      ),
+      field('health', '健康与精神状态', 'Health and mental state', FieldKind.longText),
+      field(
+        'reputation',
+        '声望与社会身份',
+        'Reputation and standing',
+        FieldKind.longText,
+      ),
+      field('publicGoals', '公开目标', 'Public goals', FieldKind.list),
+      field(
+        'trueMotives',
+        '真实动机',
+        'True motives',
+        FieldKind.longText,
+        zhDescription: '区分口头目标、真正需求、自己尚未承认的欲望，以及愿意付出的代价。',
+        enDescription:
+            'Stated goals, true needs, unacknowledged desires, and acceptable costs.',
+      ),
+      field(
+        'fears',
+        '恐惧与禁区',
+        'Fears and red lines',
+        FieldKind.longText,
+        zhDescription: '写具体触发条件、防御反应、最害怕失去什么，以及被逼到极限时会怎样。',
+        enDescription:
+            'Triggers, defenses, feared losses, and behavior at the limit.',
+      ),
+      field('secrets', '秘密', 'Secrets', FieldKind.list),
+      field(
+        'currentSituation',
+        '当前处境',
+        'Current situation',
+        FieldKind.longText,
+        zhDescription: '写眼下地点、身份压力、资源、承诺、威胁、正在推进的计划与截止时间。',
+        enDescription:
+            'Current location, pressures, resources, commitments, threats, plans, and deadlines.',
+      ),
+      field(
+        'decisionLogic',
+        '决策逻辑',
+        'Decision logic',
+        FieldKind.longText,
+        zhDescription: '写信息不足时如何判断、优先级、风险偏好、对不同对象的例外与可预测反应。',
+        enDescription:
+            'Decision-making under uncertainty, priorities, risk appetite, exceptions, and predictable reactions.',
+      ),
+    ];
+    final compactCharacter = <EntityFieldDefinition>[
+      field(
+        'role',
+        '身份与定位',
+        'Identity and role',
+        FieldKind.longText,
+        disclosure: DisclosureTier.public,
+      ),
+      field('affiliation', '所属与关系', 'Affiliation', FieldKind.longText),
+      field('goals', '目标', 'Goals', FieldKind.list),
+      field('strengths', '能力与优势', 'Strengths', FieldKind.list),
+      field('conflicts', '矛盾与弱点', 'Weaknesses', FieldKind.list),
+      field('secrets', '秘密与伏笔', 'Secrets and hooks', FieldKind.list),
+    ];
+    return [
+      EntityTypeDefinition(
+        id: _uuid.v4(),
+        projectId: projectId,
+        name: english ? 'Government' : '政权',
+        icon: 'account_balance',
+        description: english
+            ? 'States, regimes, organizations and political powers'
+            : '国家、政权、组织和政治势力',
+        fields: gameType == GameType.strategy
+            ? richGovernment
+            : compactGovernment,
+      ),
+      EntityTypeDefinition(
+        id: _uuid.v4(),
+        projectId: projectId,
+        name: english ? 'Character' : '角色',
+        icon: 'person',
+        description: english
+            ? 'People, agents and important characters'
+            : '人物、代理人和关键角色',
+        fields: gameType == GameType.character
+            ? richCharacter
+            : compactCharacter,
+      ),
+    ];
   }
 
   /// Permanently removes one world and every record scoped to it.
@@ -766,6 +1581,18 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('DELETE FROM world_search WHERE project_id = ?', [
         normalizedId,
       ]);
+      await (delete(
+        chatMessageRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        chatChannelRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        interactionRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        workspaceDraftRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
       await (delete(
         modelUsageRecords,
       )..where((row) => row.projectId.equals(normalizedId))).go();
@@ -913,6 +1740,13 @@ class AppDatabase extends _$AppDatabase {
           ..where((row) => row.projectId.equals(projectId))
           ..orderBy([(row) => OrderingTerm.asc(row.name)]))
         .watch();
+  }
+
+  Future<List<EntityTypeRecord>> loadEntityTypes(String projectId) {
+    return (select(entityTypeRecords)
+          ..where((row) => row.projectId.equals(projectId))
+          ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+        .get();
   }
 
   Future<void> saveEntityType(EntityTypeDefinition definition) async {
@@ -1098,6 +1932,8 @@ class AppDatabase extends _$AppDatabase {
         valuesJson: valuesJson,
         tagsJson: encodeJson(tags),
         seatJson: encodeJson(entity.seat.toJson()),
+        playPolicyJson: Value(encodeJson(entity.playPolicy.toJson())),
+        disclosureJson: Value(encodeJson(entity.disclosure.toJson())),
         updatedAt: DateTime.now().toUtc(),
       ),
     );
@@ -1792,6 +2628,14 @@ class AppDatabase extends _$AppDatabase {
         updatedAt: DateTime.now().toUtc(),
       ),
     );
+  }
+
+  Future<void> saveActionProposals(List<ActionProposal> proposals) {
+    return transaction(() async {
+      for (final proposal in proposals) {
+        await saveActionProposal(proposal);
+      }
+    });
   }
 
   Stream<List<ActionProposalRecord>> watchPendingActions(
@@ -3140,6 +3984,8 @@ class AppDatabase extends _$AppDatabase {
           ? (rawTags.whereType<String>().toList(growable: false)..sort())
           : const <String>[],
       'seat': decodeJsonMap(record.seatJson),
+      'playPolicy': decodeJsonMap(record.playPolicyJson),
+      'disclosure': decodeJsonMap(record.disclosureJson),
     };
   }
 
@@ -3156,6 +4002,12 @@ class AppDatabase extends _$AppDatabase {
           ? rawTags.whereType<String>().toSet()
           : const <String>{},
       seat: AgentSeat.fromJson(decodeJsonMap(record.seatJson)),
+      playPolicy: ActorPlayPolicy.fromJson(
+        decodeJsonMap(record.playPolicyJson),
+      ),
+      disclosure: EntityDisclosurePolicy.fromJson(
+        decodeJsonMap(record.disclosureJson),
+      ),
     );
   }
 

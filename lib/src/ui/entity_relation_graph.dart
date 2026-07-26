@@ -1,46 +1,148 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../localization/app_locale.dart';
 
+import '../data/app_database.dart';
 import '../domain/models.dart';
 
-class EntityRelationGraph extends StatelessWidget {
+class EntityRelationGraph extends StatefulWidget {
   const EntityRelationGraph({
     super.key,
+    required this.projectId,
+    required this.database,
     required this.entities,
     required this.relations,
     required this.onEntityTap,
     required this.onRelationTap,
   });
 
+  final String projectId;
+  final AppDatabase database;
   final List<WorldEntity> entities;
   final List<RelationEdge> relations;
   final ValueChanged<WorldEntity> onEntityTap;
   final ValueChanged<RelationEdge> onRelationTap;
 
   @override
+  State<EntityRelationGraph> createState() => _EntityRelationGraphState();
+}
+
+class _EntityRelationGraphState extends State<EntityRelationGraph> {
+  static const _draftSurface = 'relation_graph_layout';
+
+  final Map<String, Offset> _normalizedPositions = {};
+  Timer? _saveTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _restorePositions();
+  }
+
+  @override
+  void didUpdateWidget(covariant EntityRelationGraph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final ids = widget.entities.map((entity) => entity.id).toSet();
+    _normalizedPositions.removeWhere((id, _) => !ids.contains(id));
+    if (oldWidget.projectId != widget.projectId) {
+      _normalizedPositions.clear();
+      _restorePositions();
+    }
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _restorePositions() async {
+    final draft = await widget.database.loadWorkspaceDraft(
+      projectId: widget.projectId,
+      surface: _draftSurface,
+      contextKey: 'main',
+    );
+    if (!mounted || draft == null) return;
+    final payload = decodeJsonMap(draft.payloadJson);
+    final rawPositions =
+        payload['positions'] as Map<Object?, Object?>? ?? const {};
+    setState(() {
+      for (final entry in rawPositions.entries) {
+        final value = entry.value as Map<Object?, Object?>?;
+        final x = (value?['x'] as num?)?.toDouble();
+        final y = (value?['y'] as num?)?.toDouble();
+        if (x != null && y != null) {
+          _normalizedPositions[entry.key.toString()] = Offset(
+            x.clamp(0, 1),
+            y.clamp(0, 1),
+          );
+        }
+      }
+    });
+  }
+
+  void _scheduleSave() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), () {
+      unawaited(
+        widget.database.saveWorkspaceDraft(
+          projectId: widget.projectId,
+          surface: _draftSurface,
+          contextKey: 'main',
+          payload: {
+            'positions': {
+              for (final entry in _normalizedPositions.entries)
+                entry.key: {'x': entry.value.dx, 'y': entry.value.dy},
+            },
+          },
+          status: 'layout',
+        ),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (entities.isEmpty) {
+    if (widget.entities.isEmpty) {
       return const Center(child: AppText('暂无实体可绘制'));
     }
     return LayoutBuilder(
       builder: (context, constraints) {
         final graphWidth = math.max(900.0, constraints.maxWidth);
-        final graphHeight = math.max(620.0, 260 + entities.length * 55.0);
+        final graphHeight = math.max(
+          620.0,
+          260 + widget.entities.length * 55.0,
+        );
         final center = Offset(graphWidth / 2, graphHeight / 2);
         final radius = math.min(graphWidth, graphHeight) * 0.34;
         const nodeSize = Size(184, 88);
         final positions = <String, Offset>{};
-        for (var index = 0; index < entities.length; index++) {
-          final angle = -math.pi / 2 + (2 * math.pi * index / entities.length);
-          positions[entities[index].id] = Offset(
+        for (var index = 0; index < widget.entities.length; index++) {
+          final entity = widget.entities[index];
+          final saved = _normalizedPositions[entity.id];
+          if (saved != null) {
+            positions[entity.id] = Offset(
+              saved.dx * (graphWidth - nodeSize.width),
+              saved.dy * (graphHeight - nodeSize.height),
+            );
+            continue;
+          }
+          final angle =
+              -math.pi / 2 + (2 * math.pi * index / widget.entities.length);
+          final position = Offset(
             center.dx + math.cos(angle) * radius - nodeSize.width / 2,
             center.dy + math.sin(angle) * radius - nodeSize.height / 2,
           );
+          positions[entity.id] = position;
+          _normalizedPositions[entity.id] = Offset(
+            (position.dx / (graphWidth - nodeSize.width)).clamp(0, 1),
+            (position.dy / (graphHeight - nodeSize.height)).clamp(0, 1),
+          );
         }
-        final visibleRelations = relations
+        final visibleRelations = widget.relations
             .where(
               (relation) =>
                   positions.containsKey(relation.sourceId) &&
@@ -86,9 +188,9 @@ class EntityRelationGraph extends StatelessWidget {
                         source: positions[relation.sourceId]!,
                         target: positions[relation.targetId]!,
                         nodeSize: nodeSize,
-                        onTap: () => onRelationTap(relation),
+                        onTap: () => widget.onRelationTap(relation),
                       ),
-                    for (final entity in entities)
+                    for (final entity in widget.entities)
                       Positioned(
                         left: positions[entity.id]!.dx,
                         top: positions[entity.id]!.dy,
@@ -96,7 +198,27 @@ class EntityRelationGraph extends StatelessWidget {
                         height: nodeSize.height,
                         child: _EntityNode(
                           entity: entity,
-                          onTap: () => onEntityTap(entity),
+                          onTap: () => widget.onEntityTap(entity),
+                          onPanUpdate: (delta) {
+                            final current = positions[entity.id]!;
+                            final next = Offset(
+                              (current.dx + delta.dx).clamp(
+                                0,
+                                graphWidth - nodeSize.width,
+                              ),
+                              (current.dy + delta.dy).clamp(
+                                0,
+                                graphHeight - nodeSize.height,
+                              ),
+                            );
+                            setState(() {
+                              _normalizedPositions[entity.id] = Offset(
+                                next.dx / (graphWidth - nodeSize.width),
+                                next.dy / (graphHeight - nodeSize.height),
+                              );
+                            });
+                            _scheduleSave();
+                          },
                         ),
                       ),
                     Positioned(
@@ -106,7 +228,7 @@ class EntityRelationGraph extends StatelessWidget {
                         label: '关系图操作说明',
                         child: const Chip(
                           avatar: Icon(Icons.pan_tool_alt_outlined, size: 17),
-                          label: AppText('拖动画布 · 滚轮缩放 · 点击节点或关系编辑'),
+                          label: AppText('拖动节点排版 · 拖动画布 · 滚轮缩放'),
                         ),
                       ),
                     ),
@@ -122,51 +244,60 @@ class EntityRelationGraph extends StatelessWidget {
 }
 
 class _EntityNode extends StatelessWidget {
-  const _EntityNode({required this.entity, required this.onTap});
+  const _EntityNode({
+    required this.entity,
+    required this.onTap,
+    required this.onPanUpdate,
+  });
 
   final WorldEntity entity;
   final VoidCallback onTap;
+  final ValueChanged<Offset> onPanUpdate;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: '实体 ${entity.name}',
-      child: Card(
-        elevation: 4,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  child: AppText(entity.name.characters.firstOrNull ?? '?'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        entity.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 3),
-                      AppText(
-                        entity.summary.isEmpty ? '暂无简介' : entity.summary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanUpdate: (details) => onPanUpdate(details.delta),
+        child: Card(
+          elevation: 4,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    child: AppText(entity.name.characters.firstOrNull ?? '?'),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          entity.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 3),
+                        AppText(
+                          entity.summary.isEmpty ? '暂无简介' : entity.summary,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

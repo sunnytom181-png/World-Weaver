@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../localization/app_locale.dart';
@@ -6,12 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
+import '../../models/credential_store.dart';
 import '../../models/model_pricing.dart';
+import '../../simulation/adjudication_narrator.dart';
 import '../../simulation/agent_turn_runner.dart';
 import '../../simulation/auto_run_controller.dart';
 import '../../simulation/long_term_memory_service.dart';
+import '../../simulation/model_request_coordinator.dart';
 import '../../simulation/simulation_coordinator.dart';
 import '../../simulation/simulation_service.dart';
+import '../../simulation/social_simulation_service.dart';
 import '../../state/providers.dart';
 
 class SimulationPage extends ConsumerWidget {
@@ -26,6 +32,10 @@ class SimulationPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final entities = ref.watch(entitiesProvider(projectId)).value ?? const [];
+    final entityNames = {for (final entity in entities) entity.id: entity.name};
+    final providerProfiles =
+        ref.watch(providerProfilesProvider).value ??
+        const <ProviderProfileRecord>[];
     final runs = ref.watch(simulationRunsProvider(projectId));
     final activeRunRecord = (runs.value ?? const <SimulationRunRecord>[])
         .where(
@@ -42,13 +52,6 @@ class SimulationPage extends ConsumerWidget {
         : simulationRunFromRecord(activeRunRecord);
     final settings = decodeJsonMap(project.settingsJson);
     final worldClock = WorldClockState.fromJson(settings['worldClock']);
-    final selectedScale =
-        activeRun?.scale ??
-        enumByName(
-          SimulationScale.values,
-          settings['scale'],
-          SimulationScale.strategic,
-        );
     final eligibleAgents = entities.where((record) {
       final entity = entityFromRecord(record);
       final seat = entity.seat;
@@ -98,176 +101,193 @@ class SimulationPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: MediaQuery.sizeOf(context).width >= 650 ? 360 : 250,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppText(
-                      '推演桌',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    const AppText('行动先成为提案；场景逐步裁定，宏观命令统一结算。'),
-                  ],
-                ),
-              ),
-              _ScaleSegment(
-                scale: selectedScale,
-                enabled: activeRun == null,
-                onChanged: (scale) =>
-                    _updateScale(ref, project, settings, scale),
-              ),
-              Chip(
-                avatar: const Icon(Icons.schedule_outlined, size: 18),
-                label: AppText(
-                  activeRun?.scale == SimulationScale.scene
-                      ? '场景锚点：第 ${activeRun!.anchorTimeStep} ${worldClock.unit}'
-                      : '世界时间：${worldClock.label}',
-                ),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () =>
-                    _showMemorySummaries(context, ref, project.currentBranchId),
-                icon: const Icon(Icons.history_edu_outlined),
-                label: const AppText('长期记忆'),
-              ),
-              if (activeRun == null)
-                FilledButton.tonalIcon(
-                  onPressed: entities.isEmpty
-                      ? null
-                      : () => _createRun(
-                          context,
-                          ref,
-                          project,
-                          entities,
-                          selectedScale,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final toolbar = Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: MediaQuery.sizeOf(context).width >= 650 ? 360 : 250,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          '推演桌',
+                          style: Theme.of(context).textTheme.headlineMedium,
                         ),
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: AppText(
-                    selectedScale == SimulationScale.strategic
-                        ? '开始宏观回合'
-                        : '创建人物场景',
+                        const SizedBox(height: 4),
+                        const AppText('每个回合依次收集行动、主持裁定，再把结果写入世界。'),
+                      ],
+                    ),
                   ),
-                )
-              else ...[
-                Chip(
-                  avatar: Icon(
-                    activeRun.scale == SimulationScale.strategic
-                        ? Icons.public
-                        : Icons.forum_outlined,
-                    size: 18,
-                  ),
-                  label: AppText(
-                    '${activeRun.title} · '
-                    '${_runStatusLabel(activeRun.status)} · '
-                    '${activeRun.currentStep}/${activeRun.stepLimit}',
-                  ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: runPaused ? '恢复推演' : '暂停推演',
-                  onPressed: autoRunning
-                      ? null
-                      : () => _togglePause(context, ref, activeRun),
-                  icon: Icon(runPaused ? Icons.play_arrow : Icons.pause),
-                ),
-                if (currentAutoRun != null)
                   Chip(
-                    avatar: Icon(
-                      autoRunning
-                          ? Icons.autorenew
-                          : Icons.pause_circle_outline,
-                      size: 18,
+                    avatar: const Icon(Icons.schedule_outlined, size: 18),
+                    label: AppText('世界时间：${worldClock.label}'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _showMemorySummaries(
+                      context,
+                      ref,
+                      project.currentBranchId,
                     ),
-                    label: AppText(
-                      '自动 ${currentAutoRun.completedSteps}/${currentAutoRun.maxSteps}'
-                      ' · ${currentAutoRun.totalTokens}/${currentAutoRun.maxTokens} Token'
-                      ' · ${formatUsdMicros(currentAutoRun.costMicrousd)}',
-                    ),
+                    icon: const Icon(Icons.history_edu_outlined),
+                    label: const AppText('长期记忆'),
                   ),
-                if (activeRun.scale == SimulationScale.strategic)
-                  FilledButton.icon(
-                    onPressed: pendingItems.isEmpty || runPaused || autoRunning
-                        ? null
-                        : () => _commitStrategicTurn(context, ref, activeRun),
-                    icon: const Icon(Icons.gavel_outlined),
-                    label: AppText('预检并结算（${pendingItems.length}）'),
-                  )
-                else
-                  FilledButton.icon(
-                    onPressed: autoRunning
-                        ? null
-                        : () => _closeScene(context, ref, project, activeRun),
-                    icon: const Icon(Icons.stop_circle_outlined),
-                    label: const AppText('关闭场景'),
-                  ),
-              ],
-              FilledButton.tonalIcon(
-                onPressed:
-                    eligibleAgents == 0 ||
-                        activeRun == null ||
-                        runPaused ||
-                        autoRunning
-                    ? null
-                    : () => _runAgents(context, ref, activeRun),
-                icon: const Icon(Icons.smart_toy_outlined),
-                label: AppText('让 AI 行动（$eligibleAgents）'),
-              ),
-              if (activeRun != null)
-                FilledButton.tonalIcon(
-                  onPressed: autoRunning
-                      ? () => _pauseAutoRun(context, ref, currentAutoRun!)
-                      : autoPaused
-                      ? () => _resumeAutoRun(context, ref, currentAutoRun!)
-                      : automaticAgents == 0 ||
-                            runPaused ||
-                            pendingItems.isNotEmpty
-                      ? null
-                      : () => _startAutoRun(context, ref, activeRun),
-                  icon: Icon(
-                    autoRunning
-                        ? Icons.pause_circle_outline
-                        : autoPaused
-                        ? Icons.play_circle_outline
-                        : Icons.autorenew,
-                  ),
-                  label: AppText(
-                    autoRunning
-                        ? '暂停自动运行'
-                        : autoPaused
-                        ? '恢复自动运行'
-                        : '有限自动运行',
-                  ),
-                ),
-              FilledButton.icon(
-                onPressed:
-                    entities.isEmpty ||
-                        activeRun == null ||
-                        runPaused ||
-                        autoRunning
-                    ? null
-                    : () => _submitAction(
-                        context,
-                        ref,
-                        project,
-                        entities,
-                        activeRun,
+                  if (activeRun == null)
+                    FilledButton.tonalIcon(
+                      onPressed: entities.isEmpty
+                          ? null
+                          : () => _createRun(
+                              context,
+                              ref,
+                              project,
+                              entities,
+                              SimulationScale.strategic,
+                            ),
+                      icon: const Icon(Icons.add_circle_outline),
+                      label: const AppText('① 开始新回合'),
+                    )
+                  else ...[
+                    Chip(
+                      avatar: Icon(
+                        activeRun.scale == SimulationScale.strategic
+                            ? Icons.public
+                            : Icons.forum_outlined,
+                        size: 18,
                       ),
-                icon: const Icon(Icons.send_outlined),
-                label: const AppText('提交行动'),
-              ),
-            ],
+                      label: AppText(
+                        '${activeRun.title} · '
+                        '${_runStatusLabel(activeRun.status)} · '
+                        '${activeRun.currentStep}/${activeRun.stepLimit}',
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: runPaused ? '恢复推演' : '暂停推演',
+                      onPressed: autoRunning
+                          ? null
+                          : () => _togglePause(context, ref, activeRun),
+                      icon: Icon(runPaused ? Icons.play_arrow : Icons.pause),
+                    ),
+                    if (currentAutoRun != null)
+                      Chip(
+                        avatar: Icon(
+                          autoRunning
+                              ? Icons.autorenew
+                              : Icons.pause_circle_outline,
+                          size: 18,
+                        ),
+                        label: AppText(
+                          '自动 ${currentAutoRun.completedSteps}/${currentAutoRun.maxSteps}'
+                          ' · ${currentAutoRun.totalTokens}/${currentAutoRun.maxTokens} Token'
+                          ' · ${formatUsdMicros(currentAutoRun.costMicrousd)}',
+                        ),
+                      ),
+                  ],
+                  FilledButton.tonalIcon(
+                    onPressed:
+                        eligibleAgents == 0 ||
+                            activeRun == null ||
+                            runPaused ||
+                            autoRunning
+                        ? null
+                        : () => _runAgents(
+                            context,
+                            ref,
+                            activeRun,
+                            eligibleAgents,
+                          ),
+                    icon: const Icon(Icons.smart_toy_outlined),
+                    label: AppText('② 让 AI 提案（$eligibleAgents 席）'),
+                  ),
+                  if (activeRun?.scale == SimulationScale.strategic)
+                    FilledButton.icon(
+                      onPressed:
+                          pendingItems.isEmpty || runPaused || autoRunning
+                          ? null
+                          : () => _commitStrategicTurn(
+                              context,
+                              ref,
+                              activeRun!,
+                              providerProfiles,
+                              entityNames,
+                            ),
+                      icon: const Icon(Icons.gavel_outlined),
+                      label: AppText('③ 审阅并裁定（${pendingItems.length}）'),
+                    )
+                  else if (activeRun?.scale == SimulationScale.scene)
+                    FilledButton.icon(
+                      onPressed: autoRunning
+                          ? null
+                          : () =>
+                                _closeScene(context, ref, project, activeRun!),
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: const AppText('关闭场景'),
+                    ),
+                  if (activeRun != null)
+                    FilledButton.tonalIcon(
+                      onPressed: autoRunning
+                          ? () => _pauseAutoRun(context, ref, currentAutoRun!)
+                          : autoPaused
+                          ? () => _resumeAutoRun(context, ref, currentAutoRun!)
+                          : automaticAgents == 0 ||
+                                runPaused ||
+                                pendingItems.isNotEmpty
+                          ? null
+                          : () => _startAutoRun(context, ref, activeRun),
+                      icon: Icon(
+                        autoRunning
+                            ? Icons.pause_circle_outline
+                            : autoPaused
+                            ? Icons.play_circle_outline
+                            : Icons.autorenew,
+                      ),
+                      label: AppText(
+                        autoRunning
+                            ? '暂停自动运行'
+                            : autoPaused
+                            ? '恢复自动运行'
+                            : '有限自动运行',
+                      ),
+                    ),
+                  FilledButton.icon(
+                    onPressed:
+                        entities.isEmpty ||
+                            activeRun == null ||
+                            runPaused ||
+                            autoRunning
+                        ? null
+                        : () => _submitAction(
+                            context,
+                            ref,
+                            project,
+                            entities,
+                            activeRun,
+                          ),
+                    icon: const Icon(Icons.send_outlined),
+                    label: const AppText('自己补充行动'),
+                  ),
+                ],
+              );
+              if (constraints.maxWidth >= 610) return toolbar;
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: toolbar,
+              );
+            },
           ),
           if (latestAutoRun != null) ...[
             const SizedBox(height: 12),
             _AutoRunBanner(session: latestAutoRun),
           ],
           const SizedBox(height: 18),
+          _TurnFlowGuide(
+            run: activeRun,
+            pendingCount: pendingItems.length,
+            eligibleAgents: eligibleAgents,
+          ),
+          const SizedBox(height: 14),
           Expanded(
             child: isWide
                 ? Row(
@@ -276,6 +296,7 @@ class SimulationPage extends ConsumerWidget {
                         flex: 5,
                         child: _EventFeed(
                           events: events,
+                          entityNames: entityNames,
                           onZoom: activeRun == null
                               ? (event) => _createRun(
                                   context,
@@ -293,12 +314,18 @@ class SimulationPage extends ConsumerWidget {
                         flex: 4,
                         child: _AdjudicationInbox(
                           actions: pending,
+                          entityNames: entityNames,
                           batchMode:
                               activeRun?.scale == SimulationScale.strategic,
                           onApprove:
                               activeRun?.scale == SimulationScale.strategic
                               ? null
-                              : (record) => _approve(context, ref, record),
+                              : (record) => _approve(
+                                  context,
+                                  ref,
+                                  record,
+                                  providerProfiles,
+                                ),
                           onReject: (record) => _reject(context, ref, record),
                         ),
                       ),
@@ -309,6 +336,7 @@ class SimulationPage extends ConsumerWidget {
                       Expanded(
                         child: _EventFeed(
                           events: events,
+                          entityNames: entityNames,
                           onZoom: activeRun == null
                               ? (event) => _createRun(
                                   context,
@@ -326,12 +354,18 @@ class SimulationPage extends ConsumerWidget {
                         height: 280,
                         child: _AdjudicationInbox(
                           actions: pending,
+                          entityNames: entityNames,
                           batchMode:
                               activeRun?.scale == SimulationScale.strategic,
                           onApprove:
                               activeRun?.scale == SimulationScale.strategic
                               ? null
-                              : (record) => _approve(context, ref, record),
+                              : (record) => _approve(
+                                  context,
+                                  ref,
+                                  record,
+                                  providerProfiles,
+                                ),
                           onReject: (record) => _reject(context, ref, record),
                         ),
                       ),
@@ -644,6 +678,74 @@ class SimulationPage extends ConsumerWidget {
     final initiative = TextEditingController(
       text: _initiativeFromRecord(entities.first).toString(),
     );
+    final database = ref.read(databaseProvider);
+    const draftSurface = 'manual_action';
+    final savedDraft = await database.loadWorkspaceDraft(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+      surface: draftSurface,
+      contextKey: run.id,
+    );
+    if (!context.mounted) return;
+    if (savedDraft != null) {
+      final payload = decodeJsonMap(savedDraft.payloadJson);
+      final restoredActorId = payload['actorId'] as String?;
+      if (entities.any((entity) => entity.id == restoredActorId)) {
+        actorId = restoredActorId!;
+      }
+      visibility = enumByName(
+        VisibilityLevel.values,
+        payload['visibility'],
+        VisibilityLevel.private,
+      );
+      targetIds.addAll(
+        (payload['targetIds'] as List<Object?>? ?? const [])
+            .whereType<String>()
+            .where((id) => allEntities.any((entity) => entity.id == id)),
+      );
+      actionType.text = payload['actionType'] as String? ?? actionType.text;
+      intent.text = payload['intent'] as String? ?? '';
+      arguments.text = payload['arguments'] as String? ?? '';
+      resources.text = payload['resources'] as String? ?? '';
+      initiative.text = payload['initiative'] as String? ?? initiative.text;
+    }
+    Timer? draftTimer;
+    Future<void> persistDraft() {
+      return database.saveWorkspaceDraft(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        surface: draftSurface,
+        contextKey: run.id,
+        payload: {
+          'actorId': actorId,
+          'visibility': visibility.name,
+          'targetIds': targetIds.toList(growable: false),
+          'actionType': actionType.text,
+          'intent': intent.text,
+          'arguments': arguments.text,
+          'resources': resources.text,
+          'initiative': initiative.text,
+        },
+      );
+    }
+
+    void scheduleDraftSave() {
+      draftTimer?.cancel();
+      draftTimer = Timer(
+        const Duration(milliseconds: 450),
+        () => unawaited(persistDraft()),
+      );
+    }
+
+    for (final controller in [
+      actionType,
+      intent,
+      arguments,
+      resources,
+      initiative,
+    ]) {
+      controller.addListener(scheduleDraftSave);
+    }
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -655,6 +757,14 @@ class SimulationPage extends ConsumerWidget {
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  if (savedDraft != null) ...[
+                    const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.restore_rounded),
+                      title: AppText('已恢复上次未送出的行动'),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   DropdownButtonFormField<String>(
                     initialValue: actorId,
                     decoration: InputDecoration(
@@ -677,6 +787,7 @@ class SimulationPage extends ConsumerWidget {
                             entities.firstWhere((entity) => entity.id == value),
                           ).toString();
                         });
+                        scheduleDraftSave();
                       }
                     },
                   ),
@@ -743,6 +854,7 @@ class SimulationPage extends ConsumerWidget {
                                     targetIds.remove(entity.id);
                                   }
                                 });
+                                scheduleDraftSave();
                               },
                             ),
                       ],
@@ -771,6 +883,7 @@ class SimulationPage extends ConsumerWidget {
                     onChanged: (value) {
                       if (value != null) {
                         setDialogState(() => visibility = value);
+                        scheduleDraftSave();
                       }
                     },
                   ),
@@ -795,9 +908,31 @@ class SimulationPage extends ConsumerWidget {
         ),
       ),
     );
-    if (accepted != true) return;
+    draftTimer?.cancel();
+    for (final controller in [
+      actionType,
+      intent,
+      arguments,
+      resources,
+      initiative,
+    ]) {
+      controller.removeListener(scheduleDraftSave);
+    }
+    if (accepted != true) {
+      await persistDraft();
+      for (final controller in [
+        actionType,
+        intent,
+        arguments,
+        resources,
+        initiative,
+      ]) {
+        controller.dispose();
+      }
+      return;
+    }
     try {
-      await SimulationService(ref.read(databaseProvider)).submitAction(
+      await SimulationService(database).submitAction(
         projectId: projectId,
         branchId: project.currentBranchId,
         simulationRunId: run.id,
@@ -810,8 +945,25 @@ class SimulationPage extends ConsumerWidget {
         initiative: int.tryParse(initiative.text.trim()) ?? 0,
         visibility: visibility,
       );
+      await database.deleteWorkspaceDraft(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        surface: draftSurface,
+        contextKey: run.id,
+      );
     } on Object catch (error) {
+      await persistDraft();
       if (context.mounted) _showError(context, error);
+    } finally {
+      for (final controller in [
+        actionType,
+        intent,
+        arguments,
+        resources,
+        initiative,
+      ]) {
+        controller.dispose();
+      }
     }
   }
 
@@ -819,59 +971,247 @@ class SimulationPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ActionProposalRecord record,
+    List<ProviderProfileRecord> providerProfiles,
   ) async {
     final action = actionFromRecord(record);
     final narrative = TextEditingController(text: action.intent);
+    final verdict = TextEditingController();
+    String? providerProfileId = providerProfiles.firstOrNull?.id;
+    final database = ref.read(databaseProvider);
+    const draftSurface = 'scene_adjudication';
+    final savedDraft = await database.loadWorkspaceDraft(
+      projectId: projectId,
+      branchId: action.branchId,
+      surface: draftSurface,
+      contextKey: action.id,
+    );
+    if (!context.mounted) return;
+    if (savedDraft != null) {
+      final payload = decodeJsonMap(savedDraft.payloadJson);
+      providerProfileId =
+          payload['providerProfileId'] as String? ?? providerProfileId;
+      verdict.text = payload['verdict'] as String? ?? '';
+      narrative.text = payload['publicNarrative'] as String? ?? action.intent;
+    }
+    Timer? draftTimer;
+    Future<void> persistDraft({String status = 'editing'}) {
+      return database.saveWorkspaceDraft(
+        projectId: projectId,
+        branchId: action.branchId,
+        surface: draftSurface,
+        contextKey: action.id,
+        payload: {
+          'providerProfileId': providerProfileId,
+          'verdict': verdict.text,
+          'publicNarrative': narrative.text,
+        },
+        status: status,
+      );
+    }
+
+    void scheduleDraftSave() {
+      draftTimer?.cancel();
+      draftTimer = Timer(
+        const Duration(milliseconds: 450),
+        () => unawaited(persistDraft()),
+      );
+    }
+
+    verdict.addListener(scheduleDraftSave);
+    narrative.addListener(scheduleDraftSave);
+    var generating = false;
     final accepted = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const AppText('裁定并提交场景事件'),
-        content: SizedBox(
-          width: 560,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppText(
-                action.intent,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              if (action.arguments.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                for (final item in action.arguments) AppText('• $item'),
-              ],
-              const SizedBox(height: 18),
-              TextField(
-                controller: narrative,
-                minLines: 3,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  labelText: appText(context, '公开叙事'),
-                  helperText: appText(context, '私密行动不会向其他席位公开这段文字。'),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> generateDraft() async {
+            final selectedProfileId = providerProfileId;
+            if (selectedProfileId == null) return;
+            setDialogState(() => generating = true);
+            await persistDraft(status: 'generating');
+            final operation = ref
+                .read(modelRequestCoordinatorProvider)
+                .begin('AI 主持判词');
+            try {
+              final draft =
+                  await AdjudicationNarrator(
+                    database: ref.read(databaseProvider),
+                    credentials: ref.read(credentialStoreProvider),
+                  ).generate(
+                    projectId: projectId,
+                    providerProfileId: selectedProfileId,
+                    actions: [action],
+                    currentDecisions: {action.id: true},
+                    cancellation: operation.cancellation,
+                  );
+              final item = draft.actions.first;
+              verdict.text = item.verdict;
+              if (item.publicNarrative.isNotEmpty) {
+                narrative.text = item.publicNarrative;
+              }
+              await persistDraft(status: 'ready');
+              if (!context.mounted) return;
+              setDialogState(() {
+                generating = false;
+              });
+            } on Object catch (error) {
+              if (context.mounted) _showError(context, error);
+            } finally {
+              operation.complete();
+              if (context.mounted) {
+                setDialogState(() => generating = false);
+              }
+            }
+          }
+
+          return AlertDialog(
+            title: const AppText('裁定并提交场景事件'),
+            content: SizedBox(
+              width: 620,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText(
+                      action.intent,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (savedDraft != null) ...[
+                      const SizedBox(height: 8),
+                      const AppText('已恢复上次未完成的判词草稿。'),
+                    ],
+                    if (action.arguments.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      for (final item in action.arguments) AppText('• $item'),
+                    ],
+                    const SizedBox(height: 18),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: providerProfileId,
+                            decoration: InputDecoration(
+                              labelText: appText(context, '判词模型'),
+                            ),
+                            items: providerProfiles
+                                .map(
+                                  (profile) => DropdownMenuItem(
+                                    value: profile.id,
+                                    child: AppText(
+                                      '${profile.name} · ${profile.defaultModel}',
+                                    ),
+                                  ),
+                                )
+                                .toList(growable: false),
+                            onChanged: generating
+                                ? null
+                                : (value) {
+                                    setDialogState(
+                                      () => providerProfileId = value,
+                                    );
+                                    scheduleDraftSave();
+                                  },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        FilledButton.tonalIcon(
+                          onPressed: providerProfileId == null || generating
+                              ? null
+                              : generateDraft,
+                          icon: generating
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.auto_awesome_outlined),
+                          label: const AppText('AI 起草判词'),
+                        ),
+                      ],
+                    ),
+                    if (providerProfiles.isEmpty) ...[
+                      const SizedBox(height: 8),
+                      const AppText('尚未配置模型；你仍可手动填写判词。'),
+                    ],
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: verdict,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: appText(context, '主持判词'),
+                        helperText: appText(
+                          context,
+                          '说明行动结果、原因、代价与后续影响；AI 只起草，最终由你确认。',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: narrative,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: appText(context, '公开叙事'),
+                        helperText: appText(context, '私密行动不会向其他席位公开这段文字。'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: generating
+                    ? null
+                    : () => Navigator.pop(dialogContext, false),
+                child: const AppText('返回'),
+              ),
+              FilledButton(
+                onPressed: generating
+                    ? null
+                    : () => Navigator.pop(dialogContext, true),
+                child: const AppText('确认裁定并发生'),
+              ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const AppText('返回'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const AppText('确认发生'),
-          ),
-        ],
+          );
+        },
       ),
     );
-    if (accepted != true) return;
+    draftTimer?.cancel();
+    verdict.removeListener(scheduleDraftSave);
+    narrative.removeListener(scheduleDraftSave);
+    if (accepted != true) {
+      await persistDraft();
+      verdict.dispose();
+      narrative.dispose();
+      return;
+    }
     try {
-      await SimulationService(
-        ref.read(databaseProvider),
-      ).approveAction(record, publicNarrative: narrative.text.trim());
+      final commit = await SimulationService(database).approveAction(
+        record,
+        publicNarrative: narrative.text.trim(),
+        adjudicationNarrative: verdict.text.trim(),
+      );
+      await database.deleteWorkspaceDraft(
+        projectId: projectId,
+        branchId: action.branchId,
+        surface: draftSurface,
+        contextKey: action.id,
+      );
+      if (commit.eventIds.isNotEmpty) {
+        _scheduleSocialReaction(ref, commit.eventIds.last);
+      }
     } on Object catch (error) {
+      await persistDraft();
       if (context.mounted) _showError(context, error);
+    } finally {
+      verdict.dispose();
+      narrative.dispose();
     }
   }
 
@@ -891,6 +1231,8 @@ class SimulationPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     SimulationRun run,
+    List<ProviderProfileRecord> providerProfiles,
+    Map<String, String> entityNames,
   ) async {
     try {
       final coordinator = SimulationCoordinator(ref.read(databaseProvider));
@@ -899,179 +1241,30 @@ class SimulationPage extends ConsumerWidget {
       final conflictActionIds = preview.conflicts
           .expand((conflict) => conflict.actionIds)
           .toSet();
-      final actionDecisions = {
-        for (final action in preview.actions)
-          action.id: !preview.validationIssues.containsKey(action.id),
-      };
-      final ruleDecisions = <String, bool?>{
-        for (final request in preview.ruleAdjudications) request.id: null,
-      };
-      final actionById = {
-        for (final action in preview.actions) action.id: action,
-      };
-      final adjudication = await showDialog<StrategicTurnAdjudication>(
+      final adjudicationResult = await showDialog<_StrategicAdjudicationResult>(
         context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            final unresolvedRules = preview.ruleAdjudications.where(
-              (request) =>
-                  (actionDecisions[request.actionId] ?? true) &&
-                  ruleDecisions[request.id] == null,
-            );
-            return AlertDialog(
-              title: AppText('提交前裁定 · ${run.title}'),
-              content: SizedBox(
-                width: 720,
-                height: 650,
-                child: ListView(
-                  children: [
-                    AppText(
-                      '预检发现 ${preview.conflicts.length} 组冲突、'
-                      '${preview.ruleAdjudications.length} 项规则裁定和 '
-                      '${preview.validationIssues.length} 项资源问题。',
-                    ),
-                    const SizedBox(height: 16),
-                    AppText(
-                      '行动去留',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    for (final action in preview.actions)
-                      Card(
-                        child: SwitchListTile(
-                          value: actionDecisions[action.id] ?? true,
-                          onChanged:
-                              preview.validationIssues.containsKey(action.id)
-                              ? null
-                              : (value) => setDialogState(
-                                  () => actionDecisions[action.id] = value,
-                                ),
-                          secondary: Icon(
-                            conflictActionIds.contains(action.id)
-                                ? Icons.warning_amber_rounded
-                                : Icons.check_circle_outline,
-                          ),
-                          title: AppText(action.intent),
-                          subtitle: AppText(
-                            [
-                              action.actionType,
-                              if (conflictActionIds.contains(action.id))
-                                '涉及冲突/反制',
-                              ?preview.validationIssues[action.id],
-                            ].join(' · '),
-                          ),
-                        ),
-                      ),
-                    if (preview.conflicts.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      AppText(
-                        '冲突与反制',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      for (final conflict in preview.conflicts)
-                        ListTile(
-                          leading: Icon(
-                            conflict.reciprocal
-                                ? Icons.swap_horiz
-                                : Icons.call_merge,
-                          ),
-                          title: AppText(
-                            conflict.reciprocal ? '双方互相反制' : '争夺同一目标',
-                          ),
-                          subtitle: AppText(
-                            conflict.actionIds
-                                .map((id) => actionById[id]?.intent ?? id)
-                                .join(' ↔ '),
-                          ),
-                        ),
-                    ],
-                    if (preview.ruleAdjudications.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      AppText(
-                        '规则裁定',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      for (final request in preview.ruleAdjudications)
-                        if (actionDecisions[request.actionId] ?? true)
-                          Card(
-                            child: Column(
-                              children: [
-                                ListTile(
-                                  title: AppText(request.ruleName),
-                                  subtitle: AppText(
-                                    '${actionById[request.actionId]?.intent ?? request.actionId}\n'
-                                    '${request.explanation}',
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    12,
-                                    0,
-                                    12,
-                                    12,
-                                  ),
-                                  child: SegmentedButton<bool>(
-                                    segments: const [
-                                      ButtonSegment(
-                                        value: true,
-                                        label: AppText('应用规则'),
-                                      ),
-                                      ButtonSegment(
-                                        value: false,
-                                        label: AppText('跳过规则'),
-                                      ),
-                                    ],
-                                    emptySelectionAllowed: true,
-                                    selected: {?ruleDecisions[request.id]},
-                                    onSelectionChanged: (selection) {
-                                      setDialogState(() {
-                                        ruleDecisions[request.id] =
-                                            selection.firstOrNull;
-                                      });
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const AppText('返回收集命令'),
-                ),
-                FilledButton(
-                  onPressed: unresolvedRules.isNotEmpty
-                      ? null
-                      : () => Navigator.pop(
-                          dialogContext,
-                          StrategicTurnAdjudication(
-                            actionDecisions: Map.unmodifiable(actionDecisions),
-                            ruleDecisions: Map.unmodifiable({
-                              for (final entry in ruleDecisions.entries)
-                                if (entry.value != null)
-                                  entry.key: entry.value!,
-                            }),
-                          ),
-                        ),
-                  child: const AppText('执行裁定并提交'),
-                ),
-              ],
-            );
-          },
+        builder: (dialogContext) => _StrategicAdjudicationDialog(
+          projectId: projectId,
+          run: run,
+          preview: preview,
+          conflictActionIds: conflictActionIds,
+          entityNames: entityNames,
+          providerProfiles: providerProfiles,
+          database: ref.read(databaseProvider),
+          credentials: ref.read(credentialStoreProvider),
+          requestCoordinator: ref.read(modelRequestCoordinatorProvider),
         ),
       );
-      if (adjudication == null) return;
+      if (adjudicationResult == null) return;
       final result = await coordinator.commitStrategicTurn(
         runId: run.id,
-        adjudication: adjudication,
+        adjudication: adjudicationResult.adjudication,
+        publicNarratives: adjudicationResult.publicNarratives,
+        adjudicationNotes: adjudicationResult.adjudicationNotes,
+        adjudicationSummary: adjudicationResult.summary,
         randomSeed: preview.randomSeed,
       );
+      _scheduleSocialReaction(ref, result.eventId);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1368,10 +1561,74 @@ class SimulationPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     SimulationRun run,
+    int eligibleAgents,
   ) async {
+    var actionsPerSeat = run.scale == SimulationScale.strategic ? 3 : 1;
+    final acceptedCount = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const AppText('让 AI 提交本轮行动'),
+          content: SizedBox(
+            width: 700,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppText('每个 AI 席位可以同时提出主行动和配套行动，随后全部进入主持裁定，不会直接成为事实。'),
+                const SizedBox(height: 18),
+                SegmentedButton<int>(
+                  segments: [
+                    const ButtonSegment(value: 1, label: AppText('快速 · 1 项')),
+                    const ButtonSegment(value: 2, label: AppText('标准 · 2 项')),
+                    if (run.scale == SimulationScale.strategic)
+                      const ButtonSegment(value: 3, label: AppText('丰富 · 3 项')),
+                    if (run.scale == SimulationScale.strategic)
+                      const ButtonSegment(value: 4, label: AppText('深入 · 4 项')),
+                    if (run.scale == SimulationScale.strategic)
+                      const ButtonSegment(value: 5, label: AppText('完整 · 5 项')),
+                  ],
+                  selected: {actionsPerSeat},
+                  onSelectionChanged: (selection) {
+                    setDialogState(() => actionsPerSeat = selection.first);
+                  },
+                ),
+                const SizedBox(height: 14),
+                AppText(
+                  '预计生成 ${eligibleAgents * actionsPerSeat} 项提案。'
+                  '数量越多，模型输出 Token 和费用通常越高。',
+                ),
+                if (actionsPerSeat > 1) ...[
+                  const SizedBox(height: 8),
+                  const AppText('模型会把行动分成主行动、外交/情报/资源/支援等不同方向，避免重复同一件事。'),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const AppText('取消'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, actionsPerSeat),
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: AppText('生成 ${eligibleAgents * actionsPerSeat} 项提案'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (acceptedCount == null) return;
+    if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(content: AppText('正在让有资格的 AI 席位分别思考…')),
+      SnackBar(
+        content: AppText(
+          '正在让 $eligibleAgents 个 AI 席位分别准备 '
+          '$acceptedCount 项行动…',
+        ),
+      ),
     );
     final operation = ref
         .read(modelRequestCoordinatorProvider)
@@ -1385,6 +1642,7 @@ class SimulationPage extends ConsumerWidget {
           ).runEligibleSeats(
             projectId: projectId,
             simulationRunId: run.id,
+            actionsPerSeat: acceptedCount,
             cancellation: operation.cancellation,
           );
     } finally {
@@ -1393,15 +1651,24 @@ class SimulationPage extends ConsumerWidget {
     if (!context.mounted) return;
     messenger.hideCurrentSnackBar();
     final succeeded = results.where((result) => result.success).length;
+    final proposalCount = results
+        .where((result) => result.success)
+        .fold<int>(
+          0,
+          (total, result) =>
+              total + (result.actionIds.isEmpty ? 1 : result.actionIds.length),
+        );
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: AppText('AI 行动完成 · $succeeded/${results.length}'),
+        title: AppText('AI 提案完成 · 共 $proposalCount 项'),
         content: SizedBox(
           width: 560,
           child: ListView(
             shrinkWrap: true,
             children: [
+              AppText('$succeeded 个 AI 席位成功提交。所有行动仍需你确认后才会结算。'),
+              const SizedBox(height: 10),
               for (final result in results)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1410,8 +1677,8 @@ class SimulationPage extends ConsumerWidget {
                         ? Icons.check_circle_outline
                         : Icons.error_outline,
                     color: result.success
-                        ? Theme.of(context).colorScheme.secondary
-                        : Theme.of(context).colorScheme.error,
+                        ? Theme.of(dialogContext).colorScheme.secondary
+                        : Theme.of(dialogContext).colorScheme.error,
                   ),
                   title: AppText(result.entityName),
                   subtitle: AppText(result.message),
@@ -1422,8 +1689,910 @@ class SimulationPage extends ConsumerWidget {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const AppText('查看裁定收件箱'),
+            child: const AppText('进入主持裁定'),
           ),
+        ],
+      ),
+    );
+  }
+
+  void _scheduleSocialReaction(WidgetRef ref, String eventId) {
+    final database = ref.read(databaseProvider);
+    final credentials = ref.read(credentialStoreProvider);
+    unawaited(
+      SocialSimulationService(database: database, credentials: credentials)
+          .generatePublicDiscussion(
+            projectId: projectId,
+            sourceEventId: eventId,
+          )
+          .catchError((Object _) {
+            return const SocialSimulationResult(
+              invitedActors: 0,
+              createdMessages: 0,
+            );
+          }),
+    );
+  }
+}
+
+class _TurnFlowGuide extends StatelessWidget {
+  const _TurnFlowGuide({
+    required this.run,
+    required this.pendingCount,
+    required this.eligibleAgents,
+  });
+
+  final SimulationRun? run;
+  final int pendingCount;
+  final int eligibleAgents;
+
+  @override
+  Widget build(BuildContext context) {
+    final currentStep = run == null
+        ? 0
+        : pendingCount == 0
+        ? 1
+        : 2;
+    final isScene = run?.scale == SimulationScale.scene;
+    final descriptions = [
+      isScene ? '建立场景并选择参与者' : '建立一个新的宏观回合',
+      eligibleAgents == 0
+          ? '请先配置 AI 席位，或自己补充行动'
+          : isScene
+          ? '让角色依次提出行动'
+          : '每个 AI 席位默认可提出 2 项行动',
+      isScene ? '逐项通过、驳回并填写判词' : '审阅全部命令，让 AI 起草判词后统一结算',
+    ];
+    return Card(
+      margin: EdgeInsets.zero,
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.42),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 760;
+            final steps = [
+              _FlowStep(
+                number: 1,
+                title: isScene ? '创建场景' : '开始回合',
+                description: descriptions[0],
+                state: _stepState(0, currentStep),
+              ),
+              _FlowStep(
+                number: 2,
+                title: '收集行动',
+                description: descriptions[1],
+                state: _stepState(1, currentStep),
+              ),
+              _FlowStep(
+                number: 3,
+                title: '主持裁定',
+                description: descriptions[2],
+                state: _stepState(2, currentStep),
+                badge: pendingCount > 0 ? '$pendingCount 项待裁定' : null,
+              ),
+            ];
+            if (compact) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      for (var index = 0; index < steps.length; index++) ...[
+                        Expanded(
+                          child: _CompactFlowMarker(
+                            number: index + 1,
+                            title: switch (index) {
+                              0 => isScene ? '创建场景' : '开始回合',
+                              1 => '收集行动',
+                              _ => '主持裁定',
+                            },
+                            state: _stepState(index, currentStep),
+                          ),
+                        ),
+                        if (index != steps.length - 1)
+                          const Icon(Icons.chevron_right, size: 18),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  AppText(
+                    descriptions[currentStep],
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (pendingCount > 0) ...[
+                    const SizedBox(height: 4),
+                    AppText(
+                      '$pendingCount 项待裁定',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
+            return Row(
+              children: [
+                for (var index = 0; index < steps.length; index++) ...[
+                  Expanded(child: steps[index]),
+                  if (index != steps.length - 1)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Icon(Icons.arrow_forward, size: 18),
+                    ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactFlowMarker extends StatelessWidget {
+  const _CompactFlowMarker({
+    required this.number,
+    required this.title,
+    required this.state,
+  });
+
+  final int number;
+  final String title;
+  final _FlowStepState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = state == _FlowStepState.current;
+    final done = state == _FlowStepState.done;
+    final color = done ? scheme.secondary : scheme.primary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active || done ? color : scheme.surfaceContainerHighest,
+          ),
+          alignment: Alignment.center,
+          child: done
+              ? Icon(Icons.check, size: 16, color: scheme.onPrimary)
+              : AppText(
+                  '$number',
+                  style: TextStyle(
+                    color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+        ),
+        const SizedBox(height: 3),
+        AppText(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: active || done ? color : scheme.onSurfaceVariant,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _FlowStepState { waiting, current, done }
+
+_FlowStepState _stepState(int step, int current) {
+  if (step < current) return _FlowStepState.done;
+  if (step == current) return _FlowStepState.current;
+  return _FlowStepState.waiting;
+}
+
+class _FlowStep extends StatelessWidget {
+  const _FlowStep({
+    required this.number,
+    required this.title,
+    required this.description,
+    required this.state,
+    this.badge,
+  });
+
+  final int number;
+  final String title;
+  final String description;
+  final _FlowStepState state;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = state == _FlowStepState.current;
+    final done = state == _FlowStepState.done;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: active
+            ? scheme.primaryContainer.withValues(alpha: 0.62)
+            : scheme.surface.withValues(alpha: done ? 0.7 : 0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active
+              ? scheme.primary.withValues(alpha: 0.55)
+              : scheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: done
+                ? scheme.secondary
+                : active
+                ? scheme.primary
+                : scheme.surfaceContainerHighest,
+            foregroundColor: done || active
+                ? scheme.onPrimary
+                : scheme.onSurfaceVariant,
+            child: done
+                ? const Icon(Icons.check, size: 18)
+                : AppText('$number'),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppText(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (badge != null)
+                      AppText(
+                        badge!,
+                        style: TextStyle(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                AppText(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StrategicAdjudicationResult {
+  const _StrategicAdjudicationResult({
+    required this.adjudication,
+    required this.publicNarratives,
+    required this.adjudicationNotes,
+    required this.summary,
+  });
+
+  final StrategicTurnAdjudication adjudication;
+  final Map<String, String> publicNarratives;
+  final Map<String, String> adjudicationNotes;
+  final String summary;
+}
+
+class _StrategicAdjudicationDialog extends StatefulWidget {
+  const _StrategicAdjudicationDialog({
+    required this.projectId,
+    required this.run,
+    required this.preview,
+    required this.conflictActionIds,
+    required this.entityNames,
+    required this.providerProfiles,
+    required this.database,
+    required this.credentials,
+    required this.requestCoordinator,
+  });
+
+  final String projectId;
+  final SimulationRun run;
+  final StrategicTurnPreview preview;
+  final Set<String> conflictActionIds;
+  final Map<String, String> entityNames;
+  final List<ProviderProfileRecord> providerProfiles;
+  final AppDatabase database;
+  final CredentialStore credentials;
+  final ModelRequestCoordinator requestCoordinator;
+
+  @override
+  State<_StrategicAdjudicationDialog> createState() =>
+      _StrategicAdjudicationDialogState();
+}
+
+class _StrategicAdjudicationDialogState
+    extends State<_StrategicAdjudicationDialog> {
+  static const _draftSurface = 'strategic_adjudication';
+
+  late final Map<String, bool> _actionDecisions;
+  late final Map<String, bool?> _ruleDecisions;
+  late final Map<String, TextEditingController> _verdicts;
+  late final Map<String, TextEditingController> _publicNarratives;
+  final _summary = TextEditingController();
+  final _guidance = TextEditingController();
+  String? _providerProfileId;
+  bool _generating = false;
+  bool _restoringDraft = true;
+  bool _restoredDraft = false;
+  bool _draftFinalized = false;
+  Timer? _draftTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _actionDecisions = {
+      for (final action in widget.preview.actions)
+        action.id: !widget.preview.validationIssues.containsKey(action.id),
+    };
+    _ruleDecisions = {
+      for (final request in widget.preview.ruleAdjudications) request.id: null,
+    };
+    _verdicts = {
+      for (final action in widget.preview.actions)
+        action.id: TextEditingController(),
+    };
+    _publicNarratives = {
+      for (final action in widget.preview.actions)
+        action.id: TextEditingController(
+          text: action.visibility == VisibilityLevel.public
+              ? action.intent
+              : '',
+        ),
+    };
+    _providerProfileId = widget.providerProfiles.firstOrNull?.id;
+    for (final controller in [
+      ..._verdicts.values,
+      ..._publicNarratives.values,
+      _summary,
+      _guidance,
+    ]) {
+      controller.addListener(_scheduleDraftSave);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
+  }
+
+  @override
+  void dispose() {
+    _draftTimer?.cancel();
+    if (!_restoringDraft && !_draftFinalized) {
+      unawaited(_persistDraft());
+    }
+    for (final controller in _verdicts.values) {
+      controller.removeListener(_scheduleDraftSave);
+      controller.dispose();
+    }
+    for (final controller in _publicNarratives.values) {
+      controller.removeListener(_scheduleDraftSave);
+      controller.dispose();
+    }
+    _summary.removeListener(_scheduleDraftSave);
+    _guidance.removeListener(_scheduleDraftSave);
+    _summary.dispose();
+    _guidance.dispose();
+    super.dispose();
+  }
+
+  void _scheduleDraftSave() {
+    if (_restoringDraft) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_persistDraft());
+    });
+  }
+
+  Map<String, Object?> _draftPayload() => {
+    'providerProfileId': _providerProfileId,
+    'guidance': _guidance.text,
+    'summary': _summary.text,
+    'actionDecisions': _actionDecisions,
+    'ruleDecisions': _ruleDecisions,
+    'verdicts': {
+      for (final entry in _verdicts.entries) entry.key: entry.value.text,
+    },
+    'publicNarratives': {
+      for (final entry in _publicNarratives.entries)
+        entry.key: entry.value.text,
+    },
+  };
+
+  Future<void> _persistDraft({String status = 'editing'}) {
+    return widget.database.saveWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+      payload: _draftPayload(),
+      status: status,
+    );
+  }
+
+  Future<void> _restoreDraft() async {
+    final draft = await widget.database.loadWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+    );
+    if (!mounted) return;
+    if (draft == null) {
+      setState(() => _restoringDraft = false);
+      return;
+    }
+    final payload = decodeJsonMap(draft.payloadJson);
+    final actionDecisions =
+        payload['actionDecisions'] as Map<Object?, Object?>? ?? const {};
+    final ruleDecisions =
+        payload['ruleDecisions'] as Map<Object?, Object?>? ?? const {};
+    final verdicts = payload['verdicts'] as Map<Object?, Object?>? ?? const {};
+    final narratives =
+        payload['publicNarratives'] as Map<Object?, Object?>? ?? const {};
+    setState(() {
+      _providerProfileId =
+          payload['providerProfileId'] as String? ?? _providerProfileId;
+      _guidance.text = payload['guidance'] as String? ?? '';
+      _summary.text = payload['summary'] as String? ?? '';
+      for (final id in _actionDecisions.keys) {
+        final value = actionDecisions[id];
+        if (value is bool) _actionDecisions[id] = value;
+        final verdict = verdicts[id];
+        if (verdict is String) _verdicts[id]?.text = verdict;
+        final narrative = narratives[id];
+        if (narrative is String) _publicNarratives[id]?.text = narrative;
+      }
+      for (final id in _ruleDecisions.keys) {
+        final value = ruleDecisions[id];
+        if (value is bool || value == null) {
+          _ruleDecisions[id] = value as bool?;
+        }
+      }
+      _restoredDraft = true;
+      _restoringDraft = false;
+    });
+  }
+
+  Future<void> _generateDraft() async {
+    final profileId = _providerProfileId;
+    if (profileId == null) return;
+    setState(() => _generating = true);
+    await _persistDraft(status: 'generating');
+    final operation = widget.requestCoordinator.begin('AI 宏观回合裁定');
+    try {
+      final draft =
+          await AdjudicationNarrator(
+            database: widget.database,
+            credentials: widget.credentials,
+          ).generate(
+            projectId: widget.projectId,
+            providerProfileId: profileId,
+            actions: widget.preview.actions,
+            currentDecisions: _actionDecisions,
+            conflictActionIds: widget.conflictActionIds,
+            validationIssues: widget.preview.validationIssues,
+            guidance: _guidance.text,
+            cancellation: operation.cancellation,
+          );
+      if (!mounted) return;
+      setState(() {
+        _summary.text = draft.summary;
+        for (final item in draft.actions) {
+          _actionDecisions[item.actionId] =
+              widget.preview.validationIssues.containsKey(item.actionId)
+              ? false
+              : item.approved;
+          _verdicts[item.actionId]?.text = item.verdict;
+          _publicNarratives[item.actionId]?.text = item.publicNarrative;
+        }
+      });
+      await _persistDraft(status: 'ready');
+    } on Object catch (error) {
+      if (mounted) _showError(context, error);
+    } finally {
+      operation.complete();
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    final unresolvedRules = widget.preview.ruleAdjudications.where(
+      (request) =>
+          (_actionDecisions[request.actionId] ?? true) &&
+          _ruleDecisions[request.id] == null,
+    );
+    if (unresolvedRules.isNotEmpty) return;
+    final result = _StrategicAdjudicationResult(
+      adjudication: StrategicTurnAdjudication(
+        actionDecisions: Map.unmodifiable(_actionDecisions),
+        ruleDecisions: Map.unmodifiable({
+          for (final entry in _ruleDecisions.entries)
+            if (entry.value != null) entry.key: entry.value!,
+        }),
+      ),
+      publicNarratives: Map.unmodifiable({
+        for (final entry in _publicNarratives.entries)
+          if (entry.value.text.trim().isNotEmpty)
+            entry.key: entry.value.text.trim(),
+      }),
+      adjudicationNotes: Map.unmodifiable({
+        for (final entry in _verdicts.entries)
+          if (entry.value.text.trim().isNotEmpty)
+            entry.key: entry.value.text.trim(),
+      }),
+      summary: _summary.text.trim(),
+    );
+    _draftTimer?.cancel();
+    _draftFinalized = true;
+    await widget.database.deleteWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+    );
+    if (!mounted) return;
+    Navigator.pop(context, result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final dialogWidth = (size.width - 72).clamp(320.0, 920.0);
+    final dialogHeight = (size.height - 150).clamp(430.0, 760.0);
+    final actionById = {
+      for (final action in widget.preview.actions) action.id: action,
+    };
+    final unresolvedRules = widget.preview.ruleAdjudications.where(
+      (request) =>
+          (_actionDecisions[request.actionId] ?? true) &&
+          _ruleDecisions[request.id] == null,
+    );
+    return AlertDialog(
+      title: AppText('主持裁定 · ${widget.run.title}'),
+      content: SizedBox(
+        width: dialogWidth,
+        height: dialogHeight,
+        child: ListView(
+          children: [
+            AppText(
+              '本轮共 ${widget.preview.actions.length} 项行动。'
+              '你可以自己判，也可以先让 AI 起草；任何 AI 建议都要经你确认后才会结算。',
+            ),
+            if (_restoredDraft) ...[
+              const SizedBox(height: 10),
+              Card(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: const ListTile(
+                  dense: true,
+                  leading: Icon(Icons.restore_rounded),
+                  title: AppText('已恢复上次未完成的主持裁定'),
+                  subtitle: AppText('返回行动列表不会丢失；确认结算后草稿会自动清除。'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Card(
+              color: Theme.of(
+                context,
+              ).colorScheme.primaryContainer.withValues(alpha: 0.42),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText(
+                      'AI 主持草案',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: _providerProfileId,
+                      decoration: InputDecoration(
+                        labelText: appText(context, '判词模型'),
+                      ),
+                      items: widget.providerProfiles
+                          .map(
+                            (profile) => DropdownMenuItem(
+                              value: profile.id,
+                              child: AppText(
+                                '${profile.name} · ${profile.defaultModel}',
+                              ),
+                            ),
+                          )
+                          .toList(growable: false),
+                      onChanged: _generating
+                          ? null
+                          : (value) {
+                              setState(() => _providerProfileId = value);
+                              _scheduleDraftSave();
+                            },
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _guidance,
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: appText(context, '给主持人的补充要求（可留空）'),
+                        hintText: appText(context, '例如：本轮更重视经济约束，避免直接爆发全面战争。'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.tonalIcon(
+                        onPressed: _providerProfileId == null || _generating
+                            ? null
+                            : _generateDraft,
+                        icon: _generating
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.auto_awesome_outlined),
+                        label: const AppText('AI 起草全部判词'),
+                      ),
+                    ),
+                    if (widget.providerProfiles.isEmpty)
+                      const AppText('尚未配置模型；你仍可手动完成全部裁定。'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _summary,
+              minLines: 2,
+              maxLines: 5,
+              decoration: InputDecoration(
+                labelText: appText(context, '本轮主持总结（创作者可见）'),
+              ),
+            ),
+            const SizedBox(height: 18),
+            AppText('逐项判定', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            for (final action in widget.preview.actions)
+              _StrategicActionCard(
+                action: action,
+                actorName: widget.entityNames[action.actorId] ?? action.actorId,
+                inConflict: widget.conflictActionIds.contains(action.id),
+                validationIssue: widget.preview.validationIssues[action.id],
+                approved: _actionDecisions[action.id] ?? true,
+                verdict: _verdicts[action.id]!,
+                publicNarrative: _publicNarratives[action.id]!,
+                onDecisionChanged: (approved) {
+                  if (!widget.preview.validationIssues.containsKey(action.id)) {
+                    setState(() => _actionDecisions[action.id] = approved);
+                    _scheduleDraftSave();
+                  }
+                },
+              ),
+            if (widget.preview.conflicts.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              AppText('冲突与反制', style: Theme.of(context).textTheme.titleLarge),
+              for (final conflict in widget.preview.conflicts)
+                ListTile(
+                  leading: Icon(
+                    conflict.reciprocal ? Icons.swap_horiz : Icons.call_merge,
+                  ),
+                  title: AppText(conflict.reciprocal ? '双方互相反制' : '争夺同一目标'),
+                  subtitle: AppText(
+                    conflict.actionIds
+                        .map((id) => actionById[id]?.intent ?? id)
+                        .join(' ↔ '),
+                  ),
+                ),
+            ],
+            if (widget.preview.ruleAdjudications.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              AppText('规则裁定', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final request in widget.preview.ruleAdjudications)
+                if (_actionDecisions[request.actionId] ?? true)
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: AppText(request.ruleName),
+                          subtitle: AppText(
+                            '${actionById[request.actionId]?.intent ?? request.actionId}\n'
+                            '${request.explanation}',
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                value: true,
+                                label: AppText('应用规则'),
+                              ),
+                              ButtonSegment(
+                                value: false,
+                                label: AppText('跳过规则'),
+                              ),
+                            ],
+                            emptySelectionAllowed: true,
+                            selected: {?_ruleDecisions[request.id]},
+                            onSelectionChanged: (selection) {
+                              setState(() {
+                                _ruleDecisions[request.id] =
+                                    selection.firstOrNull;
+                              });
+                              _scheduleDraftSave();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _generating ? null : () => Navigator.pop(context),
+          child: const AppText('返回收集行动'),
+        ),
+        FilledButton.icon(
+          onPressed: _generating || unresolvedRules.isNotEmpty ? null : _submit,
+          icon: const Icon(Icons.gavel_outlined),
+          label: const AppText('确认裁定并结算'),
+        ),
+      ],
+    );
+  }
+}
+
+class _StrategicActionCard extends StatelessWidget {
+  const _StrategicActionCard({
+    required this.action,
+    required this.actorName,
+    required this.inConflict,
+    required this.approved,
+    required this.verdict,
+    required this.publicNarrative,
+    required this.onDecisionChanged,
+    this.validationIssue,
+  });
+
+  final ActionProposal action;
+  final String actorName;
+  final bool inConflict;
+  final bool approved;
+  final String? validationIssue;
+  final TextEditingController verdict;
+  final TextEditingController publicNarrative;
+  final ValueChanged<bool> onDecisionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final forcedReject = validationIssue != null;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ExpansionTile(
+        initiallyExpanded: true,
+        leading: Icon(
+          forcedReject
+              ? Icons.error_outline
+              : inConflict
+              ? Icons.warning_amber_rounded
+              : Icons.assignment_outlined,
+        ),
+        title: AppText('$actorName · ${action.actionType}'),
+        subtitle: AppText(action.intent),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  label: AppText(_visibilityLabel(action.visibility)),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (inConflict)
+                  const Chip(
+                    label: AppText('涉及冲突或反制'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (validationIssue != null)
+                  Chip(
+                    label: AppText(validationIssue!),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ),
+          if (action.arguments.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final argument in action.arguments)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppText('• $argument'),
+              ),
+          ],
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.check_circle_outline),
+                  label: AppText('通过'),
+                ),
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.cancel_outlined),
+                  label: AppText('驳回'),
+                ),
+              ],
+              selected: {forcedReject ? false : approved},
+              onSelectionChanged: forcedReject
+                  ? null
+                  : (selection) => onDecisionChanged(selection.first),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: verdict,
+            minLines: 2,
+            maxLines: 5,
+            decoration: InputDecoration(
+              labelText: appText(context, '主持判词'),
+              hintText: appText(context, '说明结果、原因、代价和后续影响。'),
+            ),
+          ),
+          if (action.visibility == VisibilityLevel.public) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: publicNarrative,
+              minLines: 2,
+              maxLines: 5,
+              decoration: InputDecoration(
+                labelText: appText(context, '公开叙事'),
+                helperText: appText(context, '会进入其他角色可见的世界记录。'),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: AppText('这是私密行动：判词只供创作者与相关席位查看，不进入公开叙事。'),
+            ),
+          ],
         ],
       ),
     );
@@ -1485,111 +2654,230 @@ class _AutoRunBanner extends StatelessWidget {
   }
 }
 
-class _ScaleSegment extends StatelessWidget {
-  const _ScaleSegment({
-    required this.scale,
-    required this.enabled,
-    required this.onChanged,
+class _EventFeed extends StatefulWidget {
+  const _EventFeed({
+    required this.events,
+    required this.entityNames,
+    this.onZoom,
   });
 
-  final SimulationScale scale;
-  final bool enabled;
-  final ValueChanged<SimulationScale> onChanged;
+  final AsyncValue<List<WorldEventRecord>> events;
+  final Map<String, String> entityNames;
+  final ValueChanged<WorldEventRecord>? onZoom;
 
   @override
-  Widget build(BuildContext context) {
-    return SegmentedButton<SimulationScale>(
-      segments: const [
-        ButtonSegment(
-          value: SimulationScale.strategic,
-          icon: Icon(Icons.public),
-          label: AppText('宏观回合'),
-        ),
-        ButtonSegment(
-          value: SimulationScale.scene,
-          icon: Icon(Icons.forum_outlined),
-          label: AppText('人物场景'),
-        ),
-      ],
-      selected: {scale},
-      onSelectionChanged: enabled ? (value) => onChanged(value.first) : null,
-    );
-  }
+  State<_EventFeed> createState() => _EventFeedState();
 }
 
-class _EventFeed extends StatelessWidget {
-  const _EventFeed({required this.events, this.onZoom});
-
-  final AsyncValue<List<WorldEventRecord>> events;
-  final ValueChanged<WorldEventRecord>? onZoom;
+class _EventFeedState extends State<_EventFeed> {
+  bool _simulationOnly = true;
+  String? _selectedActorId;
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: events.when(
-        data: (items) {
-          if (items.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.history_toggle_off, size: 48),
-                    SizedBox(height: 12),
-                    AppText('历史尚未开始'),
-                    SizedBox(height: 4),
-                    AppText('创建一次推演并提交结果，第一条世界事件会出现在这里。'),
-                  ],
-                ),
-              ),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            separatorBuilder: (context, index) => const Divider(height: 24),
-            itemBuilder: (context, index) {
-              final event = items[index];
-              final domain = eventFromRecord(event);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(radius: 18, child: AppText('${event.sequence}')),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText(
-                          domain.type,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        AppText(
-                          domain.publicNarrative.isEmpty
-                              ? '这是一项未公开事件。'
-                              : domain.publicNarrative,
-                        ),
-                        if (onZoom != null &&
-                            domain.type != 'scene.closed') ...[
-                          const SizedBox(height: 6),
-                          TextButton.icon(
-                            onPressed: () => onZoom!(event),
-                            icon: const Icon(Icons.zoom_in_map_outlined),
-                            label: const AppText('放大到人物场景'),
-                          ),
-                        ],
-                      ],
-                    ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppText(
+                    _simulationOnly ? '推演记录' : '全部审计记录',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                ],
-              );
-            },
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: AppText(error.toString())),
+                ),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: true,
+                      label: AppText('只看推演'),
+                      icon: Icon(Icons.auto_stories_outlined),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      label: AppText('全部审计'),
+                      icon: Icon(Icons.fact_check_outlined),
+                    ),
+                  ],
+                  selected: {_simulationOnly},
+                  onSelectionChanged: (selection) {
+                    setState(() => _simulationOnly = selection.first);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: widget.events.when(
+              data: (allItems) {
+                final items = allItems
+                    .where(
+                      (item) =>
+                          !_simulationOnly ||
+                          _isPlayerFacingEvent(eventFromRecord(item)),
+                    )
+                    .toList(growable: false)
+                    .reversed
+                    .toList(growable: false);
+                if (items.isEmpty) {
+                  return LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.history_toggle_off, size: 42),
+                                const SizedBox(height: 10),
+                                AppText(_simulationOnly ? '还没有推演结果' : '历史尚未开始'),
+                                const SizedBox(height: 4),
+                                AppText(
+                                  _simulationOnly
+                                      ? '先开始回合、收集行动并完成主持裁定，结果会出现在这里。'
+                                      : '创建一次推演并提交结果，第一条世界事件会出现在这里。',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                final actorIds =
+                    items
+                        .map(eventFromRecord)
+                        .map((event) => event.actorId)
+                        .whereType<String>()
+                        .toSet()
+                        .toList(growable: false)
+                      ..sort(
+                        (left, right) => (widget.entityNames[left] ?? left)
+                            .compareTo(widget.entityNames[right] ?? right),
+                      );
+                final selectedActorId = actorIds.contains(_selectedActorId)
+                    ? _selectedActorId
+                    : null;
+                final visibleItems = selectedActorId == null
+                    ? items
+                    : items
+                          .where(
+                            (item) =>
+                                eventFromRecord(item).actorId ==
+                                selectedActorId,
+                          )
+                          .toList(growable: false);
+                return Column(
+                  children: [
+                    if (_simulationOnly && actorIds.isNotEmpty)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                        child: Row(
+                          children: [
+                            FilterChip(
+                              label: const AppText('全部'),
+                              selected: selectedActorId == null,
+                              onSelected: (_) {
+                                setState(() => _selectedActorId = null);
+                              },
+                            ),
+                            for (final actorId in actorIds) ...[
+                              const SizedBox(width: 8),
+                              FilterChip(
+                                label: AppText(
+                                  widget.entityNames[actorId] ?? actorId,
+                                ),
+                                selected: selectedActorId == actorId,
+                                onSelected: (_) {
+                                  setState(() => _selectedActorId = actorId);
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
+                        itemCount: visibleItems.length,
+                        itemBuilder: (context, index) {
+                          final event = visibleItems[index];
+                          final domain = eventFromRecord(event);
+                          final privateEvent = domain.publicNarrative.isEmpty;
+                          return Card.outlined(
+                            key: ValueKey(event.id),
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ExpansionTile(
+                              leading: CircleAvatar(
+                                radius: 17,
+                                child: AppText('${event.sequence}'),
+                              ),
+                              title: AppText(
+                                _eventTitle(domain, widget.entityNames),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: domain.actorId == null
+                                  ? privateEvent
+                                        ? const AppText('仅创作者可见')
+                                        : null
+                                  : AppText(
+                                      '${widget.entityNames[domain.actorId] ?? domain.actorId!}'
+                                      '${privateEvent ? ' · 仅创作者可见' : ''}',
+                                    ),
+                              childrenPadding: const EdgeInsets.fromLTRB(
+                                16,
+                                0,
+                                16,
+                                12,
+                              ),
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SelectableText(
+                                    _eventNarrative(domain, widget.entityNames),
+                                  ),
+                                ),
+                                if (widget.onZoom != null &&
+                                    _isPlayerFacingEvent(domain) &&
+                                    domain.type != 'scene.closed')
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      onPressed: () => widget.onZoom!(event),
+                                      icon: const Icon(
+                                        Icons.zoom_in_map_outlined,
+                                      ),
+                                      label: const AppText('打开事件聚焦场景'),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) =>
+                  Center(child: AppText(error.toString())),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1598,12 +2886,14 @@ class _EventFeed extends StatelessWidget {
 class _AdjudicationInbox extends StatelessWidget {
   const _AdjudicationInbox({
     required this.actions,
+    required this.entityNames,
     required this.onReject,
     this.onApprove,
     this.batchMode = false,
   });
 
   final AsyncValue<List<ActionProposalRecord>> actions;
+  final Map<String, String> entityNames;
   final ValueChanged<ActionProposalRecord>? onApprove;
   final ValueChanged<ActionProposalRecord> onReject;
   final bool batchMode;
@@ -1618,7 +2908,7 @@ class _AdjudicationInbox extends StatelessWidget {
             child: Row(
               children: [
                 AppText(
-                  batchMode ? '秘密命令箱' : '裁定收件箱',
+                  batchMode ? '本轮行动提案' : '逐项裁定队列',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const Spacer(),
@@ -1634,7 +2924,7 @@ class _AdjudicationInbox extends StatelessWidget {
               data: (items) {
                 if (items.isEmpty) {
                   return Center(
-                    child: AppText(batchMode ? '等待各方提交命令' : '没有待处理行动'),
+                    child: AppText(batchMode ? '等待 AI 或玩家提交本轮行动' : '没有待处理行动'),
                   );
                 }
                 return ListView.builder(
@@ -1654,7 +2944,8 @@ class _AdjudicationInbox extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             AppText(
-                              action.actionType,
+                              '${entityNames[action.actorId] ?? action.actorId}'
+                              ' · ${action.actionType}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1668,36 +2959,36 @@ class _AdjudicationInbox extends StatelessWidget {
                             const SizedBox(height: 12),
                             AppText(
                               batchMode
-                                  ? '同时结算'
+                                  ? '待统一裁定 · ${_visibilityLabel(action.visibility)}'
                                   : '队列 ${index + 1} · 主动性 ${action.initiative}',
                               style: Theme.of(context).textTheme.labelMedium,
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                TextButton(
-                                  onPressed: !batchMode && index > 0
-                                      ? null
-                                      : () => onReject(item),
-                                  child: const AppText('拒绝'),
-                                ),
-                                const Spacer(),
-                                FilledButton.tonal(
-                                  onPressed:
-                                      onApprove == null ||
-                                          (!batchMode && index > 0)
-                                      ? null
-                                      : () => onApprove!(item),
-                                  child: AppText(
-                                    batchMode
-                                        ? '等待统一结算'
-                                        : index == 0
-                                        ? '裁定队首'
-                                        : '等待前序行动',
+                            if (batchMode)
+                              const Align(
+                                alignment: Alignment.centerRight,
+                                child: AppText('请点击上方“③ 审阅并裁定”统一处理'),
+                              )
+                            else
+                              Row(
+                                children: [
+                                  TextButton(
+                                    onPressed: index > 0
+                                        ? null
+                                        : () => onReject(item),
+                                    child: const AppText('驳回'),
                                   ),
-                                ),
-                              ],
-                            ),
+                                  const Spacer(),
+                                  FilledButton.tonal(
+                                    onPressed: onApprove == null || index > 0
+                                        ? null
+                                        : () => onApprove!(item),
+                                    child: AppText(
+                                      index == 0 ? '裁定队首' : '等待前序行动',
+                                    ),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                       ),
@@ -1715,6 +3006,88 @@ class _AdjudicationInbox extends StatelessWidget {
     );
   }
 }
+
+bool _isPlayerFacingEvent(SimulationEvent event) {
+  if (event.publicNarrative.trim().isNotEmpty) return true;
+  if (event.sourceActionId != null) return true;
+  if (const {'strategic.turn.committed', 'scene.closed'}.contains(event.type)) {
+    return true;
+  }
+  return event.truePayload['simulationRunId'] is String;
+}
+
+String _eventTitle(SimulationEvent event, Map<String, String> entityNames) {
+  final actorName = event.actorId == null
+      ? null
+      : entityNames[event.actorId!] ?? event.actorId;
+  final typeLabel = switch (event.type) {
+    'strategic.turn.committed' => '宏观回合结算',
+    'scene.closed' => '人物场景结束',
+    'memory.summary.created' => '长期记忆已整理',
+    'control.seat.configured' => '角色控制配置已更新',
+    'control.host.changed' => '主持权配置已更新',
+    'simulation.started' => '推演已开始',
+    'simulation.paused' => '推演已暂停',
+    'simulation.resumed' => '推演已恢复',
+    'rule.effect' => '规则效果',
+    _ => event.type,
+  };
+  return actorName == null ? typeLabel : '$actorName · $typeLabel';
+}
+
+String _eventNarrative(SimulationEvent event, Map<String, String> entityNames) {
+  final payload = event.truePayload;
+  final summary = payload['adjudicationSummary'] as String?;
+  final actionVerdict = payload['adjudicationNarrative'] as String?;
+  final publicNarrative = event.publicNarrative.trim();
+  if (event.type == 'strategic.turn.committed') {
+    final actionLines = <String>[];
+    final rawActions = payload['actions'];
+    if (rawActions is List<Object?>) {
+      for (final raw in rawActions.whereType<Map<Object?, Object?>>()) {
+        final actorId = raw['actorId'] as String?;
+        final actorName = actorId == null
+            ? '未知行动者'
+            : entityNames[actorId] ?? actorId;
+        final status = raw['status'] == 'rejected' ? '驳回' : '通过';
+        final verdict = (raw['adjudicationNarrative'] as String? ?? '').trim();
+        if (verdict.isNotEmpty) {
+          actionLines.add('• $actorName（$status）：$verdict');
+        }
+      }
+    }
+    final sections = <String>[
+      if (summary?.trim().isNotEmpty == true) summary!.trim(),
+      if (actionLines.isNotEmpty) actionLines.join('\n'),
+      if (publicNarrative.isNotEmpty) '公开结果：\n$publicNarrative',
+    ];
+    if (sections.isNotEmpty) return sections.join('\n\n');
+    final rawActionsCount = rawActions is List<Object?> ? rawActions.length : 0;
+    return '本轮已经结算 $rawActionsCount 项行动；详细结果保存在创作者记录中。';
+  }
+  final sections = <String>[
+    if (actionVerdict?.trim().isNotEmpty == true) actionVerdict!.trim(),
+    if (publicNarrative.isNotEmpty) publicNarrative,
+  ];
+  if (sections.isNotEmpty) return sections.join('\n\n');
+  final intent = payload['intent'] as String?;
+  if (intent?.trim().isNotEmpty == true) {
+    return '私密行动：${intent!.trim()}';
+  }
+  return switch (event.type) {
+    'control.seat.configured' => '这是一条角色控制配置记录，不属于推演剧情。',
+    'control.host.changed' => '这是一条主持权配置记录，不属于推演剧情。',
+    'memory.summary.created' => '系统整理了一份长期记忆，不会直接改变世界状态。',
+    _ => '这是一条仅供创作者查阅的内部审计记录。',
+  };
+}
+
+String _visibilityLabel(VisibilityLevel visibility) => switch (visibility) {
+  VisibilityLevel.private => '私密',
+  VisibilityLevel.restricted => '部分相关方可知',
+  VisibilityLevel.public => '公开',
+  VisibilityLevel.creatorOnly => '仅创作者',
+};
 
 List<String> _nonEmptyLines(String value) {
   return value

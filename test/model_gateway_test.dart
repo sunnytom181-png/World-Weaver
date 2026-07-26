@@ -91,6 +91,66 @@ void main() {
     expect(adapter.requests, hasLength(3));
   });
 
+  test(
+    'reports truncated structured output without paid repair retries',
+    () async {
+      final adapter = _FakeAdapter(
+        const ['{"intent":"推进谈判"'],
+        finishReasons: const ['length'],
+      );
+
+      await expectLater(
+        adapter.generateStructured(
+          const ModelRequest(
+            requestId: 'request-truncated',
+            model: 'fake-model',
+            systemPrompt: '',
+            messages: [],
+            responseSchema: schema,
+          ),
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('达到长度上限'),
+          ),
+        ),
+      );
+      expect(adapter.requests, hasLength(1));
+    },
+  );
+
+  test(
+    'reports temporary server resource exhaustion without repairs',
+    () async {
+      final adapter = _FakeAdapter(
+        const [''],
+        finishReasons: const ['insufficient_system_resource'],
+      );
+
+      await expectLater(
+        adapter.generateStructured(
+          const ModelRequest(
+            requestId: 'request-resource-exhausted',
+            model: 'fake-model',
+            systemPrompt: '',
+            messages: [],
+            responseSchema: schema,
+          ),
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('推理资源不足'),
+          ),
+        ),
+      );
+      expect(adapter.requests, hasLength(1));
+    },
+  );
+
   test('estimates bounded input and maximum output usage', () async {
     final adapter = _FakeAdapter(const []);
     final estimate = await adapter.estimateUsage(
@@ -110,7 +170,7 @@ void main() {
 }
 
 class _FakeAdapter extends HttpModelProviderBase {
-  _FakeAdapter(this.responses)
+  _FakeAdapter(this.responses, {this.finishReasons = const []})
     : super(
         id: 'fake',
         displayName: 'Fake',
@@ -119,6 +179,7 @@ class _FakeAdapter extends HttpModelProviderBase {
       );
 
   final List<String> responses;
+  final List<String?> finishReasons;
   final List<ModelRequest> requests = [];
 
   @override
@@ -142,6 +203,9 @@ class _FakeAdapter extends HttpModelProviderBase {
     yield ModelDelta(
       text: response.substring(split),
       done: true,
+      finishReason: requests.length <= finishReasons.length
+          ? finishReasons[requests.length - 1]
+          : null,
       usage: const ModelUsage(inputTokens: 1, outputTokens: 2, totalTokens: 3),
     );
   }

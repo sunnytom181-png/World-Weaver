@@ -117,8 +117,8 @@ class SimpleStartPage extends ConsumerWidget {
                       icon: Icons.play_circle_outline,
                       title: '开始第一场文游',
                       body: castReady
-                          ? '基础已经齐了。创建一个人物场景，看看各方会怎么行动。'
-                          : '至少准备两名行动者后，就可以开始人物场景。',
+                          ? '基础已经齐了。开始一个回合，看看各方会怎么行动。'
+                          : '至少准备两名行动者后，就可以开始第一个回合。',
                       detail: castReady
                           ? '可以开始'
                           : '还差 ${2 - entities.length} 名行动者',

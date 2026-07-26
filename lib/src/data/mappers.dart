@@ -31,6 +31,12 @@ WorldEntity entityFromRecord(WorldEntityRecord record) {
     values: decodeJsonMap(record.valuesJson),
     tags: tags is List<Object?> ? tags.whereType<String>().toSet() : {},
     seat: AgentSeat.fromJson(decodeJsonMap(record.seatJson)),
+    playPolicy: ActorPlayPolicy.fromJson(
+      decodeJsonMap(record.playPolicyJson),
+    ),
+    disclosure: EntityDisclosurePolicy.fromJson(
+      decodeJsonMap(record.disclosureJson),
+    ),
   );
 }
 
@@ -172,5 +178,23 @@ SimulationEvent eventFromRecord(WorldEventRecord record) {
     ),
     createdAt: record.createdAt,
     randomSeed: record.randomSeed,
+  );
+}
+
+KnowledgeFact knowledgeFromRecord(KnowledgeRecord record) {
+  return KnowledgeFact(
+    id: record.id,
+    projectId: record.projectId,
+    observerId: record.observerId,
+    factKey: record.factKey,
+    content: record.content,
+    confidence: record.confidence,
+    visibility: enumByName(
+      VisibilityLevel.values,
+      record.visibility,
+      VisibilityLevel.private,
+    ),
+    sourceEventId: record.sourceEventId,
+    discoveredAt: record.discoveredAt,
   );
 }

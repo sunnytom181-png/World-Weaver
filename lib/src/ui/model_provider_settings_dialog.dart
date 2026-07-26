@@ -10,6 +10,7 @@ import '../models/provider_catalog.dart';
 import '../models/provider_profile_deletion_service.dart';
 import '../models/provider_profile_secrets.dart';
 import '../models/provider_runtime.dart';
+import '../models/structured_reasoning.dart';
 import '../state/providers.dart';
 
 class ModelProviderSettingsDialog extends ConsumerWidget {
@@ -228,6 +229,12 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                                   final preset = ProviderCatalog.byId(
                                     profile.providerKind,
                                   );
+                                  final reasoningStrategy =
+                                      structuredReasoningStrategyFromSettings(
+                                        decodeProviderSettings(
+                                          profile.settingsJson,
+                                        ),
+                                      );
                                   return ListTile(
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 4,
@@ -240,6 +247,7 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                                     subtitle: Text(
                                       '${preset.name} · '
                                       '${profile.defaultModel.isEmpty ? appText(context, '尚未选择模型') : profile.defaultModel}\n'
+                                      '${appText(context, '生成策略')}：${appText(context, reasoningStrategy.label)} · '
                                       '${appText(context, profile.enabled ? '已启用' : '已停用')}',
                                     ),
                                     isThreeLine: true,
@@ -259,6 +267,12 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                                           tooltip: appText(context, '更多操作'),
                                           onSelected: (value) {
                                             switch (value) {
+                                              case 'reasoning':
+                                                chooseProviderReasoningStrategy(
+                                                  context,
+                                                  ref,
+                                                  profile,
+                                                );
                                               case 'test':
                                                 testModelProviderConnection(
                                                   context,
@@ -274,6 +288,16 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                                             }
                                           },
                                           itemBuilder: (context) => const [
+                                            PopupMenuItem(
+                                              value: 'reasoning',
+                                              child: ListTile(
+                                                contentPadding: EdgeInsets.zero,
+                                                leading: Icon(
+                                                  Icons.psychology_outlined,
+                                                ),
+                                                title: AppText('生成策略'),
+                                              ),
+                                            ),
                                             PopupMenuItem(
                                               value: 'test',
                                               child: ListTile(
@@ -355,6 +379,7 @@ Future<void> showAddModelProviderDialog(
   var obscure = true;
   var loadingModels = false;
   var discoveredModels = <String>[];
+  var reasoningStrategy = StructuredReasoningStrategy.automatic;
   String? keyHint;
   String? modelStatus;
   String? headerError;
@@ -588,6 +613,29 @@ Future<void> showAddModelProviderDialog(
                         helperText: appText(context, '读取不到列表时，可以手动填写。'),
                       ),
                     ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<StructuredReasoningStrategy>(
+                    initialValue: reasoningStrategy,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '结构化生成策略'),
+                      helperText: appText(
+                        context,
+                        reasoningStrategy.description,
+                      ),
+                    ),
+                    items: [
+                      for (final strategy in StructuredReasoningStrategy.values)
+                        DropdownMenuItem(
+                          value: strategy,
+                          child: AppText(strategy.label),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => reasoningStrategy = value);
+                      }
+                    },
+                  ),
                   if (preset.note.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     AppText(
@@ -644,6 +692,7 @@ Future<void> showAddModelProviderDialog(
   final savedModel = model.text.trim();
   final savedApiKey = apiKey.text.trim();
   final savedHeaders = customHeaders.text;
+  final savedReasoningStrategy = reasoningStrategy;
   if (accepted != true) return;
 
   final id = const Uuid().v4();
@@ -662,7 +711,10 @@ Future<void> showAddModelProviderDialog(
       );
     }
     final settings = settingsWithCustomHeaders(
-      settings: {'protocol': selectedPreset.protocol.name},
+      settings: settingsWithStructuredReasoningStrategy(
+        settings: {'protocol': selectedPreset.protocol.name},
+        strategy: savedReasoningStrategy,
+      ),
       references: storedHeaders,
     );
     await ref
@@ -684,6 +736,85 @@ Future<void> showAddModelProviderDialog(
     );
     rethrow;
   }
+}
+
+Future<void> chooseProviderReasoningStrategy(
+  BuildContext context,
+  WidgetRef ref,
+  ProviderProfileRecord profile,
+) async {
+  final currentSettings = decodeProviderSettings(profile.settingsJson);
+  var selected = structuredReasoningStrategyFromSettings(currentSettings);
+  final accepted = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: AppText('${profile.name} 的生成策略'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<StructuredReasoningStrategy>(
+                initialValue: selected,
+                decoration: InputDecoration(
+                  labelText: appText(context, '结构化生成策略'),
+                ),
+                items: [
+                  for (final strategy in StructuredReasoningStrategy.values)
+                    DropdownMenuItem(
+                      value: strategy,
+                      child: AppText(strategy.label),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => selected = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppText(
+                  selected.description,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const AppText('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const AppText('保存'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (accepted != true) return;
+  await ref
+      .read(databaseProvider)
+      .saveProviderProfile(
+        id: profile.id,
+        name: profile.name,
+        providerKind: profile.providerKind,
+        baseUrl: profile.baseUrl,
+        defaultModel: profile.defaultModel,
+        credentialAlias: profile.credentialAlias,
+        settings: settingsWithStructuredReasoningStrategy(
+          settings: currentSettings,
+          strategy: selected,
+        ),
+        enabled: profile.enabled,
+      );
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: AppText('生成策略已改为 ${selected.label}')));
 }
 
 Future<void> chooseProviderDefaultModel(

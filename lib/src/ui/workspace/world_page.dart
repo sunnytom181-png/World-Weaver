@@ -67,6 +67,14 @@ class _WorldPageState extends ConsumerState<WorldPage> {
               initialBrief: brief,
               contextDocumentId: selected?.id,
             ),
+            onCompleteBuild: () => _showAssistant(
+              context,
+              completeWorldBuild: true,
+              initialBrief:
+                  '请一键完善这个世界所需的核心资料：分篇补全世界背景，'
+                  '创建主要参演政权与关键角色，规划大阵营和下级派系，'
+                  '补充成员归属与有叙事作用的关系。所有内容必须沿用世界名称、创建简介和已有正式设定。',
+            ),
             onAttachments: () => showDialog<void>(
               context: context,
               builder: (context) =>
@@ -85,6 +93,14 @@ class _WorldPageState extends ConsumerState<WorldPage> {
           onAdd: () => _editDocument(context, null),
           onAssist: () =>
               _showAssistant(context, contextDocumentId: selected?.id),
+          onCompleteBuild: () => _showAssistant(
+            context,
+            completeWorldBuild: true,
+            initialBrief:
+                '请一键完善这个世界所需的核心资料：分篇补全世界背景，'
+                '创建主要参演政权与关键角色，规划大阵营和下级派系，'
+                '补充成员归属与有叙事作用的关系。所有内容必须沿用世界名称、创建简介和已有正式设定。',
+          ),
           onAttachments: () => showDialog<void>(
             context: context,
             builder: (context) =>
@@ -282,6 +298,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
     BuildContext context, {
     String initialBrief = '',
     String? contextDocumentId,
+    bool completeWorldBuild = false,
   }) {
     showDialog<void>(
       context: context,
@@ -289,6 +306,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
         projectId: widget.projectId,
         initialBrief: initialBrief,
         contextDocumentId: contextDocumentId,
+        completeWorldBuild: completeWorldBuild,
       ),
     );
   }
@@ -304,6 +322,7 @@ class _PremiumWorldStudio extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onAssist,
+    required this.onCompleteBuild,
     required this.onAttachments,
     required this.onRules,
     required this.tutorialAiTargetKey,
@@ -317,6 +336,7 @@ class _PremiumWorldStudio extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback? onEdit;
   final ValueChanged<String> onAssist;
+  final VoidCallback onCompleteBuild;
   final VoidCallback onAttachments;
   final VoidCallback onRules;
   final GlobalKey? tutorialAiTargetKey;
@@ -371,6 +391,14 @@ class _PremiumWorldStudio extends StatelessWidget {
                   icon: const Icon(Icons.more_horiz),
                 ),
                 const SizedBox(width: 4),
+                PressableScale(
+                  child: OutlinedButton.icon(
+                    onPressed: onCompleteBuild,
+                    icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
+                    label: const AppText('AI 一键完善资料'),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 KeyedSubtree(
                   key: tutorialAiTargetKey,
                   child: PressableScale(
@@ -746,7 +774,7 @@ class _WorldGettingStartedCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
       container: true,
-      label: '新手下一步。先编辑世界概览，再到实体页建立第一个行动者，最后从推演页开始场景或宏观回合。',
+      label: '新手下一步。先编辑世界概览，再到实体页建立第一个行动者，最后从推演页开始第一个回合。',
       child: ExcludeSemantics(
         child: Card(
           color: colors.secondaryContainer,
@@ -772,7 +800,7 @@ class _WorldGettingStartedCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       AppText(
                         '先编辑默认的“世界概览”，再到“实体”页建立人物、组织或国家；'
-                        '准备好后从“推演”页开始场景或宏观回合。',
+                        '准备好后从“推演”页开始第一个回合。',
                         style: TextStyle(color: colors.onSecondaryContainer),
                       ),
                     ],
@@ -791,6 +819,7 @@ class _PageHeader extends StatelessWidget {
   const _PageHeader({
     required this.onAdd,
     required this.onAssist,
+    required this.onCompleteBuild,
     required this.onAttachments,
     required this.onRules,
     required this.tutorialAiTargetKey,
@@ -798,6 +827,7 @@ class _PageHeader extends StatelessWidget {
 
   final VoidCallback onAdd;
   final VoidCallback onAssist;
+  final VoidCallback onCompleteBuild;
   final VoidCallback onAttachments;
   final VoidCallback onRules;
   final GlobalKey? tutorialAiTargetKey;
@@ -824,6 +854,11 @@ class _PageHeader extends StatelessWidget {
       ],
     );
     final actions = <Widget>[
+      OutlinedButton.icon(
+        onPressed: onCompleteBuild,
+        icon: const Icon(Icons.auto_fix_high_outlined),
+        label: const AppText('AI 一键完善资料'),
+      ),
       KeyedSubtree(
         key: tutorialAiTargetKey,
         child: FilledButton.tonalIcon(

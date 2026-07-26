@@ -156,6 +156,8 @@ void main() {
           },
         ),
         publicNarratives: {nationAction.id: '国家宣布采取经济措施。'},
+        adjudicationNotes: {nationAction.id: '施压成立，但会提高双方下一轮谈判成本。'},
+        adjudicationSummary: '双方的经济对抗公开升级，秘密反制仍在继续。',
         randomSeed: 10,
       );
 
@@ -182,6 +184,11 @@ void main() {
       expect(history.single.publicNarrative, '国家宣布采取经济措施。');
       expect((payload['actions'] as List<Object?>), hasLength(2));
       expect((payload['conflicts'] as List<Object?>), hasLength(1));
+      expect(payload['adjudicationSummary'], '双方的经济对抗公开升级，秘密反制仍在继续。');
+      final savedNationAction = (payload['actions'] as List<Object?>)
+          .whereType<Map<Object?, Object?>>()
+          .singleWhere((action) => action['actionId'] == nationAction.id);
+      expect(savedNationAction['adjudicationNarrative'], '施压成立，但会提高双方下一轮谈判成本。');
       expect(savedNation.values['treasury'], 95);
       expect(savedOrganization.values['treasury'], 45);
       expect(run.status, SimulationRunStatus.completed);

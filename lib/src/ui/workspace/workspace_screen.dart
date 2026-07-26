@@ -14,6 +14,7 @@ import 'factions_page.dart';
 import 'immersive_page.dart';
 import 'simple_start_page.dart';
 import 'simulation_page.dart';
+import 'social_page.dart';
 import 'timeline_page.dart';
 import 'world_page.dart';
 import 'workspace_mode.dart';
@@ -66,6 +67,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     ),
     _Destination('阵营', '阵营与派系', Icons.groups_outlined, Icons.groups),
     _Destination('推演', '推演', Icons.play_circle_outline, Icons.play_circle),
+    _Destination('通讯', '场外通讯', Icons.forum_outlined, Icons.forum),
     _Destination('时间线', '时间线', Icons.timeline_outlined, Icons.timeline),
     _Destination('控制', '控制', Icons.tune_outlined, Icons.tune),
   ];
@@ -128,9 +130,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     ),
     WorkspaceTourStep(
       eyebrow: '推演',
-      title: '从这里创建场景或推进回合',
-      body: '人物场景适合谈判、调查和角色扮演；宏观回合适合战争、外交和长期变化。需要你裁定时，推演会停下来。',
-      hint: '第一次可以建一个两人场景，只运行一到三个步骤。',
+      title: '从这里推进一个回合',
+      body: '每回合先收集参演者行动，再由你审核、补充主持判词并统一结算。需要商讨的交易或谈判会先等待另一方回复。',
+      hint: '第一次可让每名 AI 先提交一项行动，熟悉流程后再增加到三至五项。',
       pageIndex: 3,
       targetKey: _simulationPageTourKey,
     ),
@@ -139,7 +141,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       title: '发生过的事按顺序记在这里',
       body: '已提交的行动、裁定和控制变化都会留下记录。你可以搜索历史，也可以从某个节点创建另一条分支。',
       hint: '草稿不算历史，提交后的事件才会改变世界。',
-      pageIndex: 4,
+      pageIndex: 5,
       targetKey: _timelinePageTourKey,
     ),
     WorkspaceTourStep(
@@ -147,7 +149,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       title: '在这里分配人类或 AI 控制',
       body: '这里能细调每个行动者使用的模型、目标和扮演方式，也能设置预算、主持权和备用模型。',
       hint: '以后忘了怎么操作，可以从“帮助与学习”重新打开本教程。',
-      pageIndex: 5,
+      pageIndex: 6,
       targetKey: _controlPageTourKey,
     ),
   ];
@@ -179,8 +181,8 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     ),
     WorkspaceTourStep(
       eyebrow: '开始文游',
-      title: '创建第一场人物场景',
-      body: '选择参与者，写清场景目标，再推进一到三个步骤。遇到需要判断的结果时，软件会停下来让你确认。',
+      title: '开始第一个回合',
+      body: '让参演者提交行动，逐项审核后请 AI 起草判词，再由你确认结算。中途离开时，行动和裁定草稿都会保留。',
       hint: '想管理阵营、时间线或模型席位时，随时切到完整模式。',
       pageIndex: 3,
       targetKey: _simulationPageTourKey,
@@ -211,6 +213,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               Icons.theater_comedy_outlined,
               Icons.theater_comedy,
             ),
+            _Destination('通讯', '场外通讯', Icons.forum_outlined, Icons.forum),
           ]
         : workspaceMode == WorkspaceMode.simple
         ? _simpleDestinations
@@ -220,6 +223,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             ImmersivePage(
               projectId: widget.projectId,
               entityId: immersiveEntityId,
+            ),
+            SocialPage(
+              projectId: widget.projectId,
+              viewerId: immersiveEntityId,
             ),
           ]
         : workspaceMode == WorkspaceMode.simple
@@ -277,6 +284,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               key: _simulationPageTourKey,
               child: SimulationPage(projectId: widget.projectId),
             ),
+            SocialPage(projectId: widget.projectId),
             KeyedSubtree(
               key: _timelinePageTourKey,
               child: TimelinePage(projectId: widget.projectId),

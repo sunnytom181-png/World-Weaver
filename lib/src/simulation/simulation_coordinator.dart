@@ -351,6 +351,8 @@ class SimulationCoordinator {
     required String runId,
     StrategicTurnAdjudication adjudication = const StrategicTurnAdjudication(),
     Map<String, String> publicNarratives = const {},
+    Map<String, String> adjudicationNotes = const {},
+    String adjudicationSummary = '',
     int? randomSeed,
   }) async {
     final context = await _loadStrategicTurn(runId);
@@ -440,6 +442,8 @@ class SimulationCoordinator {
           'visibility': action.visibility.name,
           'status': 'rejected',
           'publicNarrative': '',
+          if (adjudicationNotes[action.id]?.trim().isNotEmpty == true)
+            'adjudicationNarrative': adjudicationNotes[action.id]!.trim(),
           'ruleEvaluations': const <Object?>[],
         });
         perceptionDeltas[action.actorId] = {
@@ -549,6 +553,8 @@ class SimulationCoordinator {
         'visibility': action.visibility.name,
         'status': 'committed',
         'publicNarrative': publicNarrative,
+        if (adjudicationNotes[action.id]?.trim().isNotEmpty == true)
+          'adjudicationNarrative': adjudicationNotes[action.id]!.trim(),
         'ruleEvaluations': audits,
       });
       perceptionDeltas[action.actorId] = {
@@ -635,6 +641,8 @@ class SimulationCoordinator {
         'timeUnit': run.timeUnit,
         'actions': actionSummaries,
         'conflicts': conflictPayloads,
+        if (adjudicationSummary.trim().isNotEmpty)
+          'adjudicationSummary': adjudicationSummary.trim(),
         if (lifecycleRules.evaluations.isNotEmpty)
           'lifecycleRuleEvaluations': lifecycleRules.evaluations,
         if (lifecycleRules.pendingRuleIds.isNotEmpty)
@@ -751,9 +759,42 @@ class SimulationCoordinator {
     var currentRelations = context.relations;
     final ruleAdjudications = <StrategicRuleAdjudication>[];
     final validationIssues = <String, String>{};
+    final interactions = await database.loadInteractions(
+      projectId: context.run.projectId,
+      branchId: context.run.branchId,
+    );
+    final interactionByActionId = {
+      for (final interaction in interactions)
+        if (interaction.sourceActionId != null)
+          interaction.sourceActionId!: interaction,
+    };
     var ruleSeedOffset = 0;
 
     for (final action in context.actions) {
+      if (_requiresCounterpartyDecision(action)) {
+        final interaction = interactionByActionId[action.id];
+        if (interaction == null) {
+          validationIssues[action.id] = '该行动需要对方明确回复；请先在“场外通讯 → 正式协商”发起提案';
+          ruleSeedOffset += context.rules.length;
+          continue;
+        }
+        final status = enumByName(
+          InteractionStatus.values,
+          interaction.status,
+          InteractionStatus.awaitingResponse,
+        );
+        if (status != InteractionStatus.accepted &&
+            status != InteractionStatus.resolved) {
+          validationIssues[action.id] = switch (status) {
+            InteractionStatus.rejected => '对方已经拒绝该提案',
+            InteractionStatus.countered => '对方提出了还价；需要接受新条件或重新提交行动',
+            InteractionStatus.expired => '该协商已经过期',
+            _ => '仍在等待对方回复，不能默认视为成功',
+          };
+          ruleSeedOffset += context.rules.length;
+          continue;
+        }
+      }
       final actor =
           currentActors[action.actorId] ??
           await _loadActor(context.run.projectId, action.actorId);
@@ -807,6 +848,31 @@ class SimulationCoordinator {
       ruleAdjudications: ruleAdjudications,
       validationIssues: validationIssues,
     );
+  }
+
+  bool _requiresCounterpartyDecision(ActionProposal action) {
+    if (action.targetIds.isEmpty) return false;
+    final text = '${action.actionType} ${action.intent}'.toLowerCase();
+    return [
+      '交易',
+      '贸易',
+      '购买',
+      '出售',
+      '谈判',
+      '协商',
+      '交涉',
+      '结盟',
+      '同盟',
+      '联盟',
+      '支援',
+      '援助',
+      '邀请',
+      'trade',
+      'negotiat',
+      'alliance',
+      'support',
+      'invitation',
+    ].any(text.contains);
   }
 
   Future<String> closeScene({

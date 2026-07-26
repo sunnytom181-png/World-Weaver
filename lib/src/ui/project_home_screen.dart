@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../localization/app_locale.dart';
+import '../domain/models.dart';
 import '../state/providers.dart';
 import 'model_provider_settings_dialog.dart';
 import 'project_transfer.dart';
@@ -116,6 +117,8 @@ class ProjectHomeScreen extends ConsumerWidget {
     final descriptionController = TextEditingController();
     final formKey = GlobalKey<FormState>();
     var workspaceMode = WorkspaceMode.simple;
+    var gameType = GameType.strategy;
+    var narrativeDensity = NarrativeDensity.concise;
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -150,6 +153,72 @@ class ProjectHomeScreen extends ConsumerWidget {
                     decoration: InputDecoration(
                       labelText: appText(context, '一句话构想（可留空）'),
                       hintText: appText(context, '先写最重要的一点，细节可以以后再补。'),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const AppText(
+                    '选择文游类型',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<GameType>(
+                    segments: const [
+                      ButtonSegment(
+                        value: GameType.strategy,
+                        icon: Icon(Icons.account_balance_outlined),
+                        label: AppText('国策本'),
+                      ),
+                      ButtonSegment(
+                        value: GameType.character,
+                        icon: Icon(Icons.person_outline),
+                        label: AppText('个人本'),
+                      ),
+                    ],
+                    selected: {gameType},
+                    onSelectionChanged: (selection) {
+                      setDialogState(() => gameType = selection.first);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  AppText(
+                    gameType == GameType.strategy
+                        ? '以国家、政权和大型组织为主要参演者，人物通常作为领袖或 NPC。'
+                        : '以人物角色为主要参演者，国家和大型势力通常作为世界背景力量。',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const AppText(
+                    'AI 文本长度',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<NarrativeDensity>(
+                    segments: const [
+                      ButtonSegment(
+                        value: NarrativeDensity.concise,
+                        icon: Icon(Icons.short_text),
+                        label: AppText('精简'),
+                      ),
+                      ButtonSegment(
+                        value: NarrativeDensity.immersive,
+                        icon: Icon(Icons.auto_stories_outlined),
+                        label: AppText('沉浸'),
+                      ),
+                    ],
+                    selected: {narrativeDensity},
+                    onSelectionChanged: (selection) {
+                      setDialogState(() => narrativeDensity = selection.first);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  AppText(
+                    narrativeDensity == NarrativeDensity.immersive
+                        ? '行动约 1000–1400 字，判词约 1200–1800 字；重点资料约 5000–8000 字，等待更久且更耗 Token。'
+                        : '行动和判词保持短小，适合快速推演和节省 Token。',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -218,6 +287,8 @@ class ProjectHomeScreen extends ConsumerWidget {
           description: description,
           workspaceMode: workspaceMode.name,
           contentLanguage: AppLocaleScope.of(context).language.code,
+          gameType: gameType,
+          narrativeDensity: narrativeDensity,
         );
     if (context.mounted) context.go('/world/$projectId?tutorial=1');
   }

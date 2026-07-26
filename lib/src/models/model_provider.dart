@@ -2,6 +2,8 @@ import 'dart:convert';
 
 enum ModelRole { user, assistant }
 
+enum ModelReasoningMode { automatic, enabled, disabled }
+
 enum ProviderProtocol {
   openAiResponses,
   openAiCompatible,
@@ -44,6 +46,7 @@ class ModelRequest {
     this.temperature = 0.8,
     this.maxOutputTokens = 1200,
     this.responseSchema,
+    this.reasoningMode = ModelReasoningMode.automatic,
   });
 
   final String requestId;
@@ -53,6 +56,7 @@ class ModelRequest {
   final double temperature;
   final int maxOutputTokens;
   final Map<String, Object?>? responseSchema;
+  final ModelReasoningMode reasoningMode;
 }
 
 class ModelUsage {
@@ -82,12 +86,14 @@ class ModelUsage {
 class ModelDelta {
   const ModelDelta({
     this.text = '',
+    this.reasoningText = '',
     this.done = false,
     this.usage,
     this.finishReason,
   });
 
   final String text;
+  final String reasoningText;
   final bool done;
   final ModelUsage? usage;
   final String? finishReason;
