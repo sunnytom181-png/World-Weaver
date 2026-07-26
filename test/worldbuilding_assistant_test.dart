@@ -71,6 +71,7 @@ void main() {
       expect(adapter.requests, hasLength(1));
       final request = adapter.requests.single;
       expect(request.systemPrompt, contains('不得另起一个无关世界'));
+      expect(request.systemPrompt, contains('所有面向用户的输出字段都使用简体中文'));
       expect(request.messages.single.content, contains('世界名称：冷战热斗'));
       expect(request.messages.single.content, contains('创建简介：$creationBrief'));
       expect(request.messages.single.content, contains('用户未补充，请直接根据基础锚点扩写'));

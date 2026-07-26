@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -43,12 +45,12 @@ class RuleStudioDialog extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        AppText(
                           '规则工作室',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        const Text('组合条件、公式与随机裁定都先预览，再进入正式推演。'),
+                        const AppText('组合条件、公式与随机裁定都先预览，再进入正式推演。'),
                       ],
                     ),
                   ),
@@ -56,11 +58,11 @@ class RuleStudioDialog extends ConsumerWidget {
                     onPressed: () =>
                         _openEditor(context, relations, entityNames),
                     icon: const Icon(Icons.add),
-                    label: const Text('新建规则'),
+                    label: const AppText('新建规则'),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: appText(context, '关闭'),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
@@ -72,7 +74,7 @@ class RuleStudioDialog extends ConsumerWidget {
                   data: (items) {
                     if (items.isEmpty) {
                       return const Card(
-                        child: Center(child: Text('还没有规则。创建后可先用实体状态进行模拟。')),
+                        child: Center(child: AppText('还没有规则。创建后可先用实体状态进行模拟。')),
                       );
                     }
                     return ListView.separated(
@@ -108,7 +110,7 @@ class RuleStudioDialog extends ConsumerWidget {
                                         Row(
                                           children: [
                                             Flexible(
-                                              child: Text(
+                                              child: AppText(
                                                 rule.name,
                                                 style: const TextStyle(
                                                   fontWeight: FontWeight.w700,
@@ -119,14 +121,14 @@ class RuleStudioDialog extends ConsumerWidget {
                                             Chip(
                                               visualDensity:
                                                   VisualDensity.compact,
-                                              label: Text(
+                                              label: AppText(
                                                 rule.enabled ? '启用' : '停用',
                                               ),
                                             ),
                                           ],
                                         ),
                                         const SizedBox(height: 4),
-                                        Text(
+                                        AppText(
                                           '${_triggerLabel(rule.trigger)} · '
                                           '${_resolverLabel(rule.resolver)} · '
                                           '${rule.conditionMode == RuleConditionMode.all ? '全部满足' : '任一满足'} · '
@@ -135,7 +137,7 @@ class RuleStudioDialog extends ConsumerWidget {
                                         ),
                                         if (rule.description.isNotEmpty) ...[
                                           const SizedBox(height: 3),
-                                          Text(
+                                          AppText(
                                             rule.description,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -175,7 +177,7 @@ class RuleStudioDialog extends ConsumerWidget {
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (error, stackTrace) =>
-                      Center(child: Text(error.toString())),
+                      Center(child: AppText(error.toString())),
                 ),
               ),
             ],
@@ -307,7 +309,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_editing ? '编辑规则' : '新建规则'),
+      title: AppText(_editing ? '编辑规则' : '新建规则'),
       content: SizedBox(
         width: 860,
         height: 650,
@@ -318,12 +320,14 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
               TextField(
                 controller: _name,
                 autofocus: !_editing,
-                decoration: const InputDecoration(labelText: '规则名称'),
+                decoration: InputDecoration(
+                  labelText: appText(context, '规则名称'),
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _description,
-                decoration: const InputDecoration(labelText: '说明'),
+                decoration: InputDecoration(labelText: appText(context, '说明')),
               ),
               const SizedBox(height: 10),
               Row(
@@ -331,12 +335,14 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   Expanded(
                     child: DropdownButtonFormField<RuleTrigger>(
                       initialValue: _trigger,
-                      decoration: const InputDecoration(labelText: '触发时机'),
+                      decoration: InputDecoration(
+                        labelText: appText(context, '触发时机'),
+                      ),
                       items: RuleTrigger.values
                           .map(
                             (value) => DropdownMenuItem(
                               value: value,
-                              child: Text(_triggerLabel(value)),
+                              child: AppText(_triggerLabel(value)),
                             ),
                           )
                           .toList(growable: false),
@@ -351,12 +357,14 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   Expanded(
                     child: DropdownButtonFormField<RuleResolver>(
                       initialValue: _resolver,
-                      decoration: const InputDecoration(labelText: '裁定方式'),
+                      decoration: InputDecoration(
+                        labelText: appText(context, '裁定方式'),
+                      ),
                       items: RuleResolver.values
                           .map(
                             (value) => DropdownMenuItem(
                               value: value,
-                              child: Text(_resolverLabel(value)),
+                              child: AppText(_resolverLabel(value)),
                             ),
                           )
                           .toList(growable: false),
@@ -371,7 +379,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
               ),
               if (_trigger != RuleTrigger.actionSubmitted) ...[
                 const SizedBox(height: 8),
-                const Text(
+                const AppText(
                   '生命周期触发器会自动执行固定、公式或随机规则；'
                   '需要 AI 建议或人类裁定的规则请使用“提交行动”。',
                 ),
@@ -380,16 +388,19 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: _formula,
-                  decoration: const InputDecoration(
-                    labelText: '裁定公式',
+                  decoration: InputDecoration(
+                    labelText: appText(context, '裁定公式'),
                     hintText: 'treasury / 2 + stability >= 100',
-                    helperText: '支持 + - * / %、比较、&&、||、!、括号及 min/max/abs/clamp',
+                    helperText: appText(
+                      context,
+                      '支持 + - * / %、比较、&&、||、!、括号及 min/max/abs/clamp',
+                    ),
                   ),
                 ),
               ],
               if (_resolver == RuleResolver.weightedRandom) ...[
                 const SizedBox(height: 10),
-                Text('成功概率 ${(_successWeight * 100).toStringAsFixed(0)}%'),
+                AppText('成功概率 ${(_successWeight * 100).toStringAsFixed(0)}%'),
                 Slider(
                   value: _successWeight,
                   divisions: 20,
@@ -400,7 +411,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  const Text(
+                  const AppText(
                     '条件',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -409,11 +420,11 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                     segments: const [
                       ButtonSegment(
                         value: RuleConditionMode.all,
-                        label: Text('全部满足'),
+                        label: AppText('全部满足'),
                       ),
                       ButtonSegment(
                         value: RuleConditionMode.any,
-                        label: Text('任一满足'),
+                        label: AppText('任一满足'),
                       ),
                     ],
                     selected: {_conditionMode},
@@ -425,7 +436,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   TextButton.icon(
                     onPressed: _addCondition,
                     icon: const Icon(Icons.add),
-                    label: const Text('添加条件'),
+                    label: const AppText('添加条件'),
                   ),
                 ],
               ),
@@ -440,7 +451,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  const Text(
+                  const AppText(
                     '成功后的效果',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -448,7 +459,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   TextButton.icon(
                     onPressed: _addEffect,
                     icon: const Icon(Icons.add),
-                    label: const Text('添加效果'),
+                    label: const AppText('添加效果'),
                   ),
                 ],
               ),
@@ -463,8 +474,8 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _enabled,
-                title: const Text('启用规则'),
-                subtitle: const Text('停用的规则不会参与正式推演'),
+                title: const AppText('启用规则'),
+                subtitle: const AppText('停用的规则不会参与正式推演'),
                 onChanged: (value) => setState(() => _enabled = value),
               ),
             ],
@@ -476,15 +487,15 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
           TextButton.icon(
             onPressed: _saving ? null : _delete,
             icon: const Icon(Icons.delete_outline),
-            label: const Text('删除'),
+            label: const AppText('删除'),
           ),
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: const AppText('取消'),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? '保存中…' : '保存规则'),
+          child: AppText(_saving ? '保存中…' : '保存规则'),
         ),
       ],
     );
@@ -509,7 +520,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   child: TextField(
                     controller: draft.path,
                     decoration: InputDecoration(
-                      labelText: '字段路径',
+                      labelText: appText(context, '字段路径'),
                       hintText: draft.relationId == null
                           ? 'treasury 或 tags.crisis'
                           : 'trust 或 influence',
@@ -520,12 +531,14 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                 Expanded(
                   child: DropdownButtonFormField<RuleOperator>(
                     initialValue: draft.operator,
-                    decoration: const InputDecoration(labelText: '比较'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '比较'),
+                    ),
                     items: RuleOperator.values
                         .map(
                           (value) => DropdownMenuItem(
                             value: value,
-                            child: Text(_operatorLabel(value)),
+                            child: AppText(_operatorLabel(value)),
                           ),
                         )
                         .toList(growable: false),
@@ -541,11 +554,13 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   child: TextField(
                     controller: draft.expected,
                     enabled: draft.operator != RuleOperator.exists,
-                    decoration: const InputDecoration(labelText: '期望值'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '期望值'),
+                    ),
                   ),
                 ),
                 IconButton(
-                  tooltip: '移除条件',
+                  tooltip: appText(context, '移除条件'),
                   onPressed: () {
                     setState(() => _conditions.removeAt(index).dispose());
                   },
@@ -598,12 +613,14 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                 Expanded(
                   child: DropdownButtonFormField<RuleEffectOperator>(
                     initialValue: draft.operator,
-                    decoration: const InputDecoration(labelText: '操作'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '操作'),
+                    ),
                     items: operators
                         .map(
                           (value) => DropdownMenuItem(
                             value: value,
-                            child: Text(_effectLabel(value)),
+                            child: AppText(_effectLabel(value)),
                           ),
                         )
                         .toList(growable: false),
@@ -626,7 +643,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
                   ),
                 ),
                 IconButton(
-                  tooltip: '移除效果',
+                  tooltip: appText(context, '移除效果'),
                   onPressed: () {
                     setState(() => _effects.removeAt(index).dispose());
                   },
@@ -639,8 +656,8 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
               children: [
                 SegmentedButton<bool>(
                   segments: const [
-                    ButtonSegment(value: false, label: Text('固定值')),
-                    ButtonSegment(value: true, label: Text('公式')),
+                    ButtonSegment(value: false, label: AppText('固定值')),
+                    ButtonSegment(value: true, label: AppText('公式')),
                   ],
                   selected: {draft.useFormula},
                   onSelectionChanged: (value) {
@@ -679,11 +696,11 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
       initialValue: relationId ?? entityTarget,
       decoration: InputDecoration(labelText: label),
       items: [
-        const DropdownMenuItem(value: entityTarget, child: Text('当前行动实体')),
+        const DropdownMenuItem(value: entityTarget, child: AppText('当前行动实体')),
         for (final relation in widget.relations)
           DropdownMenuItem(
             value: relation.id,
-            child: Text(
+            child: AppText(
               '${relation.type} · '
               '${widget.entityNames[relation.sourceId] ?? relation.sourceId} → '
               '${widget.entityNames[relation.targetId] ?? relation.targetId}',
@@ -802,16 +819,16 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除规则？'),
-        content: Text('“${widget.initialRule!.name}”将从当前分支删除，并留下可回放事件。'),
+        title: const AppText('删除规则？'),
+        content: AppText('“${widget.initialRule!.name}”将从当前分支删除，并留下可回放事件。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: const AppText('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: const AppText('删除'),
           ),
         ],
       ),
@@ -837,7 +854,7 @@ class _RuleEditorDialogState extends ConsumerState<RuleEditorDialog> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(SnackBar(content: AppText(message)));
   }
 }
 
@@ -882,7 +899,7 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
   Widget build(BuildContext context) {
     final entity = widget.entities.firstWhere((item) => item.id == _entityId);
     return AlertDialog(
-      title: Text('模拟 · ${widget.rule.name}'),
+      title: AppText('模拟 · ${widget.rule.name}'),
       content: SizedBox(
         width: 760,
         height: 590,
@@ -893,12 +910,14 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _entityId,
-                    decoration: const InputDecoration(labelText: '测试实体'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '测试实体'),
+                    ),
                     items: widget.entities
                         .map(
                           (item) => DropdownMenuItem(
                             value: item.id,
-                            child: Text(item.name),
+                            child: AppText(item.name),
                           ),
                         )
                         .toList(growable: false),
@@ -915,7 +934,9 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
                   child: TextField(
                     controller: _seed,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '随机种子'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '随机种子'),
+                    ),
                     onChanged: (value) => _simulate(),
                   ),
                 ),
@@ -929,7 +950,7 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
                         color: Theme.of(context).colorScheme.errorContainer,
                         child: Padding(
                           padding: const EdgeInsets.all(16),
-                          child: Text(_error!),
+                          child: AppText(_error!),
                         ),
                       )
                     : Column(
@@ -958,28 +979,28 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
                               ),
                               if (_resolution?.probability != null)
                                 Chip(
-                                  label: Text(
+                                  label: AppText(
                                     '概率 ${(_resolution!.probability! * 100).toStringAsFixed(1)}%',
                                   ),
                                 ),
                               if (_resolution?.roll != null)
                                 Chip(
-                                  label: Text(
+                                  label: AppText(
                                     '掷值 ${(_resolution!.roll! * 100).toStringAsFixed(1)}%',
                                   ),
                                 ),
                               if (_resolution?.formulaResult != null)
                                 Chip(
-                                  label: Text(
+                                  label: AppText(
                                     '公式结果 ${_resolution!.formulaResult}',
                                   ),
                                 ),
                             ],
                           ),
                           const SizedBox(height: 10),
-                          Text(_resolution?.explanation ?? ''),
+                          AppText(_resolution?.explanation ?? ''),
                           const SizedBox(height: 16),
-                          Text(
+                          AppText(
                             '状态对比 · ${entity.name}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
@@ -1031,7 +1052,7 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          const Text('模拟不会写入数据库，也不会生成正式事件。'),
+                          const AppText('模拟不会写入数据库，也不会生成正式事件。'),
                         ],
                       ),
               ),
@@ -1042,7 +1063,7 @@ class _RuleSimulationDialogState extends State<RuleSimulationDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: const AppText('关闭'),
         ),
       ],
     );
@@ -1156,7 +1177,7 @@ class _EmptyRuleSection extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(message),
+      child: AppText(message),
     );
   }
 }
@@ -1179,7 +1200,7 @@ class _ResultChip extends StatelessWidget {
         positive ? Icons.check_circle_outline : Icons.cancel_outlined,
         size: 18,
       ),
-      label: Text('$label：$value'),
+      label: AppText('$label：$value'),
     );
   }
 }
@@ -1202,7 +1223,7 @@ class _JsonPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          AppText(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           SelectableText(
             encoder.convert(value),

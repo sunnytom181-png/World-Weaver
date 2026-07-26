@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter/services.dart';
 
 import 'motion.dart';
@@ -235,7 +237,7 @@ class _CoachCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            AppText(
                               step.eyebrow,
                               style: Theme.of(context).textTheme.labelLarge
                                   ?.copyWith(
@@ -244,7 +246,7 @@ class _CoachCard extends StatelessWidget {
                                   ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            AppText(
                               step.title,
                               style: Theme.of(context).textTheme.headlineSmall,
                             ),
@@ -252,14 +254,14 @@ class _CoachCard extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: '退出教程',
+                        tooltip: appText(context, '退出教程'),
                         onPressed: onExit,
                         icon: const Icon(Icons.close),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(
+                  AppText(
                     step.body,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -282,7 +284,7 @@ class _CoachCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 9),
                         Expanded(
-                          child: Text(
+                          child: AppText(
                             step.hint,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: colors.onSecondaryContainer),
@@ -312,7 +314,7 @@ class _CoachCard extends StatelessWidget {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    AppText(
                       '${stepIndex + 1} / $stepCount',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: colors.onSurfaceVariant,
@@ -321,7 +323,7 @@ class _CoachCard extends StatelessWidget {
                     if (onPrevious != null)
                       TextButton(
                         onPressed: onPrevious,
-                        child: const Text('上一步'),
+                        child: const AppText('上一步'),
                       ),
                     PressableScale(
                       child: FilledButton.icon(
@@ -330,7 +332,7 @@ class _CoachCard extends StatelessWidget {
                           isLast ? Icons.check : Icons.arrow_forward,
                           size: 18,
                         ),
-                        label: Text(isLast ? '完成教程' : '下一步'),
+                        label: AppText(isLast ? '完成教程' : '下一步'),
                       ),
                     ),
                   ],

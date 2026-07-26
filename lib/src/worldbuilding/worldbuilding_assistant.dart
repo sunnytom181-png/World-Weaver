@@ -523,6 +523,12 @@ class WorldbuildingAssistant {
               '可以建议少量支撑背景的政权或角色，并在 relations 中给出有叙事作用的有向关系。'
               '关系端点必须精确使用当前已有实体或本次 entities 中的名称；避免重复现有同类关系。'
         : '用户选择不让 AI 规划关系图；relations 必须返回空数组。';
+    final projectSettings = decodeJsonMap(project.settingsJson);
+    final responseLanguageInstruction =
+        projectSettings['contentLanguage'] == 'en'
+        ? 'Use English for every user-facing field in the response. '
+              'Preserve proper nouns and quoted grounding excerpts exactly.'
+        : '所有面向用户的输出字段都使用简体中文；专有名词和 grounding 原文摘录保持原样。';
     final normalizedBrief = brief.trim();
     final creationBrief = project.description.trim();
     final focusDocumentContext = focusDocument == null
@@ -550,7 +556,8 @@ class WorldbuildingAssistant {
           '原文摘录一段（未指定或正文为空时返回空字符串）；retainedPremises 列出本次确实'
           '沿用的前提。'
           '${focus.promptInstruction}'
-          '$relationInstruction',
+          '$relationInstruction\n'
+          '$responseLanguageInstruction',
       messages: [
         ModelMessage(
           role: ModelRole.user,

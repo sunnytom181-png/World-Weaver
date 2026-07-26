@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -64,7 +66,7 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_editing ? '编辑关系' : '新建关系'),
+      title: AppText(_editing ? '编辑关系' : '新建关系'),
       content: SizedBox(
         width: 680,
         height: 500,
@@ -87,9 +89,9 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
                   child: TextField(
                     controller: _type,
                     autofocus: !_editing,
-                    decoration: const InputDecoration(
-                      labelText: '关系类型',
-                      hintText: '盟友、从属、敌对、亲属……',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '关系类型'),
+                      hintText: appText(context, '盟友、从属、敌对、亲属……'),
                     ),
                   ),
                 ),
@@ -97,12 +99,14 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
                 Expanded(
                   child: DropdownButtonFormField<VisibilityLevel>(
                     initialValue: _visibility,
-                    decoration: const InputDecoration(labelText: '可见性'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '可见性'),
+                    ),
                     items: VisibilityLevel.values
                         .map(
                           (value) => DropdownMenuItem(
                             value: value,
-                            child: Text(_visibilityLabel(value)),
+                            child: AppText(_visibilityLabel(value)),
                           ),
                         )
                         .toList(growable: false),
@@ -118,7 +122,7 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
             const SizedBox(height: 18),
             Row(
               children: [
-                const Text(
+                const AppText(
                   '关系属性',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
@@ -135,14 +139,14 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
                     });
                   },
                   icon: const Icon(Icons.add),
-                  label: const Text('添加属性'),
+                  label: const AppText('添加属性'),
                 ),
               ],
             ),
             const SizedBox(height: 6),
             Expanded(
               child: _properties.isEmpty
-                  ? const Center(child: Text('可选：添加信任度、距离、强度等属性'))
+                  ? const Center(child: AppText('可选：添加信任度、距离、强度等属性'))
                   : ListView.separated(
                       itemCount: _properties.length,
                       separatorBuilder: (context, index) =>
@@ -154,8 +158,8 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
                             Expanded(
                               child: TextField(
                                 controller: property.keyController,
-                                decoration: const InputDecoration(
-                                  labelText: '属性键',
+                                decoration: InputDecoration(
+                                  labelText: appText(context, '属性键'),
                                 ),
                               ),
                             ),
@@ -163,14 +167,17 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
                             Expanded(
                               child: TextField(
                                 controller: property.valueController,
-                                decoration: const InputDecoration(
-                                  labelText: '值',
-                                  helperText: '自动识别数字和 true/false',
+                                decoration: InputDecoration(
+                                  labelText: appText(context, '值'),
+                                  helperText: appText(
+                                    context,
+                                    '自动识别数字和 true/false',
+                                  ),
                                 ),
                               ),
                             ),
                             IconButton(
-                              tooltip: '移除属性',
+                              tooltip: appText(context, '移除属性'),
                               onPressed: () {
                                 setState(() {
                                   _properties.removeAt(index).dispose();
@@ -191,15 +198,15 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
           TextButton.icon(
             onPressed: _saving ? null : _delete,
             icon: const Icon(Icons.delete_outline),
-            label: const Text('删除'),
+            label: const AppText('删除'),
           ),
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: const AppText('取消'),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? '保存中…' : '保存关系'),
+          child: AppText(_saving ? '保存中…' : '保存关系'),
         ),
       ],
     );
@@ -214,7 +221,7 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
           .map(
             (entity) => DropdownMenuItem(
               value: entity.id,
-              child: Text(entity.name, overflow: TextOverflow.ellipsis),
+              child: AppText(entity.name, overflow: TextOverflow.ellipsis),
             ),
           )
           .toList(growable: false),
@@ -279,16 +286,16 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除关系？'),
-        content: Text('“${widget.initialRelation!.type}”将从当前分支删除，并留下可回放事件。'),
+        title: const AppText('删除关系？'),
+        content: AppText('“${widget.initialRelation!.type}”将从当前分支删除，并留下可回放事件。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: const AppText('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: const AppText('删除'),
           ),
         ],
       ),
@@ -314,7 +321,7 @@ class _RelationEditorDialogState extends ConsumerState<RelationEditorDialog> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(SnackBar(content: AppText(message)));
   }
 }
 

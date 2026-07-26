@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
@@ -106,12 +108,12 @@ class SimulationPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       '推演桌',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 4),
-                    const Text('行动先成为提案；场景逐步裁定，宏观命令统一结算。'),
+                    const AppText('行动先成为提案；场景逐步裁定，宏观命令统一结算。'),
                   ],
                 ),
               ),
@@ -123,7 +125,7 @@ class SimulationPage extends ConsumerWidget {
               ),
               Chip(
                 avatar: const Icon(Icons.schedule_outlined, size: 18),
-                label: Text(
+                label: AppText(
                   activeRun?.scale == SimulationScale.scene
                       ? '场景锚点：第 ${activeRun!.anchorTimeStep} ${worldClock.unit}'
                       : '世界时间：${worldClock.label}',
@@ -133,7 +135,7 @@ class SimulationPage extends ConsumerWidget {
                 onPressed: () =>
                     _showMemorySummaries(context, ref, project.currentBranchId),
                 icon: const Icon(Icons.history_edu_outlined),
-                label: const Text('长期记忆'),
+                label: const AppText('长期记忆'),
               ),
               if (activeRun == null)
                 FilledButton.tonalIcon(
@@ -147,7 +149,7 @@ class SimulationPage extends ConsumerWidget {
                           selectedScale,
                         ),
                   icon: const Icon(Icons.add_circle_outline),
-                  label: Text(
+                  label: AppText(
                     selectedScale == SimulationScale.strategic
                         ? '开始宏观回合'
                         : '创建人物场景',
@@ -161,7 +163,7 @@ class SimulationPage extends ConsumerWidget {
                         : Icons.forum_outlined,
                     size: 18,
                   ),
-                  label: Text(
+                  label: AppText(
                     '${activeRun.title} · '
                     '${_runStatusLabel(activeRun.status)} · '
                     '${activeRun.currentStep}/${activeRun.stepLimit}',
@@ -182,7 +184,7 @@ class SimulationPage extends ConsumerWidget {
                           : Icons.pause_circle_outline,
                       size: 18,
                     ),
-                    label: Text(
+                    label: AppText(
                       '自动 ${currentAutoRun.completedSteps}/${currentAutoRun.maxSteps}'
                       ' · ${currentAutoRun.totalTokens}/${currentAutoRun.maxTokens} Token'
                       ' · ${formatUsdMicros(currentAutoRun.costMicrousd)}',
@@ -194,7 +196,7 @@ class SimulationPage extends ConsumerWidget {
                         ? null
                         : () => _commitStrategicTurn(context, ref, activeRun),
                     icon: const Icon(Icons.gavel_outlined),
-                    label: Text('预检并结算（${pendingItems.length}）'),
+                    label: AppText('预检并结算（${pendingItems.length}）'),
                   )
                 else
                   FilledButton.icon(
@@ -202,7 +204,7 @@ class SimulationPage extends ConsumerWidget {
                         ? null
                         : () => _closeScene(context, ref, project, activeRun),
                     icon: const Icon(Icons.stop_circle_outlined),
-                    label: const Text('关闭场景'),
+                    label: const AppText('关闭场景'),
                   ),
               ],
               FilledButton.tonalIcon(
@@ -214,7 +216,7 @@ class SimulationPage extends ConsumerWidget {
                     ? null
                     : () => _runAgents(context, ref, activeRun),
                 icon: const Icon(Icons.smart_toy_outlined),
-                label: Text('让 AI 行动（$eligibleAgents）'),
+                label: AppText('让 AI 行动（$eligibleAgents）'),
               ),
               if (activeRun != null)
                 FilledButton.tonalIcon(
@@ -234,7 +236,7 @@ class SimulationPage extends ConsumerWidget {
                         ? Icons.play_circle_outline
                         : Icons.autorenew,
                   ),
-                  label: Text(
+                  label: AppText(
                     autoRunning
                         ? '暂停自动运行'
                         : autoPaused
@@ -257,7 +259,7 @@ class SimulationPage extends ConsumerWidget {
                         activeRun,
                       ),
                 icon: const Icon(Icons.send_outlined),
-                label: const Text('提交行动'),
+                label: const AppText('提交行动'),
               ),
             ],
           ),
@@ -356,7 +358,7 @@ class SimulationPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('长期阶段记忆'),
+          title: const AppText('长期阶段记忆'),
           content: SizedBox(
             width: 720,
             height: 500,
@@ -368,7 +370,7 @@ class SimulationPage extends ConsumerWidget {
                 }
                 final items = snapshot.data!;
                 if (items.isEmpty) {
-                  return const Center(child: Text('尚无阶段摘要。可先生成当前阶段摘要。'));
+                  return const Center(child: AppText('尚无阶段摘要。可先生成当前阶段摘要。'));
                 }
                 return ListView.separated(
                   itemCount: items.length,
@@ -378,8 +380,8 @@ class SimulationPage extends ConsumerWidget {
                     final summary = memorySummaryFromRecord(items[index]);
                     return Card.outlined(
                       child: ExpansionTile(
-                        title: Text(summary.title),
-                        subtitle: Text(
+                        title: AppText(summary.title),
+                        subtitle: AppText(
                           '事件 ${summary.startSequence}–${summary.endSequence}',
                         ),
                         childrenPadding: const EdgeInsets.fromLTRB(
@@ -418,11 +420,11 @@ class SimulationPage extends ConsumerWidget {
                 });
               },
               icon: const Icon(Icons.refresh),
-              label: const Text('生成当前摘要'),
+              label: const AppText('生成当前摘要'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('关闭'),
+              child: const AppText('关闭'),
             ),
           ],
         ),
@@ -461,7 +463,9 @@ class SimulationPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(scale == SimulationScale.strategic ? '开始宏观回合' : '创建人物场景'),
+          title: AppText(
+            scale == SimulationScale.strategic ? '开始宏观回合' : '创建人物场景',
+          ),
           content: SizedBox(
             width: 620,
             height: 560,
@@ -470,15 +474,17 @@ class SimulationPage extends ConsumerWidget {
                 TextField(
                   controller: title,
                   autofocus: true,
-                  decoration: const InputDecoration(labelText: '名称'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '名称'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (scale == SimulationScale.strategic)
                   TextField(
                     controller: timeUnit,
-                    decoration: const InputDecoration(
-                      labelText: '本回合代表的时间',
-                      hintText: '天、月、季度、年或自定义单位',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '本回合代表的时间'),
+                      hintText: appText(context, '天、月、季度、年或自定义单位'),
                     ),
                   )
                 else
@@ -487,8 +493,8 @@ class SimulationPage extends ConsumerWidget {
                       Expanded(
                         child: TextField(
                           controller: location,
-                          decoration: const InputDecoration(
-                            labelText: '地点（可留空）',
+                          decoration: InputDecoration(
+                            labelText: appText(context, '地点（可留空）'),
                           ),
                         ),
                       ),
@@ -497,8 +503,8 @@ class SimulationPage extends ConsumerWidget {
                         child: TextField(
                           controller: stepLimit,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: '场景步骤上限',
+                          decoration: InputDecoration(
+                            labelText: appText(context, '场景步骤上限'),
                           ),
                         ),
                       ),
@@ -508,13 +514,13 @@ class SimulationPage extends ConsumerWidget {
                   const SizedBox(height: 10),
                   const Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('此场景将从所选历史事件放大，宏观时间保持暂停。'),
+                    child: AppText('此场景将从所选历史事件放大，宏观时间保持暂停。'),
                   ),
                 ],
                 const SizedBox(height: 16),
                 const Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  child: AppText(
                     '参与者',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -527,7 +533,7 @@ class SimulationPage extends ConsumerWidget {
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           value: participantIds.contains(entity.id),
-                          title: Text(entity.name),
+                          title: AppText(entity.name),
                           onChanged: (selected) {
                             setDialogState(() {
                               if (selected == true) {
@@ -547,13 +553,13 @@ class SimulationPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: title.text.trim().isEmpty || participantIds.isEmpty
                   ? null
                   : () => Navigator.pop(dialogContext, true),
-              child: const Text('创建'),
+              child: const AppText('创建'),
             ),
           ],
         ),
@@ -642,7 +648,7 @@ class SimulationPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('提交到「${run.title}」'),
+          title: AppText('提交到「${run.title}」'),
           content: SizedBox(
             width: 650,
             height: 600,
@@ -651,12 +657,14 @@ class SimulationPage extends ConsumerWidget {
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: actorId,
-                    decoration: const InputDecoration(labelText: '行动者'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '行动者'),
+                    ),
                     items: entities
                         .map(
                           (entity) => DropdownMenuItem(
                             value: entity.id,
-                            child: Text(entity.name),
+                            child: AppText(entity.name),
                           ),
                         )
                         .toList(growable: false),
@@ -676,15 +684,17 @@ class SimulationPage extends ConsumerWidget {
                   TextField(
                     controller: initiative,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: '主动性',
-                      helperText: '人物场景按主动性从高到低进入正式裁定队列。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '主动性'),
+                      helperText: appText(context, '人物场景按主动性从高到低进入正式裁定队列。'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: actionType,
-                    decoration: const InputDecoration(labelText: '行动类型'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '行动类型'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -692,23 +702,25 @@ class SimulationPage extends ConsumerWidget {
                     autofocus: true,
                     minLines: 3,
                     maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: '行动意图',
-                      hintText: '描述想做什么，不要直接宣布已经成功。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '行动意图'),
+                      hintText: appText(context, '描述想做什么，不要直接宣布已经成功。'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: arguments,
-                    decoration: const InputDecoration(labelText: '依据（每行一条）'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '依据（每行一条）'),
+                    ),
                     minLines: 2,
                     maxLines: 4,
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: resources,
-                    decoration: const InputDecoration(
-                      labelText: '申请资源（每行 key=数量，可留空）',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '申请资源（每行 key=数量，可留空）'),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -721,7 +733,7 @@ class SimulationPage extends ConsumerWidget {
                         for (final entity in allEntities)
                           if (entity.id != actorId)
                             FilterChip(
-                              label: Text(entity.name),
+                              label: AppText(entity.name),
                               selected: targetIds.contains(entity.id),
                               onSelected: (selected) {
                                 setDialogState(() {
@@ -739,19 +751,21 @@ class SimulationPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<VisibilityLevel>(
                     initialValue: visibility,
-                    decoration: const InputDecoration(labelText: '保密等级'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '保密等级'),
+                    ),
                     items: const [
                       DropdownMenuItem(
                         value: VisibilityLevel.private,
-                        child: Text('私密'),
+                        child: AppText('私密'),
                       ),
                       DropdownMenuItem(
                         value: VisibilityLevel.restricted,
-                        child: Text('部分相关方可知'),
+                        child: AppText('部分相关方可知'),
                       ),
                       DropdownMenuItem(
                         value: VisibilityLevel.public,
-                        child: Text('公开'),
+                        child: AppText('公开'),
                       ),
                     ],
                     onChanged: (value) {
@@ -767,7 +781,7 @@ class SimulationPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -775,7 +789,7 @@ class SimulationPage extends ConsumerWidget {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: const Text('送交裁定'),
+              child: const AppText('送交裁定'),
             ),
           ],
         ),
@@ -811,29 +825,29 @@ class SimulationPage extends ConsumerWidget {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('裁定并提交场景事件'),
+        title: const AppText('裁定并提交场景事件'),
         content: SizedBox(
           width: 560,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 action.intent,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               if (action.arguments.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                for (final item in action.arguments) Text('• $item'),
+                for (final item in action.arguments) AppText('• $item'),
               ],
               const SizedBox(height: 18),
               TextField(
                 controller: narrative,
                 minLines: 3,
                 maxLines: 6,
-                decoration: const InputDecoration(
-                  labelText: '公开叙事',
-                  helperText: '私密行动不会向其他席位公开这段文字。',
+                decoration: InputDecoration(
+                  labelText: appText(context, '公开叙事'),
+                  helperText: appText(context, '私密行动不会向其他席位公开这段文字。'),
                 ),
               ),
             ],
@@ -842,11 +856,11 @@ class SimulationPage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('返回'),
+            child: const AppText('返回'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('确认发生'),
+            child: const AppText('确认发生'),
           ),
         ],
       ),
@@ -905,19 +919,22 @@ class SimulationPage extends ConsumerWidget {
                   ruleDecisions[request.id] == null,
             );
             return AlertDialog(
-              title: Text('提交前裁定 · ${run.title}'),
+              title: AppText('提交前裁定 · ${run.title}'),
               content: SizedBox(
                 width: 720,
                 height: 650,
                 child: ListView(
                   children: [
-                    Text(
+                    AppText(
                       '预检发现 ${preview.conflicts.length} 组冲突、'
                       '${preview.ruleAdjudications.length} 项规则裁定和 '
                       '${preview.validationIssues.length} 项资源问题。',
                     ),
                     const SizedBox(height: 16),
-                    Text('行动去留', style: Theme.of(context).textTheme.titleLarge),
+                    AppText(
+                      '行动去留',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 8),
                     for (final action in preview.actions)
                       Card(
@@ -934,8 +951,8 @@ class SimulationPage extends ConsumerWidget {
                                 ? Icons.warning_amber_rounded
                                 : Icons.check_circle_outline,
                           ),
-                          title: Text(action.intent),
-                          subtitle: Text(
+                          title: AppText(action.intent),
+                          subtitle: AppText(
                             [
                               action.actionType,
                               if (conflictActionIds.contains(action.id))
@@ -947,7 +964,7 @@ class SimulationPage extends ConsumerWidget {
                       ),
                     if (preview.conflicts.isNotEmpty) ...[
                       const SizedBox(height: 12),
-                      Text(
+                      AppText(
                         '冲突与反制',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
@@ -959,10 +976,10 @@ class SimulationPage extends ConsumerWidget {
                                 ? Icons.swap_horiz
                                 : Icons.call_merge,
                           ),
-                          title: Text(
+                          title: AppText(
                             conflict.reciprocal ? '双方互相反制' : '争夺同一目标',
                           ),
-                          subtitle: Text(
+                          subtitle: AppText(
                             conflict.actionIds
                                 .map((id) => actionById[id]?.intent ?? id)
                                 .join(' ↔ '),
@@ -971,7 +988,7 @@ class SimulationPage extends ConsumerWidget {
                     ],
                     if (preview.ruleAdjudications.isNotEmpty) ...[
                       const SizedBox(height: 12),
-                      Text(
+                      AppText(
                         '规则裁定',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
@@ -982,8 +999,8 @@ class SimulationPage extends ConsumerWidget {
                             child: Column(
                               children: [
                                 ListTile(
-                                  title: Text(request.ruleName),
-                                  subtitle: Text(
+                                  title: AppText(request.ruleName),
+                                  subtitle: AppText(
                                     '${actionById[request.actionId]?.intent ?? request.actionId}\n'
                                     '${request.explanation}',
                                   ),
@@ -999,11 +1016,11 @@ class SimulationPage extends ConsumerWidget {
                                     segments: const [
                                       ButtonSegment(
                                         value: true,
-                                        label: Text('应用规则'),
+                                        label: AppText('应用规则'),
                                       ),
                                       ButtonSegment(
                                         value: false,
-                                        label: Text('跳过规则'),
+                                        label: AppText('跳过规则'),
                                       ),
                                     ],
                                     emptySelectionAllowed: true,
@@ -1026,7 +1043,7 @@ class SimulationPage extends ConsumerWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('返回收集命令'),
+                  child: const AppText('返回收集命令'),
                 ),
                 FilledButton(
                   onPressed: unresolvedRules.isNotEmpty
@@ -1042,7 +1059,7 @@ class SimulationPage extends ConsumerWidget {
                             }),
                           ),
                         ),
-                  child: const Text('执行裁定并提交'),
+                  child: const AppText('执行裁定并提交'),
                 ),
               ],
             );
@@ -1058,7 +1075,7 @@ class SimulationPage extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
+          content: AppText(
             '已提交 ${result.committedActionCount} 项、'
             '驳回 ${result.rejectedActionCount} 项命令；'
             '${result.conflicts.length} 组冲突均已闭合。',
@@ -1082,7 +1099,7 @@ class SimulationPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('关闭场景 · ${run.title}'),
+          title: AppText('关闭场景 · ${run.title}'),
           content: SizedBox(
             width: 600,
             child: Column(
@@ -1094,9 +1111,9 @@ class SimulationPage extends ConsumerWidget {
                   minLines: 3,
                   maxLines: 6,
                   onChanged: (_) => setDialogState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: '真实结果',
-                    helperText: '参与者会把结果写入各自认知；宏观时间不会重复推进。',
+                  decoration: InputDecoration(
+                    labelText: appText(context, '真实结果'),
+                    helperText: appText(context, '参与者会把结果写入各自认知；宏观时间不会重复推进。'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1104,7 +1121,9 @@ class SimulationPage extends ConsumerWidget {
                   controller: narrative,
                   minLines: 2,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: '公开叙事（可留空）'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '公开叙事（可留空）'),
+                  ),
                 ),
               ],
             ),
@@ -1112,13 +1131,13 @@ class SimulationPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('返回'),
+              child: const AppText('返回'),
             ),
             FilledButton(
               onPressed: outcome.text.trim().isEmpty
                   ? null
                   : () => Navigator.pop(dialogContext, true),
-              child: const Text('提交并关闭'),
+              child: const AppText('提交并关闭'),
             ),
           ],
         ),
@@ -1159,7 +1178,7 @@ class SimulationPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(
+          title: AppText(
             run.scale == SimulationScale.strategic
                 ? '有限自动运行 · 宏观回合'
                 : '有限自动运行 · 人物场景',
@@ -1171,7 +1190,7 @@ class SimulationPage extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const AppText(
                     'World-Weaver 会在每次模型调用前预留最坏情况下的 Token 和费用，'
                     '随时暂停会取消正在生成且尚未提交的输出。',
                   ),
@@ -1194,8 +1213,8 @@ class SimulationPage extends ConsumerWidget {
                         child: TextField(
                           controller: concurrency,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: '并发席位（1–5）',
+                          decoration: InputDecoration(
+                            labelText: appText(context, '并发席位（1–5）'),
                           ),
                         ),
                       ),
@@ -1205,9 +1224,12 @@ class SimulationPage extends ConsumerWidget {
                   TextField(
                     controller: tokens,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: '总 Token 上限',
-                      helperText: '默认 50,000；结构化输出修复和备用模型也计入。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '总 Token 上限'),
+                      helperText: appText(
+                        context,
+                        '默认 50,000；结构化输出修复和备用模型也计入。',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1216,13 +1238,13 @@ class SimulationPage extends ConsumerWidget {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: '费用上限 USD（可选）',
-                      helperText: '启用后，任何缺少价格的模型都会在请求前停止。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '费用上限 USD（可选）'),
+                      helperText: appText(context, '启用后，任何缺少价格的模型都会在请求前停止。'),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
+                  AppText(
                     run.scale == SimulationScale.strategic
                         ? '宏观预检一旦发现冲突、资源问题或需人工确认的规则，'
                               '自动运行会保留提案并停止。'
@@ -1232,7 +1254,7 @@ class SimulationPage extends ConsumerWidget {
                   ),
                   if (errorText != null) ...[
                     const SizedBox(height: 10),
-                    Text(
+                    AppText(
                       errorText!,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
@@ -1246,7 +1268,7 @@ class SimulationPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -1276,7 +1298,7 @@ class SimulationPage extends ConsumerWidget {
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('启动'),
+              child: const AppText('启动'),
             ),
           ],
         ),
@@ -1301,7 +1323,7 @@ class SimulationPage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('有限自动运行已启动')));
+        ).showSnackBar(const SnackBar(content: AppText('有限自动运行已启动')));
       }
     } on Object catch (error) {
       if (context.mounted) _showError(context, error);
@@ -1318,7 +1340,7 @@ class SimulationPage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('自动运行已暂停')));
+        ).showSnackBar(const SnackBar(content: AppText('自动运行已暂停')));
       }
     } on Object catch (error) {
       if (context.mounted) _showError(context, error);
@@ -1335,7 +1357,7 @@ class SimulationPage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('自动运行已恢复')));
+        ).showSnackBar(const SnackBar(content: AppText('自动运行已恢复')));
       }
     } on Object catch (error) {
       if (context.mounted) _showError(context, error);
@@ -1348,7 +1370,9 @@ class SimulationPage extends ConsumerWidget {
     SimulationRun run,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('正在让有资格的 AI 席位分别思考…')));
+    messenger.showSnackBar(
+      const SnackBar(content: AppText('正在让有资格的 AI 席位分别思考…')),
+    );
     final operation = ref
         .read(modelRequestCoordinatorProvider)
         .begin('手动席位行动：${run.title}');
@@ -1372,7 +1396,7 @@ class SimulationPage extends ConsumerWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('AI 行动完成 · $succeeded/${results.length}'),
+        title: AppText('AI 行动完成 · $succeeded/${results.length}'),
         content: SizedBox(
           width: 560,
           child: ListView(
@@ -1389,8 +1413,8 @@ class SimulationPage extends ConsumerWidget {
                         ? Theme.of(context).colorScheme.secondary
                         : Theme.of(context).colorScheme.error,
                   ),
-                  title: Text(result.entityName),
-                  subtitle: Text(result.message),
+                  title: AppText(result.entityName),
+                  subtitle: AppText(result.message),
                 ),
             ],
           ),
@@ -1398,7 +1422,7 @@ class SimulationPage extends ConsumerWidget {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('查看裁定收件箱'),
+            child: const AppText('查看裁定收件箱'),
           ),
         ],
       ),
@@ -1446,11 +1470,11 @@ class _AutoRunBanner extends StatelessWidget {
               : Icons.stop_circle_outlined,
           color: color,
         ),
-        title: Text(
+        title: AppText(
           '有限自动运行 · ${_autoRunStatusLabel(status)} · '
           '${session.completedSteps}/${session.maxSteps}',
         ),
-        subtitle: Text(
+        subtitle: AppText(
           '${session.detail.isEmpty ? '正在按预算推进' : session.detail}\n'
           '${session.totalTokens}/${session.maxTokens} Token · '
           '${formatUsdMicros(session.costMicrousd)}$costSuffix',
@@ -1479,12 +1503,12 @@ class _ScaleSegment extends StatelessWidget {
         ButtonSegment(
           value: SimulationScale.strategic,
           icon: Icon(Icons.public),
-          label: Text('宏观回合'),
+          label: AppText('宏观回合'),
         ),
         ButtonSegment(
           value: SimulationScale.scene,
           icon: Icon(Icons.forum_outlined),
-          label: Text('人物场景'),
+          label: AppText('人物场景'),
         ),
       ],
       selected: {scale},
@@ -1513,9 +1537,9 @@ class _EventFeed extends StatelessWidget {
                   children: [
                     Icon(Icons.history_toggle_off, size: 48),
                     SizedBox(height: 12),
-                    Text('历史尚未开始'),
+                    AppText('历史尚未开始'),
                     SizedBox(height: 4),
-                    Text('创建一次推演并提交结果，第一条世界事件会出现在这里。'),
+                    AppText('创建一次推演并提交结果，第一条世界事件会出现在这里。'),
                   ],
                 ),
               ),
@@ -1531,18 +1555,18 @@ class _EventFeed extends StatelessWidget {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(radius: 18, child: Text('${event.sequence}')),
+                  CircleAvatar(radius: 18, child: AppText('${event.sequence}')),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        AppText(
                           domain.type,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 4),
-                        Text(
+                        AppText(
                           domain.publicNarrative.isEmpty
                               ? '这是一项未公开事件。'
                               : domain.publicNarrative,
@@ -1553,7 +1577,7 @@ class _EventFeed extends StatelessWidget {
                           TextButton.icon(
                             onPressed: () => onZoom!(event),
                             icon: const Icon(Icons.zoom_in_map_outlined),
-                            label: const Text('放大到人物场景'),
+                            label: const AppText('放大到人物场景'),
                           ),
                         ],
                       ],
@@ -1565,7 +1589,7 @@ class _EventFeed extends StatelessWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: Text(error.toString())),
+        error: (error, stackTrace) => Center(child: AppText(error.toString())),
       ),
     );
   }
@@ -1593,7 +1617,7 @@ class _AdjudicationInbox extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
             child: Row(
               children: [
-                Text(
+                AppText(
                   batchMode ? '秘密命令箱' : '裁定收件箱',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
@@ -1610,7 +1634,7 @@ class _AdjudicationInbox extends StatelessWidget {
               data: (items) {
                 if (items.isEmpty) {
                   return Center(
-                    child: Text(batchMode ? '等待各方提交命令' : '没有待处理行动'),
+                    child: AppText(batchMode ? '等待各方提交命令' : '没有待处理行动'),
                   );
                 }
                 return ListView.builder(
@@ -1629,20 +1653,20 @@ class _AdjudicationInbox extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            AppText(
                               action.actionType,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 5),
-                            Text(
+                            AppText(
                               action.intent,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 12),
-                            Text(
+                            AppText(
                               batchMode
                                   ? '同时结算'
                                   : '队列 ${index + 1} · 主动性 ${action.initiative}',
@@ -1655,7 +1679,7 @@ class _AdjudicationInbox extends StatelessWidget {
                                   onPressed: !batchMode && index > 0
                                       ? null
                                       : () => onReject(item),
-                                  child: const Text('拒绝'),
+                                  child: const AppText('拒绝'),
                                 ),
                                 const Spacer(),
                                 FilledButton.tonal(
@@ -1664,7 +1688,7 @@ class _AdjudicationInbox extends StatelessWidget {
                                           (!batchMode && index > 0)
                                       ? null
                                       : () => onApprove!(item),
-                                  child: Text(
+                                  child: AppText(
                                     batchMode
                                         ? '等待统一结算'
                                         : index == 0
@@ -1683,7 +1707,7 @@ class _AdjudicationInbox extends StatelessWidget {
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) =>
-                  Center(child: Text(error.toString())),
+                  Center(child: AppText(error.toString())),
             ),
           ),
         ],
@@ -1743,7 +1767,7 @@ String _autoRunStatusLabel(AutoRunStatus status) => switch (status) {
 void _showError(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(error.toString()),
+      content: AppText(error.toString()),
       backgroundColor: Theme.of(context).colorScheme.error,
     ),
   );

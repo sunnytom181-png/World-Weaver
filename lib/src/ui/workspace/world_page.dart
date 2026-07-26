@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -171,7 +173,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => Center(child: Text(error.toString())),
+      error: (error, stackTrace) => Center(child: AppText(error.toString())),
     );
   }
 
@@ -190,7 +192,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? '新建设定文档' : '编辑设定文档'),
+          title: AppText(existing == null ? '新建设定文档' : '编辑设定文档'),
           content: SizedBox(
             width: 680,
             height: 540,
@@ -198,24 +200,28 @@ class _WorldPageState extends ConsumerState<WorldPage> {
               children: [
                 TextField(
                   controller: title,
-                  decoration: const InputDecoration(labelText: '标题'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '标题'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<CanonStatus>(
                   initialValue: status,
-                  decoration: const InputDecoration(labelText: '状态'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '状态'),
+                  ),
                   items: const [
                     DropdownMenuItem(
                       value: CanonStatus.draft,
-                      child: Text('草稿 — 不进入 AI 正式上下文'),
+                      child: AppText('草稿 — 不进入 AI 正式上下文'),
                     ),
                     DropdownMenuItem(
                       value: CanonStatus.canon,
-                      child: Text('正式设定'),
+                      child: AppText('正式设定'),
                     ),
                     DropdownMenuItem(
                       value: CanonStatus.retired,
-                      child: Text('已废弃'),
+                      child: AppText('已废弃'),
                     ),
                   ],
                   onChanged: (value) {
@@ -231,8 +237,8 @@ class _WorldPageState extends ConsumerState<WorldPage> {
                     expands: true,
                     maxLines: null,
                     textAlignVertical: TextAlignVertical.top,
-                    decoration: const InputDecoration(
-                      labelText: '内容（支持 Markdown）',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '内容（支持 Markdown）'),
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -243,7 +249,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -251,7 +257,7 @@ class _WorldPageState extends ConsumerState<WorldPage> {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: const Text('保存'),
+              child: const AppText('保存'),
             ),
           ],
         ),
@@ -333,11 +339,11 @@ class _PremiumWorldStudio extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      AppText(
                         '世界设定',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      Text(
+                      AppText(
                         '只有标记为“正式”的内容会进入 AI 的世界上下文。',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
@@ -347,7 +353,7 @@ class _PremiumWorldStudio extends StatelessWidget {
                   ),
                 ),
                 PopupMenuButton<String>(
-                  tooltip: '更多世界工具',
+                  tooltip: appText(context, '更多世界工具'),
                   onSelected: (value) {
                     switch (value) {
                       case 'rules':
@@ -359,8 +365,8 @@ class _PremiumWorldStudio extends StatelessWidget {
                     }
                   },
                   itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'rules', child: Text('规则工作室')),
-                    PopupMenuItem(value: 'attachments', child: Text('资源附件')),
+                    PopupMenuItem(value: 'rules', child: AppText('规则工作室')),
+                    PopupMenuItem(value: 'attachments', child: AppText('资源附件')),
                   ],
                   icon: const Icon(Icons.more_horiz),
                 ),
@@ -376,7 +382,7 @@ class _PremiumWorldStudio extends StatelessWidget {
                                   '保持与已有正式设定一致，并明确列出待确认之处。',
                       ),
                       icon: const Icon(Icons.auto_awesome, size: 18),
-                      label: const Text('AI 协助'),
+                      label: const AppText('AI 协助'),
                     ),
                   ),
                 ),
@@ -385,7 +391,7 @@ class _PremiumWorldStudio extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: onAdd,
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('新建文档'),
+                    label: const AppText('新建文档'),
                   ),
                 ),
               ],
@@ -453,12 +459,12 @@ class _PremiumDocumentIndex extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: AppText(
                     '文档大纲',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Text(
+                AppText(
                   '${documents.length}',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -509,7 +515,7 @@ class _PremiumDocumentIndex extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            AppText(
                               document.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -520,7 +526,7 @@ class _PremiumDocumentIndex extends StatelessWidget {
                                         : FontWeight.w500,
                                   ),
                             ),
-                            Text(
+                            AppText(
                               _statusLabel(document.status),
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(color: colors.onSurfaceVariant),
@@ -555,7 +561,7 @@ class _PremiumDocumentViewer extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final document = this.document;
     if (document == null) {
-      return const Center(child: Text('新建第一份世界设定'));
+      return const Center(child: AppText('新建第一份世界设定'));
     }
     return ColoredBox(
       color: colors.surface,
@@ -570,18 +576,18 @@ class _PremiumDocumentViewer extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
+                    child: AppText(
                       document.title,
                       style: Theme.of(context).textTheme.headlineLarge,
                     ),
                   ),
                   Chip(
                     avatar: Icon(_statusIcon(document.status), size: 15),
-                    label: Text(_statusLabel(document.status)),
+                    label: AppText(_statusLabel(document.status)),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    tooltip: '编辑',
+                    tooltip: appText(context, '编辑'),
                     onPressed: onEdit,
                     icon: const Icon(Icons.more_vert),
                   ),
@@ -608,7 +614,7 @@ class _PremiumDocumentViewer extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
-                        child: Text(
+                        child: AppText(
                           '下一步：建立第一个行动者。先完成世界概览，'
                           '再到“人物与政权”中建立角色或组织。',
                         ),
@@ -645,11 +651,22 @@ class _WorldContextAssistant extends StatefulWidget {
 
 class _WorldContextAssistantState extends State<_WorldContextAssistant> {
   late final TextEditingController _prompt;
+  String? _seededPrompt;
 
   @override
   void initState() {
     super.initState();
-    _prompt = TextEditingController(text: '请补充这份世界背景，列出主要冲突、社会秩序和需要我决定的问题。');
+    _prompt = TextEditingController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextSeed = appText(context, '请补充这份世界背景，列出主要冲突、社会秩序和需要我决定的问题。');
+    if (_prompt.text.isEmpty || _prompt.text == _seededPrompt) {
+      _prompt.text = nextSeed;
+      _seededPrompt = nextSeed;
+    }
   }
 
   @override
@@ -666,9 +683,9 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
         children: [
-          Text('AI 背景草稿', style: Theme.of(context).textTheme.titleLarge),
+          AppText('AI 背景草稿', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 2),
-          Text(
+          AppText(
             widget.document == null
                 ? '参考当前正式世界设定'
                 : '当前文档：${widget.document!.title}',
@@ -682,8 +699,8 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
             minLines: 5,
             maxLines: 7,
             maxLength: 260,
-            decoration: const InputDecoration(
-              hintText: '告诉 AI 想补充哪一部分…',
+            decoration: InputDecoration(
+              hintText: appText(context, '告诉 AI 想补充哪一部分…'),
               alignLabelWithHint: true,
             ),
           ),
@@ -692,7 +709,7 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
             child: FilledButton.icon(
               onPressed: () => widget.onAssist(_prompt.text.trim()),
               icon: const Icon(Icons.auto_awesome, size: 18),
-              label: const Text('生成待审核草案'),
+              label: const AppText('生成待审核草案'),
             ),
           ),
           const SizedBox(height: 16),
@@ -706,7 +723,7 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: AppText(
                   '生成内容先保存在草稿里，确认后才会写入正式设定。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -744,7 +761,7 @@ class _WorldGettingStartedCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      AppText(
                         '下一步：建立第一个行动者',
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(
@@ -753,7 +770,7 @@ class _WorldGettingStartedCard extends StatelessWidget {
                             ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
+                      AppText(
                         '先编辑默认的“世界概览”，再到“实体”页建立人物、组织或国家；'
                         '准备好后从“推演”页开始场景或宏观回合。',
                         style: TextStyle(color: colors.onSecondaryContainer),
@@ -792,13 +809,13 @@ class _PageHeader extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(
+          child: AppText(
             '世界设定',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
         ),
         const SizedBox(height: 4),
-        Text(
+        AppText(
           '只有标记为“正式”的内容会进入 AI 的世界上下文。',
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -812,23 +829,23 @@ class _PageHeader extends StatelessWidget {
         child: FilledButton.tonalIcon(
           onPressed: onAssist,
           icon: const Icon(Icons.auto_awesome),
-          label: const Text('AI 协助'),
+          label: const AppText('AI 协助'),
         ),
       ),
       FilledButton.tonalIcon(
         onPressed: onRules,
         icon: const Icon(Icons.rule_outlined),
-        label: const Text('规则工作室'),
+        label: const AppText('规则工作室'),
       ),
       FilledButton.tonalIcon(
         onPressed: onAttachments,
         icon: const Icon(Icons.attach_file),
-        label: const Text('资源附件'),
+        label: const AppText('资源附件'),
       ),
       FilledButton.icon(
         onPressed: onAdd,
         icon: const Icon(Icons.note_add_outlined),
-        label: const Text('新建文档'),
+        label: const AppText('新建文档'),
       ),
     ];
     return LayoutBuilder(
@@ -896,8 +913,8 @@ class _DocumentList extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             leading: Icon(_statusIcon(document.status)),
-            title: Text(document.title),
-            subtitle: Text(_statusLabel(document.status)),
+            title: AppText(document.title),
+            subtitle: AppText(_statusLabel(document.status)),
             onTap: () => onSelected(document.id),
           );
         },
@@ -926,7 +943,7 @@ class _DocumentChips extends StatelessWidget {
       itemBuilder: (context, index) {
         final document = documents[index];
         return ChoiceChip(
-          label: Text(document.title),
+          label: AppText(document.title),
           selected: document.id == selectedId,
           onSelected: (_) => onSelected(document.id),
         );
@@ -945,7 +962,7 @@ class _DocumentViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     final document = this.document;
     if (document == null) {
-      return const Card(child: Center(child: Text('新建第一份世界设定')));
+      return const Card(child: Center(child: AppText('新建第一份世界设定')));
     }
     return Card(
       child: Padding(
@@ -956,19 +973,19 @@ class _DocumentViewer extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: AppText(
                     document.title,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                 ),
                 Chip(
                   avatar: Icon(_statusIcon(document.status), size: 16),
-                  label: Text(_statusLabel(document.status)),
+                  label: AppText(_statusLabel(document.status)),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
                   onPressed: onEdit,
-                  tooltip: '编辑',
+                  tooltip: appText(context, '编辑'),
                   icon: const Icon(Icons.edit_outlined),
                 ),
               ],

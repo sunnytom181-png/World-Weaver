@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
@@ -32,12 +34,12 @@ class TimelinePage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       '历史分支',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 4),
-                    const Text('已经发生的事件不可原地篡改；从一个节点建立另一种历史。'),
+                    const AppText('已经发生的事件不可原地篡改；从一个节点建立另一种历史。'),
                   ],
                 ),
               ),
@@ -46,7 +48,7 @@ class TimelinePage extends ConsumerWidget {
                     ? null
                     : () => _compareBranches(context, ref, branches.value!),
                 icon: const Icon(Icons.compare_arrows),
-                label: const Text('比较分支'),
+                label: const AppText('比较分支'),
               ),
             ],
           ),
@@ -66,7 +68,7 @@ class TimelinePage extends ConsumerWidget {
                       isCurrent ? Icons.check_circle : Icons.call_split,
                       size: 18,
                     ),
-                    label: Text(branch.name),
+                    label: AppText(branch.name),
                     tooltip: isCurrent ? '当前分支' : '切换到此分支',
                     onPressed: isCurrent
                         ? null
@@ -80,7 +82,7 @@ class TimelinePage extends ConsumerWidget {
                 },
               ),
               loading: () => const LinearProgressIndicator(),
-              error: (error, stackTrace) => Text(error.toString()),
+              error: (error, stackTrace) => AppText(error.toString()),
             ),
           ),
           const SizedBox(height: 10),
@@ -89,7 +91,7 @@ class TimelinePage extends ConsumerWidget {
               child: events.when(
                 data: (items) {
                   if (items.isEmpty) {
-                    return const Center(child: Text('尚无可分支的历史事件'));
+                    return const Center(child: AppText('尚无可分支的历史事件'));
                   }
                   return ListView.builder(
                     padding: const EdgeInsets.all(18),
@@ -107,7 +109,7 @@ class TimelinePage extends ConsumerWidget {
                                 children: [
                                   CircleAvatar(
                                     radius: 15,
-                                    child: Text('${item.sequence}'),
+                                    child: AppText('${item.sequence}'),
                                   ),
                                   if (index != items.length - 1)
                                     Expanded(
@@ -128,14 +130,14 @@ class TimelinePage extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    AppText(
                                       _eventTitle(event.type),
                                       style: Theme.of(
                                         context,
                                       ).textTheme.titleLarge,
                                     ),
                                     const SizedBox(height: 5),
-                                    Text(
+                                    AppText(
                                       event.publicNarrative.isEmpty
                                           ? _auditSummary(event)
                                           : event.publicNarrative,
@@ -149,7 +151,7 @@ class TimelinePage extends ConsumerWidget {
                                         item,
                                       ),
                                       icon: const Icon(Icons.call_split),
-                                      label: const Text('从这里建立分支'),
+                                      label: const AppText('从这里建立分支'),
                                     ),
                                   ],
                                 ),
@@ -163,7 +165,7 @@ class TimelinePage extends ConsumerWidget {
                 },
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, stackTrace) =>
-                    Center(child: Text(error.toString())),
+                    Center(child: AppText(error.toString())),
               ),
             ),
           ),
@@ -182,20 +184,20 @@ class TimelinePage extends ConsumerWidget {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('建立新历史分支'),
+        title: const AppText('建立新历史分支'),
         content: TextField(
           controller: name,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '分支名称'),
+          decoration: InputDecoration(labelText: appText(context, '分支名称')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: const AppText('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('建立分支'),
+            child: const AppText('建立分支'),
           ),
         ],
       ),
@@ -222,7 +224,7 @@ class TimelinePage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('选择两个历史分支'),
+          title: const AppText('选择两个历史分支'),
           content: SizedBox(
             width: 560,
             child: Column(
@@ -230,12 +232,14 @@ class TimelinePage extends ConsumerWidget {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: leftId,
-                  decoration: const InputDecoration(labelText: '左侧分支'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '左侧分支'),
+                  ),
                   items: [
                     for (final branch in branches)
                       DropdownMenuItem(
                         value: branch.id,
-                        child: Text(branch.name),
+                        child: AppText(branch.name),
                       ),
                   ],
                   onChanged: (value) {
@@ -245,12 +249,14 @@ class TimelinePage extends ConsumerWidget {
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: rightId,
-                  decoration: const InputDecoration(labelText: '右侧分支'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '右侧分支'),
+                  ),
                   items: [
                     for (final branch in branches)
                       DropdownMenuItem(
                         value: branch.id,
-                        child: Text(branch.name),
+                        child: AppText(branch.name),
                       ),
                   ],
                   onChanged: (value) {
@@ -263,7 +269,7 @@ class TimelinePage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: leftId == rightId
@@ -272,7 +278,7 @@ class TimelinePage extends ConsumerWidget {
                       left: leftId,
                       right: rightId,
                     )),
-              child: const Text('生成比较'),
+              child: const AppText('生成比较'),
             ),
           ],
         ),
@@ -296,7 +302,7 @@ class TimelinePage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ).showSnackBar(SnackBar(content: AppText(error.toString())));
       }
     }
   }
@@ -320,14 +326,14 @@ class _BranchComparisonDialog extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: AppText(
                       '${comparison.leftBranch.name} ↔ '
                       '${comparison.rightBranch.name}',
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: appText(context, '关闭'),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
@@ -338,20 +344,22 @@ class _BranchComparisonDialog extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Chip(label: Text('共同事件 ${comparison.commonEventCount}')),
+                  Chip(label: AppText('共同事件 ${comparison.commonEventCount}')),
                   Chip(
-                    label: Text(
+                    label: AppText(
                       '${comparison.leftBranch.name} 独有 '
                       '${comparison.leftEvents.length}',
                     ),
                   ),
                   Chip(
-                    label: Text(
+                    label: AppText(
                       '${comparison.rightBranch.name} 独有 '
                       '${comparison.rightEvents.length}',
                     ),
                   ),
-                  Chip(label: Text('状态差异 ${comparison.stateChanges.length}')),
+                  Chip(
+                    label: AppText('状态差异 ${comparison.stateChanges.length}'),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -360,23 +368,23 @@ class _BranchComparisonDialog extends StatelessWidget {
                     comparison.stateChanges.isEmpty &&
                         comparison.leftEvents.isEmpty &&
                         comparison.rightEvents.isEmpty
-                    ? const Center(child: Text('两个分支没有可见差异。'))
+                    ? const Center(child: AppText('两个分支没有可见差异。'))
                     : ListView(
                         children: [
-                          Text(
+                          AppText(
                             '物化状态差异',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 6),
                           if (comparison.stateChanges.isEmpty)
-                            const Text('没有实体、关系、规则、设定或记忆差异。')
+                            const AppText('没有实体、关系、规则、设定或记忆差异。')
                           else
                             for (final change in comparison.stateChanges)
                               ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: Icon(_changeIcon(change.changeKind)),
-                                title: Text(change.label),
-                                subtitle: Text(
+                                title: AppText(change.label),
+                                subtitle: AppText(
                                   '${_stateKindLabel(change.stateKind)} · '
                                   '${_changeLabel(change.changeKind, comparison)}'
                                   '${change.changedFields.isEmpty ? '' : '\n'
@@ -385,7 +393,7 @@ class _BranchComparisonDialog extends StatelessWidget {
                                 isThreeLine: change.changedFields.isNotEmpty,
                               ),
                           const Divider(height: 28),
-                          Text(
+                          AppText(
                             '分叉后事件',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
@@ -446,15 +454,15 @@ class _BranchEventColumn extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            AppText(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
             if (events.isEmpty)
-              const Text('无独有事件')
+              const AppText('无独有事件')
             else
               for (final event in events.take(20))
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
+                  child: AppText(
                     '#${event.sequence} ${_eventTitle(event.type)}'
                     '${event.publicNarrative.isEmpty ? '' : '\n'
                               '${event.publicNarrative}'}',
@@ -463,7 +471,7 @@ class _BranchEventColumn extends StatelessWidget {
             if (events.length > 20)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('另有 ${events.length - 20} 个事件未展开'),
+                child: AppText('另有 ${events.length - 20} 个事件未展开'),
               ),
           ],
         ),

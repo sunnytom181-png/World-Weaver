@@ -685,6 +685,8 @@ class AppDatabase extends _$AppDatabase {
   Future<String> createProject({
     required String name,
     String description = '',
+    String workspaceMode = 'advanced',
+    String contentLanguage = 'zh',
   }) async {
     final now = DateTime.now().toUtc();
     final projectId = _uuid.v4();
@@ -693,6 +695,8 @@ class AppDatabase extends _$AppDatabase {
     final settings = {
       'perspective': PerspectiveMode.creator.name,
       'scale': SimulationScale.strategic.name,
+      'workspaceMode': workspaceMode,
+      'contentLanguage': contentLanguage == 'en' ? 'en' : 'zh',
       'hostAuthority': const HostAuthority().toJson(),
       'worldClock': const WorldClockState().toJson(),
       'autoRun': {
@@ -719,7 +723,7 @@ class AppDatabase extends _$AppDatabase {
         BranchRecordsCompanion.insert(
           id: branchId,
           projectId: projectId,
-          name: '主时间线',
+          name: contentLanguage == 'en' ? 'Main timeline' : '主时间线',
           createdAt: now,
         ),
       );
@@ -727,10 +731,14 @@ class AppDatabase extends _$AppDatabase {
         CanonDocumentRecordsCompanion.insert(
           id: _uuid.v4(),
           projectId: projectId,
-          title: '世界概览',
+          title: contentLanguage == 'en' ? 'World Overview' : '世界概览',
           body: Value(
             normalizedDescription.isEmpty
-                ? '# 世界概览\n\n从这里开始定义你的世界。'
+                ? contentLanguage == 'en'
+                      ? '# World Overview\n\nStart defining your world here.'
+                      : '# 世界概览\n\n从这里开始定义你的世界。'
+                : contentLanguage == 'en'
+                ? '# World Overview\n\n$normalizedDescription'
                 : '# 世界概览\n\n$normalizedDescription',
           ),
           status: CanonStatus.canon.name,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
@@ -72,7 +74,8 @@ class _WorldbuildingAssistantDialogState
               ),
             ),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stackTrace) => Center(child: Text(error.toString())),
+            error: (error, stackTrace) =>
+                Center(child: AppText(error.toString())),
           ),
         ),
       ),
@@ -94,31 +97,37 @@ class _WorldbuildingAssistantDialogState
         Row(
           children: [
             Expanded(
-              child: Text(
+              child: AppText(
                 'AI 设定草稿',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             IconButton(
-              tooltip: '关闭',
+              tooltip: appText(context, '关闭'),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        const Text('生成结果先进入草稿，确认后才会写入正式设定。'),
+        const AppText('生成结果先进入草稿，确认后才会写入正式设定。'),
         const SizedBox(height: 20),
         if (profiles.isEmpty)
-          const Expanded(child: Center(child: Text('请先在“控制”页添加模型服务并填写默认模型。')))
+          const Expanded(
+            child: Center(child: AppText('请先在“控制”页添加模型服务并填写默认模型。')),
+          )
         else ...[
           DropdownButtonFormField<WorldbuildingFocus>(
             initialValue: _focus,
-            decoration: const InputDecoration(labelText: '本次让 AI 帮你写什么'),
+            decoration: InputDecoration(
+              labelText: appText(context, '本次让 AI 帮你写什么'),
+            ),
             items: WorldbuildingFocus.values
                 .map(
-                  (focus) =>
-                      DropdownMenuItem(value: focus, child: Text(focus.label)),
+                  (focus) => DropdownMenuItem(
+                    value: focus,
+                    child: AppText(focus.label),
+                  ),
                 )
                 .toList(growable: false),
             onChanged: (value) {
@@ -128,12 +137,12 @@ class _WorldbuildingAssistantDialogState
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: selectedProfile,
-            decoration: const InputDecoration(labelText: '使用模型配置'),
+            decoration: InputDecoration(labelText: appText(context, '使用模型配置')),
             items: profiles
                 .map(
                   (profile) => DropdownMenuItem(
                     value: profile.id,
-                    child: Text(
+                    child: AppText(
                       '${profile.name} · '
                       '${profile.defaultModel.isEmpty ? '未选择模型' : profile.defaultModel}',
                     ),
@@ -146,8 +155,8 @@ class _WorldbuildingAssistantDialogState
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _includeRelations,
-            title: const Text('同时规划实体与关系图'),
-            subtitle: const Text('AI 会提出可选的政权、角色和关系；审核时可逐项取消，也可以关闭后完全手动创建。'),
+            title: const AppText('同时规划实体与关系图'),
+            subtitle: const AppText('AI 会提出可选的政权、角色和关系；审核时可逐项取消，也可以关闭后完全手动创建。'),
             onChanged: _running
                 ? null
                 : (value) => setState(() => _includeRelations = value),
@@ -159,18 +168,20 @@ class _WorldbuildingAssistantDialogState
               expands: true,
               maxLines: null,
               textAlignVertical: TextAlignVertical.top,
-              decoration: const InputDecoration(
-                labelText: '补充构想（可选）',
+              decoration: InputDecoration(
+                labelText: appText(context, '补充构想（可选）'),
                 alignLabelWithHint: true,
-                hintText:
-                    '可以继续补充新的细节或要求。留空时，AI 会直接根据世界名称、'
-                    '创建简介和当前文档扩写。',
+                hintText: appText(
+                  context,
+                  '可以继续补充新的细节或要求。留空时，AI 会直接根据世界名称、'
+                  '创建简介和当前文档扩写。',
+                ),
               ),
             ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(
+            AppText(
               _error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
@@ -182,7 +193,7 @@ class _WorldbuildingAssistantDialogState
                 onPressed: _running
                     ? () => _operation?.cancel()
                     : () => Navigator.pop(context),
-                child: Text(_running ? '取消生成' : '取消'),
+                child: AppText(_running ? '取消生成' : '取消'),
               ),
               const Spacer(),
               FilledButton.icon(
@@ -194,7 +205,7 @@ class _WorldbuildingAssistantDialogState
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.auto_awesome),
-                label: Text(_running ? '正在生成…' : '生成草稿'),
+                label: AppText(_running ? '正在生成…' : '生成草稿'),
               ),
             ],
           ),
@@ -210,20 +221,20 @@ class _WorldbuildingAssistantDialogState
         Row(
           children: [
             Expanded(
-              child: Text(
+              child: AppText(
                 '审核 AI 草案',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             IconButton(
-              tooltip: '关闭',
+              tooltip: appText(context, '关闭'),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        Text(proposal.summary),
+        AppText(proposal.summary),
         if (proposal.grounding.retainedPremises.isNotEmpty) ...[
           const SizedBox(height: 12),
           Container(
@@ -236,10 +247,13 @@ class _WorldbuildingAssistantDialogState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('本次沿用的基础', style: Theme.of(context).textTheme.titleSmall),
+                AppText(
+                  '本次沿用的基础',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 const SizedBox(height: 6),
                 for (final premise in proposal.grounding.retainedPremises)
-                  if (premise.trim().isNotEmpty) Text('• ${premise.trim()}'),
+                  if (premise.trim().isNotEmpty) AppText('• ${premise.trim()}'),
               ],
             ),
           ),
@@ -254,7 +268,7 @@ class _WorldbuildingAssistantDialogState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.help_outline),
-                    title: Text(question),
+                    title: AppText(question),
                   ),
                 const SizedBox(height: 12),
               ],
@@ -264,7 +278,7 @@ class _WorldbuildingAssistantDialogState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.warning_amber),
-                    title: Text(conflict),
+                    title: AppText(conflict),
                   ),
                 const SizedBox(height: 12),
               ],
@@ -273,8 +287,8 @@ class _WorldbuildingAssistantDialogState
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _selectedDocuments.contains(index),
-                  title: Text(proposal.documents[index].title),
-                  subtitle: Text(proposal.documents[index].reason),
+                  title: AppText(proposal.documents[index].title),
+                  subtitle: AppText(proposal.documents[index].reason),
                   onChanged: (checked) {
                     setState(() {
                       if (checked == true) {
@@ -291,8 +305,8 @@ class _WorldbuildingAssistantDialogState
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _selectedTypes.contains(index),
-                  title: Text(proposal.entityTypes[index].name),
-                  subtitle: Text(
+                  title: AppText(proposal.entityTypes[index].name),
+                  subtitle: AppText(
                     '${proposal.entityTypes[index].description}\n'
                     '${proposal.entityTypes[index].fields.map((field) => field.label).join('、')}',
                   ),
@@ -313,11 +327,11 @@ class _WorldbuildingAssistantDialogState
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _selectedEntities.contains(index),
-                    title: Text(
+                    title: AppText(
                       '${proposal.entities[index].kind.label} · '
                       '${proposal.entities[index].name}',
                     ),
-                    subtitle: Text(
+                    subtitle: AppText(
                       '${proposal.entities[index].summary}\n'
                       '建议理由：${proposal.entities[index].reason}',
                       maxLines: 4,
@@ -349,11 +363,11 @@ class _WorldbuildingAssistantDialogState
                       onPressed: _applying
                           ? null
                           : () => setState(_selectedRelations.clear),
-                      child: const Text('全部不选'),
+                      child: const AppText('全部不选'),
                     ),
                   ],
                 ),
-                Text(
+                AppText(
                   '只会加入你勾选的关系；不选择仍可稍后在实体页手动创建。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -365,12 +379,12 @@ class _WorldbuildingAssistantDialogState
                     contentPadding: EdgeInsets.zero,
                     value: _selectedRelations.contains(index),
                     secondary: const Icon(Icons.share_outlined),
-                    title: Text(
+                    title: AppText(
                       '${proposal.relations[index].sourceName} '
                       '—${proposal.relations[index].type}→ '
                       '${proposal.relations[index].targetName}',
                     ),
-                    subtitle: Text(
+                    subtitle: AppText(
                       '${proposal.relations[index].description}\n'
                       '建议理由：${proposal.relations[index].reason}',
                       maxLines: 4,
@@ -384,7 +398,7 @@ class _WorldbuildingAssistantDialogState
               ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
+                AppText(
                   _error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
@@ -402,7 +416,7 @@ class _WorldbuildingAssistantDialogState
                       _proposal = null;
                       _error = null;
                     }),
-              child: const Text('返回修改'),
+              child: const AppText('返回修改'),
             ),
             const Spacer(),
             FilledButton.icon(
@@ -421,7 +435,7 @@ class _WorldbuildingAssistantDialogState
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.playlist_add_check),
-              label: Text(_applying ? '正在加入…' : '审核通过并加入世界'),
+              label: AppText(_applying ? '正在加入…' : '审核通过并加入世界'),
             ),
           ],
         ),
@@ -498,7 +512,7 @@ class _WorldbuildingAssistantDialogState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: AppText(
               '已加入 ${summary.documentCount} 篇背景草稿、'
               '${summary.entityCount} 个实体和 '
               '${summary.relationCount} 条关系。'
@@ -565,7 +579,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+      child: AppText(text, style: Theme.of(context).textTheme.titleLarge),
     );
   }
 }

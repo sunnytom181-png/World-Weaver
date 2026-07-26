@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -23,15 +25,15 @@ Future<void> showSeatModelBindingDialog(
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('还没有模型服务'),
-        content: const Text(
+        title: const AppText('还没有模型服务'),
+        content: const AppText(
           '先回到首页设置添加 DeepSeek 或其他模型服务，'
           '再回来为这个角色或政权选择模型。',
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('知道了'),
+            child: const AppText('知道了'),
           ),
         ],
       ),
@@ -101,7 +103,7 @@ Future<void> showSeatModelBindingDialog(
         }
 
         return AlertDialog(
-          title: Text('由谁扮演 · ${entity.name}'),
+          title: AppText('由谁扮演 · ${entity.name}'),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -109,17 +111,19 @@ Future<void> showSeatModelBindingDialog(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('选择控制方式和模型。目标、性格与备用模型仍可在“控制台”里细调。'),
+                  const AppText('选择控制方式和模型。目标、性格与备用模型仍可在“控制台”里细调。'),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<ControllerMode>(
                     key: ValueKey(mode),
                     initialValue: mode,
-                    decoration: const InputDecoration(labelText: '控制方式'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '控制方式'),
+                    ),
                     items: ControllerMode.values
                         .map(
                           (item) => DropdownMenuItem(
                             value: item,
-                            child: Text(_modeLabel(item)),
+                            child: AppText(_modeLabel(item)),
                           ),
                         )
                         .toList(growable: false),
@@ -134,12 +138,14 @@ Future<void> showSeatModelBindingDialog(
                     key: ValueKey(profileId),
                     initialValue: profileId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: '模型服务'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '模型服务'),
+                    ),
                     items: profiles
                         .map(
                           (profile) => DropdownMenuItem(
                             value: profile.id,
-                            child: Text(profile.name),
+                            child: AppText(profile.name),
                           ),
                         )
                         .toList(growable: false),
@@ -170,12 +176,15 @@ Future<void> showSeatModelBindingDialog(
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.refresh),
-                      label: const Text('读取可用模型'),
+                      label: const AppText('读取可用模型'),
                     ),
                   ),
                   if (status != null) ...[
                     const SizedBox(height: 6),
-                    Text(status!, style: Theme.of(context).textTheme.bodySmall),
+                    AppText(
+                      status!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                   const SizedBox(height: 12),
                   if (availableModels.isNotEmpty)
@@ -187,12 +196,14 @@ Future<void> showSeatModelBindingDialog(
                           ? model.text.trim()
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: '模型'),
+                      decoration: InputDecoration(
+                        labelText: appText(context, '模型'),
+                      ),
                       items: availableModels
                           .map(
                             (item) => DropdownMenuItem(
                               value: item,
-                              child: Text(
+                              child: AppText(
                                 item,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -206,9 +217,9 @@ Future<void> showSeatModelBindingDialog(
                   else
                     TextField(
                       controller: model,
-                      decoration: const InputDecoration(
-                        labelText: '模型',
-                        helperText: '读取不到列表时，可以手动填写模型名称。',
+                      decoration: InputDecoration(
+                        labelText: appText(context, '模型'),
+                        helperText: appText(context, '读取不到列表时，可以手动填写模型名称。'),
                       ),
                     ),
                 ],
@@ -218,7 +229,7 @@ Future<void> showSeatModelBindingDialog(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed:
@@ -228,7 +239,7 @@ Future<void> showSeatModelBindingDialog(
                           model.text.trim().isEmpty)
                   ? null
                   : () => Navigator.pop(dialogContext, true),
-              child: const Text('保存'),
+              child: const AppText('保存'),
             ),
           ],
         );
@@ -259,7 +270,7 @@ Future<void> showSeatModelBindingDialog(
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(
+      content: AppText(
         updatedSeat.mode == ControllerMode.human ||
                 updatedSeat.mode == ControllerMode.inactive
             ? '${entity.name} 已改为${_modeLabel(updatedSeat.mode)}'

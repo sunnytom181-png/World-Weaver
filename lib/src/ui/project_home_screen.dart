@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../localization/app_locale.dart';
 import '../state/providers.dart';
 import 'model_provider_settings_dialog.dart';
 import 'project_transfer.dart';
+import 'workspace/workspace_mode.dart';
 
 class ProjectHomeScreen extends ConsumerWidget {
   const ProjectHomeScreen({super.key});
@@ -100,9 +102,9 @@ class ProjectHomeScreen extends ConsumerWidget {
         await ref.read(databaseProvider).watchProjects().first;
     if (!context.mounted) return;
     if (projects.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('界面导览会在真实工作台中进行；请先创建一个世界。')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: AppText('界面导览会在真实工作台中进行；请先创建一个世界。')),
+      );
       await _create(context, ref);
       return;
     }
@@ -113,57 +115,95 @@ class ProjectHomeScreen extends ConsumerWidget {
     final nameController = TextEditingController();
     final descriptionController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    var workspaceMode = WorkspaceMode.simple;
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('创建空白世界'),
-        scrollable: true,
-        content: Form(
-          key: formKey,
-          child: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: '世界名称',
-                    hintText: '例如：群星坠落之后',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const AppText('创建空白世界'),
+          scrollable: true,
+          content: Form(
+            key: formKey,
+            child: SizedBox(
+              width: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    autofocus: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '世界名称'),
+                      hintText: appText(context, '例如：群星坠落之后'),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? appText(context, '请输入世界名称')
+                        : null,
                   ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty ? '请输入世界名称' : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: descriptionController,
-                  minLines: 3,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: '一句话构想（可留空）',
-                    hintText: '先写最重要的一点，细节可以以后再补。',
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: descriptionController,
+                    minLines: 3,
+                    maxLines: 5,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '一句话构想（可留空）'),
+                      hintText: appText(context, '先写最重要的一点，细节可以以后再补。'),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  const AppText(
+                    '选择工作方式',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<WorkspaceMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: WorkspaceMode.simple,
+                        icon: Icon(Icons.auto_awesome_outlined),
+                        label: AppText('简化模式'),
+                      ),
+                      ButtonSegment(
+                        value: WorkspaceMode.advanced,
+                        icon: Icon(Icons.tune_outlined),
+                        label: AppText('完整模式'),
+                      ),
+                    ],
+                    selected: {workspaceMode},
+                    onSelectionChanged: (selection) {
+                      setDialogState(() => workspaceMode = selection.first);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  AppText(
+                    workspaceMode == WorkspaceMode.simple
+                        ? '适合第一次接触文游：只保留设定、角色和开始文游的主流程。'
+                        : '显示阵营、时间线、模型席位、主持权和全部高级工具。',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const AppText('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: const AppText('创建世界'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('创建世界'),
-          ),
-        ],
       ),
     );
     final name = nameController.text.trim();
@@ -173,7 +213,12 @@ class ProjectHomeScreen extends ConsumerWidget {
     if (result != true || !context.mounted) return;
     final projectId = await ref
         .read(databaseProvider)
-        .createProject(name: name, description: description);
+        .createProject(
+          name: name,
+          description: description,
+          workspaceMode: workspaceMode.name,
+          contentLanguage: AppLocaleScope.of(context).language.code,
+        );
     if (context.mounted) context.go('/world/$projectId?tutorial=1');
   }
 
@@ -198,8 +243,8 @@ class ProjectHomeScreen extends ConsumerWidget {
           Icons.delete_forever_outlined,
           color: Theme.of(dialogContext).colorScheme.error,
         ),
-        title: Text('删除“$projectName”？'),
-        content: const Text(
+        title: AppText('删除“$projectName”？'),
+        content: const AppText(
           '这个世界的设定、人物、阵营、关系、时间线、分支、推演记录和附件'
           '都会从本机永久删除。\n\n'
           '模型服务和 API 密钥是全局设置，不会被删除。',
@@ -207,7 +252,7 @@ class ProjectHomeScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: const AppText('取消'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -215,7 +260,7 @@ class ProjectHomeScreen extends ConsumerWidget {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('继续删除'),
+            child: const AppText('继续删除'),
           ),
         ],
       ),
@@ -229,14 +274,14 @@ class ProjectHomeScreen extends ConsumerWidget {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           scrollable: true,
-          title: const Text('最后确认'),
+          title: const AppText('最后确认'),
           content: SizedBox(
             width: 480,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('请输入世界名称“$projectName”以确认删除。'),
+                AppText('请输入世界名称“$projectName”以确认删除。'),
                 const SizedBox(height: 14),
                 TextField(
                   autofocus: true,
@@ -245,9 +290,9 @@ class ProjectHomeScreen extends ConsumerWidget {
                   onChanged: (value) {
                     setDialogState(() => matches = value.trim() == projectName);
                   },
-                  decoration: const InputDecoration(
-                    labelText: '世界名称',
-                    helperText: '名称必须完全一致。',
+                  decoration: InputDecoration(
+                    labelText: appText(context, '世界名称'),
+                    helperText: appText(context, '名称必须完全一致。'),
                   ),
                 ),
               ],
@@ -256,7 +301,7 @@ class ProjectHomeScreen extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('返回'),
+              child: const AppText('返回'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -266,7 +311,7 @@ class ProjectHomeScreen extends ConsumerWidget {
               onPressed: matches
                   ? () => Navigator.pop(dialogContext, true)
                   : null,
-              child: const Text('永久删除'),
+              child: const AppText('永久删除'),
             ),
           ],
         ),
@@ -280,14 +325,14 @@ class ProjectHomeScreen extends ConsumerWidget {
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(deleted ? '“$projectName”已从本机删除。' : '这个世界已经不存在。'),
+          content: AppText(deleted ? '“$projectName”已从本机删除。' : '这个世界已经不存在。'),
         ),
       );
     } on Object catch (error) {
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('删除失败：$error'),
+          content: AppText('删除失败：$error'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -332,7 +377,10 @@ class _Hero extends StatelessWidget {
                     child: Icon(Icons.hub_outlined, color: colors.onPrimary),
                   ),
                   const SizedBox(width: 12),
-                  Text('世界织机', style: Theme.of(context).textTheme.titleLarge),
+                  AppText(
+                    '世界织机',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const Spacer(),
                   FocusTraversalOrder(
                     order: const NumericFocusOrder(3),
@@ -342,19 +390,19 @@ class _Hero extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       icon: const Icon(Icons.settings_outlined),
-                      label: const Text('设置'),
+                      label: const AppText('设置'),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 46),
-              Text(
+              AppText(
                 '写下世界设定，\n看看其中的人会怎么做。',
                 style: Theme.of(context).textTheme.displaySmall,
-                semanticsLabel: '写下世界设定，看看其中的人会怎么做。',
+                semanticsLabel: appText(context, '写下世界设定，看看其中的人会怎么做。'),
               ),
               const SizedBox(height: 18),
-              Text(
+              AppText(
                 '人物、组织和国家可以由不同模型扮演。'
                 '你负责确认设定，需要时也能亲自接管。',
                 style: Theme.of(
@@ -374,7 +422,7 @@ class _Hero extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       icon: const Icon(Icons.add),
-                      label: const Text('新建空白世界'),
+                      label: const AppText('新建空白世界'),
                     ),
                   ),
                   FocusTraversalOrder(
@@ -385,7 +433,7 @@ class _Hero extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       icon: const Icon(Icons.file_open_outlined),
-                      label: const Text('导入 .worldsim'),
+                      label: const AppText('导入 .worldsim'),
                     ),
                   ),
                   FocusTraversalOrder(
@@ -396,7 +444,7 @@ class _Hero extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       icon: const Icon(Icons.school_outlined),
-                      label: const Text('新手教程'),
+                      label: const AppText('新手教程'),
                     ),
                   ),
                 ],
@@ -428,8 +476,11 @@ class _ProjectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final descriptionLabel = description.isEmpty ? '还没有填写简介。' : description;
-    final updatedLabel =
-        '更新于 ${DateFormat('MM月dd日 HH:mm').format(updatedAt.toLocal())}';
+    final english =
+        AppLocaleScope.maybeOf(context)?.language == AppLanguage.english;
+    final updatedLabel = english
+        ? 'Updated ${DateFormat('MMM d, HH:mm', 'en').format(updatedAt.toLocal())}'
+        : '更新于 ${DateFormat('MM月dd日 HH:mm').format(updatedAt.toLocal())}';
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -444,7 +495,7 @@ class _ProjectCard extends StatelessWidget {
                   Icon(Icons.public, color: colors.primary),
                   const Spacer(),
                   PopupMenuButton<String>(
-                    tooltip: '更多世界操作',
+                    tooltip: appText(context, '更多世界操作'),
                     onSelected: (value) {
                       if (value == 'delete') onDelete();
                     },
@@ -455,7 +506,10 @@ class _ProjectCard extends StatelessWidget {
                           children: [
                             Icon(Icons.delete_outline, color: colors.error),
                             const SizedBox(width: 10),
-                            Text('删除世界', style: TextStyle(color: colors.error)),
+                            AppText(
+                              '删除世界',
+                              style: TextStyle(color: colors.error),
+                            ),
                           ],
                         ),
                       ),
@@ -464,21 +518,21 @@ class _ProjectCard extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Text(
+              AppText(
                 name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
-              Text(
+              AppText(
                 descriptionLabel,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 18),
-              Text(
+              AppText(
                 updatedLabel,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: colors.onSurfaceVariant,
@@ -546,13 +600,13 @@ class _EmptyState extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: AppText(
                     '三步开始',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
+                AppText(
                   '可以先不配置模型。把基本设定写好后，再决定哪些角色交给 AI。',
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
@@ -569,7 +623,7 @@ class _EmptyState extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       icon: const Icon(Icons.add),
-                      label: const Text('创建第一个世界'),
+                      label: const AppText('创建第一个世界'),
                     ),
                     OutlinedButton.icon(
                       onPressed: onTutorial,
@@ -577,7 +631,7 @@ class _EmptyState extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       icon: const Icon(Icons.school_outlined),
-                      label: const Text('先看完整教程'),
+                      label: const AppText('先看完整教程'),
                     ),
                   ],
                 ),
@@ -614,16 +668,22 @@ class _GuideStep extends StatelessWidget {
               radius: 18,
               backgroundColor: colors.primaryContainer,
               foregroundColor: colors.onPrimaryContainer,
-              child: Text('$number'),
+              child: AppText('$number'),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  AppText(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 4),
-                  Text(body, style: TextStyle(color: colors.onSurfaceVariant)),
+                  AppText(
+                    body,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
                 ],
               ),
             ),
@@ -652,11 +712,11 @@ class _ErrorCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Icon(Icons.error_outline),
-              const Text('暂时无法读取本地项目。数据没有被删除，请重试。'),
+              const AppText('暂时无法读取本地项目。数据没有被删除，请重试。'),
               FilledButton.tonalIcon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('重新读取'),
+                label: const AppText('重新读取'),
               ),
             ],
           ),

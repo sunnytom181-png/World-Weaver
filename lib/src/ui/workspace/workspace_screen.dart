@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/models.dart';
+import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
 import '../motion.dart';
 import '../project_transfer.dart';
@@ -11,9 +12,11 @@ import 'control_page.dart';
 import 'entities_page.dart';
 import 'factions_page.dart';
 import 'immersive_page.dart';
+import 'simple_start_page.dart';
 import 'simulation_page.dart';
 import 'timeline_page.dart';
 import 'world_page.dart';
+import 'workspace_mode.dart';
 
 class WorkspaceScreen extends ConsumerStatefulWidget {
   const WorkspaceScreen({
@@ -33,7 +36,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   var _index = 0;
   var _tourStep = 0;
   var _tourActive = false;
+  List<WorkspaceTourStep> _activeTourSteps = const [];
   final _navigationTourKey = GlobalKey();
+  final _simpleStartTourKey = GlobalKey();
   final _worldPageTourKey = GlobalKey();
   final _worldAiTourKey = GlobalKey();
   final _entitiesPageTourKey = GlobalKey();
@@ -51,7 +56,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     }
   }
 
-  static const _creatorDestinations = [
+  static const _advancedDestinations = [
     _Destination('世界', '世界志', Icons.language_outlined, Icons.language),
     _Destination(
       '实体',
@@ -65,7 +70,14 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     _Destination('控制', '控制', Icons.tune_outlined, Icons.tune),
   ];
 
-  List<WorkspaceTourStep> get _tourSteps => [
+  static const _simpleDestinations = [
+    _Destination('开始', '从这里开始', Icons.explore_outlined, Icons.explore),
+    _Destination('设定', '世界设定', Icons.menu_book_outlined, Icons.menu_book),
+    _Destination('角色', '角色与政权', Icons.people_outline, Icons.people),
+    _Destination('文游', '开始文游', Icons.play_circle_outline, Icons.play_circle),
+  ];
+
+  List<WorkspaceTourStep> get _advancedTourSteps => [
     WorkspaceTourStep(
       eyebrow: '工作台地图',
       title: '先看清这几个入口',
@@ -140,6 +152,41 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     ),
   ];
 
+  List<WorkspaceTourStep> get _simpleTourSteps => [
+    WorkspaceTourStep(
+      eyebrow: '简化模式',
+      title: '先从三步清单开始',
+      body: '这里会告诉你还缺什么：先写背景，再准备两名行动者，然后开始第一场文游。',
+      hint: '简化模式只收起高级入口，不会删掉任何世界内容。',
+      pageIndex: 0,
+      targetKey: _simpleStartTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '世界设定',
+      title: '写一点就能开始',
+      body: '世界名称和创建时的一句话背景已经会交给 AI。你可以继续补充，也可以直接让 AI 生成待审核草稿。',
+      hint: '第一次只要交代时代、地点和主要矛盾。',
+      pageIndex: 1,
+      targetKey: _worldPageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '角色与政权',
+      title: '先准备两名行动者',
+      body: '人物、国家和组织都在这里。你可以亲自创建，也可以让 AI 提出草稿，再决定哪些要加入世界。',
+      hint: '关系图是可选的；不知道怎么填时可以先跳过。',
+      pageIndex: 2,
+      targetKey: _entitiesPageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '开始文游',
+      title: '创建第一场人物场景',
+      body: '选择参与者，写清场景目标，再推进一到三个步骤。遇到需要判断的结果时，软件会停下来让你确认。',
+      hint: '想管理阵营、时间线或模型席位时，随时切到完整模式。',
+      pageIndex: 3,
+      targetKey: _simulationPageTourKey,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final project = ref.watch(projectProvider(widget.projectId));
@@ -155,6 +202,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final immersiveEntityId = settings['immersiveEntityId'] as String?;
     final immersive =
         perspective == PerspectiveMode.immersive && immersiveEntityId != null;
+    final workspaceMode = WorkspaceMode.fromSettings(settings);
     final destinations = immersive
         ? const [
             _Destination(
@@ -164,12 +212,46 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               Icons.theater_comedy,
             ),
           ]
-        : _creatorDestinations;
+        : workspaceMode == WorkspaceMode.simple
+        ? _simpleDestinations
+        : _advancedDestinations;
     final pages = immersive
         ? [
             ImmersivePage(
               projectId: widget.projectId,
               entityId: immersiveEntityId,
+            ),
+          ]
+        : workspaceMode == WorkspaceMode.simple
+        ? [
+            KeyedSubtree(
+              key: _simpleStartTourKey,
+              child: SimpleStartPage(
+                projectId: widget.projectId,
+                onOpenLore: () => setState(() => _index = 1),
+                onOpenCast: () => setState(() => _index = 2),
+                onOpenPlay: () => setState(() => _index = 3),
+                onUseAdvancedMode: () =>
+                    _setWorkspaceMode(WorkspaceMode.advanced),
+              ),
+            ),
+            KeyedSubtree(
+              key: _worldPageTourKey,
+              child: WorldPage(
+                projectId: widget.projectId,
+                tutorialAiTargetKey: _worldAiTourKey,
+              ),
+            ),
+            KeyedSubtree(
+              key: _entitiesPageTourKey,
+              child: EntitiesPage(
+                projectId: widget.projectId,
+                tutorialRelationTargetKey: _relationTourKey,
+              ),
+            ),
+            KeyedSubtree(
+              key: _simulationPageTourKey,
+              child: SimulationPage(projectId: widget.projectId),
             ),
           ]
         : [
@@ -238,14 +320,14 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                     for (final destination in destinations)
                       NavigationRailDestination(
                         icon: Tooltip(
-                          message: destination.label,
+                          message: appText(context, destination.label),
                           child: Icon(destination.icon),
                         ),
                         selectedIcon: Tooltip(
-                          message: destination.label,
+                          message: appText(context, destination.label),
                           child: Icon(destination.selectedIcon),
                         ),
-                        label: Text(destination.label),
+                        label: AppText(destination.label),
                       ),
                   ],
                 ),
@@ -267,7 +349,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                     compact: width < 760 || textScale > 1.35,
                     showSearch: width >= 1120 && textScale <= 1.25,
                     activeOperationCount: activeOperations.length,
+                    workspaceMode: immersive ? null : workspaceMode,
                     onBack: () => context.go('/'),
+                    onModeChanged: immersive ? null : _setWorkspaceMode,
                     onSearch: () => _showCommandPalette(
                       context,
                       destinations,
@@ -288,7 +372,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                                 .read(modelRequestCoordinatorProvider)
                                 .cancelAll();
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('已请求取消 $count 个模型操作。')),
+                              SnackBar(content: AppText('已请求取消 $count 个模型操作。')),
                             );
                           },
                     onLeaveImmersive: !immersive || projectRecord == null
@@ -331,14 +415,15 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                     NavigationDestination(
                       icon: Icon(destination.icon),
                       selectedIcon: Icon(destination.selectedIcon),
-                      label: destination.label,
+                      label: appText(context, destination.label),
                     ),
                 ],
               ),
             ),
     );
     if (!_tourActive || immersive) return workspace;
-    final steps = _tourSteps;
+    final steps = _activeTourSteps;
+    if (steps.isEmpty) return workspace;
     return Stack(
       children: [
         workspace,
@@ -376,19 +461,24 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     );
     if (perspective == PerspectiveMode.immersive) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('界面导览需要创作者视角；请先返回创作者视角后再开始。')),
+        const SnackBar(content: AppText('界面导览需要创作者视角；请先返回创作者视角后再开始。')),
       );
       return;
     }
+    final workspaceMode = WorkspaceMode.fromSettings(settings);
+    final steps = workspaceMode == WorkspaceMode.simple
+        ? _simpleTourSteps
+        : _advancedTourSteps;
     setState(() {
       _tourStep = 0;
-      _index = _tourSteps.first.pageIndex;
+      _activeTourSteps = steps;
+      _index = steps.first.pageIndex;
       _tourActive = true;
     });
   }
 
   void _moveTourTo(int step) {
-    final target = _tourSteps[step];
+    final target = _activeTourSteps[step];
     setState(() {
       _tourStep = step;
       _index = target.pageIndex;
@@ -406,7 +496,39 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     });
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('界面导览完成。现在可以从世界志开始创建。')));
+    ).showSnackBar(const SnackBar(content: AppText('界面导览完成。现在可以开始创建世界了。')));
+  }
+
+  Future<void> _setWorkspaceMode(WorkspaceMode mode) async {
+    final project = await ref
+        .read(databaseProvider)
+        .findProject(widget.projectId);
+    if (project == null) return;
+    final settings = decodeJsonMap(project.settingsJson);
+    if (WorkspaceMode.fromSettings(settings) == mode) return;
+    final nextSettings = Map<String, Object?>.from(settings)
+      ..['workspaceMode'] = mode.name;
+    await ref
+        .read(databaseProvider)
+        .updateProjectSettings(
+          projectId: widget.projectId,
+          settings: nextSettings,
+        );
+    if (!mounted) return;
+    setState(() {
+      _index = 0;
+      _tourActive = false;
+      _activeTourSteps = const [];
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: AppText(
+          mode == WorkspaceMode.simple
+              ? '已切换到简化模式。世界数据没有改变。'
+              : '已切换到完整模式。全部高级工具已经显示。',
+        ),
+      ),
+    );
   }
 }
 
@@ -417,7 +539,9 @@ class _WorkspaceLocationBar extends StatelessWidget {
     required this.compact,
     required this.showSearch,
     required this.activeOperationCount,
+    required this.workspaceMode,
     required this.onBack,
+    required this.onModeChanged,
     required this.onSearch,
     required this.onExport,
     required this.onCancelOperations,
@@ -429,7 +553,9 @@ class _WorkspaceLocationBar extends StatelessWidget {
   final bool compact;
   final bool showSearch;
   final int activeOperationCount;
+  final WorkspaceMode? workspaceMode;
   final VoidCallback onBack;
+  final ValueChanged<WorkspaceMode>? onModeChanged;
   final VoidCallback onSearch;
   final VoidCallback? onExport;
   final VoidCallback? onCancelOperations;
@@ -443,14 +569,14 @@ class _WorkspaceLocationBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          AppText(
             projectName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 1),
-          Text(
+          AppText(
             sectionName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -468,12 +594,55 @@ class _WorkspaceLocationBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: '返回项目列表',
+            tooltip: appText(context, '返回项目列表'),
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back),
           ),
           const SizedBox(width: 4),
           title,
+          if (workspaceMode != null && onModeChanged != null) ...[
+            const SizedBox(width: 10),
+            if (!compact)
+              SegmentedButton<WorkspaceMode>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: WorkspaceMode.simple,
+                    icon: Icon(Icons.auto_awesome_outlined, size: 18),
+                    label: AppText('简化'),
+                  ),
+                  ButtonSegment(
+                    value: WorkspaceMode.advanced,
+                    icon: Icon(Icons.tune_outlined, size: 18),
+                    label: AppText('完整'),
+                  ),
+                ],
+                selected: {workspaceMode!},
+                onSelectionChanged: (selection) {
+                  onModeChanged!(selection.first);
+                },
+              )
+            else
+              PopupMenuButton<WorkspaceMode>(
+                tooltip: appText(context, '切换工作模式'),
+                icon: Icon(
+                  workspaceMode == WorkspaceMode.simple
+                      ? Icons.auto_awesome_outlined
+                      : Icons.tune_outlined,
+                ),
+                onSelected: onModeChanged,
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: WorkspaceMode.simple,
+                    child: AppText('简化模式'),
+                  ),
+                  PopupMenuItem(
+                    value: WorkspaceMode.advanced,
+                    child: AppText('完整模式'),
+                  ),
+                ],
+              ),
+          ],
           if (showSearch) ...[
             const SizedBox(width: 16),
             ConstrainedBox(
@@ -494,7 +663,7 @@ class _WorkspaceLocationBar extends StatelessWidget {
                     children: [
                       const Icon(Icons.search, size: 18),
                       const SizedBox(width: 8),
-                      const Expanded(child: Text('搜索或运行命令…')),
+                      const Expanded(child: AppText('搜索或运行命令…')),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: colors.surfaceContainer,
@@ -505,7 +674,7 @@ class _WorkspaceLocationBar extends StatelessWidget {
                             horizontal: 6,
                             vertical: 3,
                           ),
-                          child: Text(
+                          child: AppText(
                             'Ctrl K',
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
@@ -519,20 +688,23 @@ class _WorkspaceLocationBar extends StatelessWidget {
           ],
           if (onLeaveImmersive != null)
             IconButton(
-              tooltip: '返回创作者视角',
+              tooltip: appText(context, '返回创作者视角'),
               onPressed: onLeaveImmersive,
               icon: const Icon(Icons.visibility_outlined),
             ),
           if (onExport != null)
             IconButton(
-              tooltip: '加密导出 .worldsim',
+              tooltip: appText(context, '加密导出 .worldsim'),
               onPressed: onExport,
               icon: const Icon(Icons.ios_share_outlined),
             ),
           IconButton(
-            tooltip: activeOperationCount == 0
-                ? '当前没有模型请求'
-                : '取消全部模型请求（$activeOperationCount）',
+            tooltip: appText(
+              context,
+              activeOperationCount == 0
+                  ? '当前没有模型请求'
+                  : '取消全部模型请求（$activeOperationCount）',
+            ),
             onPressed: onCancelOperations,
             icon: activeOperationCount == 0
                 ? const Icon(Icons.stop_circle_outlined)
@@ -622,7 +794,7 @@ class _SectionTab extends StatelessWidget {
                               : FontWeight.w600,
                         ) ??
                         const TextStyle(),
-                    child: Text(label),
+                    child: AppText(label),
                   ),
                 ),
               ),
@@ -682,17 +854,17 @@ Future<void> _showCommandPalette(
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('快速前往'),
+      title: const AppText('快速前往'),
       content: SizedBox(
         width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const TextField(
+            TextField(
               autofocus: true,
               decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: '搜索世界、实体或命令…',
+                hintText: appText(context, '搜索世界、实体或命令…'),
               ),
             ),
             const SizedBox(height: 12),
@@ -700,7 +872,7 @@ Future<void> _showCommandPalette(
               ListTile(
                 selected: index == selectedIndex,
                 leading: Icon(destinations[index].icon),
-                title: Text(destinations[index].sectionLabel),
+                title: AppText(destinations[index].sectionLabel),
                 trailing: index == selectedIndex
                     ? const Icon(Icons.check, size: 18)
                     : null,

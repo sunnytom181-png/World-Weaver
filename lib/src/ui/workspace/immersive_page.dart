@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
@@ -27,7 +29,7 @@ class ImmersivePage extends ConsumerWidget {
         .where((candidate) => candidate.id == entityId)
         .firstOrNull;
     if (project == null || record == null) {
-      return const Center(child: Text('沉浸身份已失效，请返回创作者视角重新选择。'));
+      return const Center(child: AppText('沉浸身份已失效，请返回创作者视角重新选择。'));
     }
     final actor = entityFromRecord(record);
     final knowledge = ref.watch(
@@ -107,7 +109,7 @@ class ImmersivePage extends ConsumerWidget {
           children: [
             CircleAvatar(
               radius: 28,
-              child: Text(
+              child: AppText(
                 actor.name.characters.isEmpty
                     ? '?'
                     : actor.name.characters.first,
@@ -118,15 +120,15 @@ class ImmersivePage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AppText(
                     actor.name,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  Text(actor.summary),
+                  AppText(actor.summary),
                   const SizedBox(height: 8),
                   const Chip(
                     avatar: Icon(Icons.theater_comedy_outlined, size: 18),
-                    label: Text('沉浸身份 · 仅显示该身份可知信息'),
+                    label: AppText('沉浸身份 · 仅显示该身份可知信息'),
                   ),
                 ],
               ),
@@ -146,7 +148,7 @@ class ImmersivePage extends ConsumerWidget {
                         )
                       : null,
                   icon: const Icon(Icons.smart_toy_outlined),
-                  label: const Text('让 AI 建议'),
+                  label: const AppText('让 AI 建议'),
                 ),
                 FilledButton.icon(
                   onPressed: canAct
@@ -161,7 +163,7 @@ class ImmersivePage extends ConsumerWidget {
                         )
                       : null,
                   icon: const Icon(Icons.send_outlined),
-                  label: const Text('提交行动'),
+                  label: const AppText('提交行动'),
                 ),
               ],
             ),
@@ -175,9 +177,9 @@ class ImmersivePage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (latestHandoff == null)
-                const Text('暂无独立交接摘要；请以当前正式状态和已知事实继续。')
+                const AppText('暂无独立交接摘要；请以当前正式状态和已知事实继续。')
               else ...[
-                Text(
+                AppText(
                   latestHandoff.title,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -186,7 +188,7 @@ class ImmersivePage extends ConsumerWidget {
               ],
               if (ownPending.isNotEmpty) ...[
                 const Divider(height: 28),
-                Text(
+                AppText(
                   'AI 或先前控制者留下的待裁定计划',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -194,8 +196,8 @@ class ImmersivePage extends ConsumerWidget {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.pending_actions_outlined),
-                    title: Text(action.intent),
-                    subtitle: Text(
+                    title: AppText(action.intent),
+                    subtitle: AppText(
                       '${action.actionType} · ${action.visibility.name}',
                     ),
                   ),
@@ -212,14 +214,14 @@ class ImmersivePage extends ConsumerWidget {
               title: '当前正式状态',
               icon: Icons.badge_outlined,
               child: actor.values.isEmpty
-                  ? const Text('暂无结构化状态。')
+                  ? const AppText('暂无结构化状态。')
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final entry in actor.values.entries)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6),
-                            child: Text('${entry.key}：${entry.value}'),
+                            child: AppText('${entry.key}：${entry.value}'),
                           ),
                       ],
                     ),
@@ -228,14 +230,14 @@ class ImmersivePage extends ConsumerWidget {
               title: '当前目标',
               icon: Icons.flag_outlined,
               child: actor.seat.goals.isEmpty
-                  ? const Text('暂无明确目标。')
+                  ? const AppText('暂无明确目标。')
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final goal in actor.seat.goals)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6),
-                            child: Text('• $goal'),
+                            child: AppText('• $goal'),
                           ),
                       ],
                     ),
@@ -244,17 +246,17 @@ class ImmersivePage extends ConsumerWidget {
               title: '正在进行',
               icon: Icons.play_circle_outline,
               child: activeRun == null
-                  ? const Text('当前没有进行中的推演。')
+                  ? const AppText('当前没有进行中的推演。')
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(activeRun.title),
-                        Text(
+                        AppText(activeRun.title),
+                        AppText(
                           '${activeRun.scale == SimulationScale.scene ? '场景' : '宏观'}'
                           ' · ${activeRun.currentStep}/${activeRun.stepLimit}',
                         ),
                         if (ownPending.isNotEmpty)
-                          Text('你的待裁定行动：${ownPending.length}'),
+                          AppText('你的待裁定行动：${ownPending.length}'),
                       ],
                     ),
             ),
@@ -266,22 +268,22 @@ class ImmersivePage extends ConsumerWidget {
           icon: Icons.psychology_alt_outlined,
           child: knowledge.when(
             data: (facts) => facts.isEmpty
-                ? const Text('暂无独立知识记录。')
+                ? const AppText('暂无独立知识记录。')
                 : Column(
                     children: [
                       for (final fact in facts)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.lightbulb_outline),
-                          title: Text(fact.content),
-                          subtitle: Text(
+                          title: AppText(fact.content),
+                          subtitle: AppText(
                             '可信度 ${(fact.confidence * 100).round()}%',
                           ),
                         ),
                     ],
                   ),
             loading: () => const LinearProgressIndicator(),
-            error: (error, stackTrace) => Text(error.toString()),
+            error: (error, stackTrace) => AppText(error.toString()),
           ),
         ),
         const SizedBox(height: 14),
@@ -289,20 +291,20 @@ class ImmersivePage extends ConsumerWidget {
           title: '可见关系',
           icon: Icons.hub_outlined,
           child: visibleRelations.isEmpty
-              ? const Text('没有可见关系。')
+              ? const AppText('没有可见关系。')
               : Column(
                   children: [
                     for (final relation in visibleRelations)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text(
+                        title: AppText(
                           '${entityNames[relation.sourceId] ?? '未知实体'}'
                           ' — ${relation.type} → '
                           '${entityNames[relation.targetId] ?? '未知实体'}',
                         ),
                         subtitle: relation.values.isEmpty
                             ? null
-                            : Text(relation.values.toString()),
+                            : AppText(relation.values.toString()),
                       ),
                   ],
                 ),
@@ -312,14 +314,14 @@ class ImmersivePage extends ConsumerWidget {
           title: '公开历史',
           icon: Icons.history_outlined,
           child: publicEvents.isEmpty
-              ? const Text('暂无公开事件。')
+              ? const AppText('暂无公开事件。')
               : Column(
                   children: [
                     for (final event in publicEvents)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.public, size: 20),
-                        title: Text(event.publicNarrative),
+                        title: AppText(event.publicNarrative),
                       ),
                   ],
                 ),
@@ -351,7 +353,7 @@ class ImmersivePage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('以 ${actor.name} 的身份行动'),
+          title: AppText('以 ${actor.name} 的身份行动'),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -360,7 +362,9 @@ class ImmersivePage extends ConsumerWidget {
                 children: [
                   TextField(
                     controller: actionType,
-                    decoration: const InputDecoration(labelText: '行动类型'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '行动类型'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -368,9 +372,9 @@ class ImmersivePage extends ConsumerWidget {
                     autofocus: true,
                     minLines: 3,
                     maxLines: 6,
-                    decoration: const InputDecoration(
-                      labelText: '行动意图',
-                      hintText: '描述想做什么，不要直接宣布已经成功。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '行动意图'),
+                      hintText: appText(context, '描述想做什么，不要直接宣布已经成功。'),
                     ),
                   ),
                   if (candidateTargets.isNotEmpty) ...[
@@ -382,7 +386,7 @@ class ImmersivePage extends ConsumerWidget {
                         children: [
                           for (final id in candidateTargets)
                             FilterChip(
-                              label: Text(entityNames[id]!),
+                              label: AppText(entityNames[id]!),
                               selected: targets.contains(id),
                               onSelected: (selected) {
                                 setDialogState(() {
@@ -399,19 +403,21 @@ class ImmersivePage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<VisibilityLevel>(
                     initialValue: visibility,
-                    decoration: const InputDecoration(labelText: '保密等级'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '保密等级'),
+                    ),
                     items: const [
                       DropdownMenuItem(
                         value: VisibilityLevel.private,
-                        child: Text('私密'),
+                        child: AppText('私密'),
                       ),
                       DropdownMenuItem(
                         value: VisibilityLevel.restricted,
-                        child: Text('相关方可知'),
+                        child: AppText('相关方可知'),
                       ),
                       DropdownMenuItem(
                         value: VisibilityLevel.public,
-                        child: Text('公开'),
+                        child: AppText('公开'),
                       ),
                     ],
                     onChanged: (value) {
@@ -427,12 +433,12 @@ class ImmersivePage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () =>
                   Navigator.pop(dialogContext, intent.text.trim().isNotEmpty),
-              child: const Text('送交裁定'),
+              child: const AppText('送交裁定'),
             ),
           ],
         ),
@@ -457,13 +463,13 @@ class ImmersivePage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('行动已送交正式裁定队列。')));
+        ).showSnackBar(const SnackBar(content: AppText('行动已送交正式裁定队列。')));
       }
     } on Object catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ).showSnackBar(SnackBar(content: AppText(error.toString())));
       }
     }
   }
@@ -492,13 +498,13 @@ class ImmersivePage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(result.message)));
+        ).showSnackBar(SnackBar(content: AppText(result.message)));
       }
     } on Object catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ).showSnackBar(SnackBar(content: AppText(error.toString())));
       }
     } finally {
       operation.complete();
@@ -549,7 +555,7 @@ class _WideCard extends StatelessWidget {
               children: [
                 Icon(icon),
                 const SizedBox(width: 8),
-                Text(title, style: Theme.of(context).textTheme.titleLarge),
+                AppText(title, style: Theme.of(context).textTheme.titleLarge),
               ],
             ),
             const SizedBox(height: 12),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
@@ -56,9 +58,9 @@ class ControlPage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('控制台', style: Theme.of(context).textTheme.headlineMedium),
+        AppText('控制台', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        const Text('在这里分配角色控制权、主持权和模型。'),
+        const AppText('在这里分配角色控制权、主持权和模型。'),
         const SizedBox(height: 18),
         _SectionCard(
           title: '帮助与学习',
@@ -66,12 +68,12 @@ class ControlPage extends ConsumerWidget {
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const CircleAvatar(child: Icon(Icons.school_outlined)),
-            title: const Text('完整新手教程'),
-            subtitle: const Text('教程会逐页介绍世界志、人物、阵营、推演和控制台。'),
+            title: const AppText('完整新手教程'),
+            subtitle: const AppText('教程会逐页介绍世界志、人物、阵营、推演和控制台。'),
             trailing: FilledButton.tonalIcon(
               onPressed: onOpenTutorial,
               icon: const Icon(Icons.replay_outlined),
-              label: const Text('重新开始'),
+              label: const AppText('重新开始'),
             ),
           ),
         ),
@@ -87,12 +89,12 @@ class ControlPage extends ConsumerWidget {
                   ButtonSegment(
                     value: PerspectiveMode.creator,
                     icon: Icon(Icons.visibility_outlined),
-                    label: Text('创作者'),
+                    label: AppText('创作者'),
                   ),
                   ButtonSegment(
                     value: PerspectiveMode.immersive,
                     icon: Icon(Icons.theater_comedy_outlined),
-                    label: Text('沉浸'),
+                    label: AppText('沉浸'),
                   ),
                 ],
                 selected: {perspective},
@@ -110,7 +112,7 @@ class ControlPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Chip(
                   avatar: const Icon(Icons.person_pin_outlined, size: 18),
-                  label: Text(
+                  label: AppText(
                     immersiveEntity == null
                         ? '沉浸实体已失效，请重新选择'
                         : '当前身份：${immersiveEntity.name}',
@@ -132,8 +134,8 @@ class ControlPage extends ConsumerWidget {
                   value:
                       authority.controllerFor(kind) ==
                       AuthorityController.human,
-                  title: Text(_authorityLabel(kind)),
-                  subtitle: Text(
+                  title: AppText(_authorityLabel(kind)),
+                  subtitle: AppText(
                     authority.controllerFor(kind) == AuthorityController.human
                         ? '当前由你控制'
                         : '当前交给 AI',
@@ -158,7 +160,7 @@ class ControlPage extends ConsumerWidget {
               final visibleItems = items
                   .where((item) => !factionTypeIds.contains(item.typeId))
                   .toList(growable: false);
-              if (visibleItems.isEmpty) return const Text('还没有可接管的角色或政权。');
+              if (visibleItems.isEmpty) return const AppText('还没有可接管的角色或政权。');
               return Column(
                 children: [
                   for (final record in visibleItems)
@@ -187,7 +189,7 @@ class ControlPage extends ConsumerWidget {
               );
             },
             loading: () => const LinearProgressIndicator(),
-            error: (error, stackTrace) => Text(error.toString()),
+            error: (error, stackTrace) => AppText(error.toString()),
           ),
         ),
         const SizedBox(height: 14),
@@ -197,14 +199,14 @@ class ControlPage extends ConsumerWidget {
           trailing: FilledButton.tonalIcon(
             onPressed: () => _addProvider(context, ref),
             icon: const Icon(Icons.add),
-            label: const Text('添加'),
+            label: const AppText('添加'),
           ),
           child: profiles.when(
             data: (items) {
               if (items.isEmpty) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('尚未添加模型服务。AI 席位暂时只能由人类控制。'),
+                  child: AppText('尚未添加模型服务。AI 席位暂时只能由人类控制。'),
                 );
               }
               return Column(
@@ -222,7 +224,7 @@ class ControlPage extends ConsumerWidget {
               );
             },
             loading: () => const LinearProgressIndicator(),
-            error: (error, stackTrace) => Text(error.toString()),
+            error: (error, stackTrace) => AppText(error.toString()),
           ),
         ),
         const SizedBox(height: 14),
@@ -236,14 +238,14 @@ class ControlPage extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Chip(label: Text('宏观回合 ≤ 5')),
-                  Chip(label: Text('场景步骤 ≤ 20')),
-                  Chip(label: Text('默认 Token ≤ 50,000')),
-                  Chip(label: Text('并发 1–5')),
+                  Chip(label: AppText('宏观回合 ≤ 5')),
+                  Chip(label: AppText('场景步骤 ≤ 20')),
+                  Chip(label: AppText('默认 Token ≤ 50,000')),
+                  Chip(label: AppText('并发 1–5')),
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
+              AppText(
                 '费用是根据下方价格和模型报告的用量估算；实际金额以服务商账单为准。'
                 '启用费用上限时，缺少价格的模型会在请求前停止。',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -261,12 +263,12 @@ class ControlPage extends ConsumerWidget {
                 : () =>
                       _editModelPrice(context, ref, profiles.value ?? const []),
             icon: const Icon(Icons.add),
-            label: const Text('添加价格'),
+            label: const AppText('添加价格'),
           ),
           child: prices.when(
             data: (items) {
               if (items.isEmpty) {
-                return const Text('尚未配置价格。仍可使用 Token 上限，但不能启用费用上限。');
+                return const AppText('尚未配置价格。仍可使用 Token 上限，但不能启用费用上限。');
               }
               final profileById = {
                 for (final profile
@@ -281,11 +283,11 @@ class ControlPage extends ConsumerWidget {
                       leading: const CircleAvatar(
                         child: Icon(Icons.attach_money),
                       ),
-                      title: Text(
+                      title: AppText(
                         '${profileById[price.providerProfileId]?.name ?? '已移除的服务'}'
                         ' · ${price.model}',
                       ),
-                      subtitle: Text(
+                      subtitle: AppText(
                         '输入 \$${price.inputUsdPerMillion.toStringAsFixed(4)} / 100万'
                         ' · 输出 \$${price.outputUsdPerMillion.toStringAsFixed(4)} / 100万'
                         '${price.sourceLabel.isEmpty ? '' : '\n${price.sourceLabel}'}',
@@ -295,7 +297,7 @@ class ControlPage extends ConsumerWidget {
                         spacing: 4,
                         children: [
                           IconButton(
-                            tooltip: '编辑价格',
+                            tooltip: appText(context, '编辑价格'),
                             onPressed: () => _editModelPrice(
                               context,
                               ref,
@@ -305,7 +307,7 @@ class ControlPage extends ConsumerWidget {
                             icon: const Icon(Icons.edit_outlined),
                           ),
                           IconButton(
-                            tooltip: '删除价格',
+                            tooltip: appText(context, '删除价格'),
                             onPressed: () => ref
                                 .read(databaseProvider)
                                 .deleteModelPrice(price.id),
@@ -318,7 +320,7 @@ class ControlPage extends ConsumerWidget {
               );
             },
             loading: () => const LinearProgressIndicator(),
-            error: (error, stackTrace) => Text(error.toString()),
+            error: (error, stackTrace) => AppText(error.toString()),
           ),
         ),
       ],
@@ -345,7 +347,7 @@ class ControlPage extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('请先创建一个可扮演实体。')));
+        ).showSnackBar(const SnackBar(content: AppText('请先创建一个可扮演实体。')));
       }
       return;
     }
@@ -354,26 +356,28 @@ class ControlPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('选择沉浸身份'),
+          title: const AppText('选择沉浸身份'),
           content: SizedBox(
             width: 520,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   '进入后，工作台只显示这个身份的正式状态、已知事实、可见关系与公开历史。'
                   '你在创作者视角已经看过的信息无法从记忆中抹去。',
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: selectedId,
-                  decoration: const InputDecoration(labelText: '扮演实体'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '扮演实体'),
+                  ),
                   items: [
                     for (final entity in entities)
                       DropdownMenuItem(
                         value: entity.id,
-                        child: Text(entity.name),
+                        child: AppText(entity.name),
                       ),
                   ],
                   onChanged: (value) {
@@ -388,11 +392,11 @@ class ControlPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, selectedId),
-              child: const Text('进入沉浸视角'),
+              child: const AppText('进入沉浸视角'),
             ),
           ],
         ),
@@ -482,7 +486,7 @@ class ControlPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? '添加模型价格' : '编辑模型价格'),
+          title: AppText(existing == null ? '添加模型价格' : '编辑模型价格'),
           content: SizedBox(
             width: 580,
             child: SingleChildScrollView(
@@ -491,12 +495,14 @@ class ControlPage extends ConsumerWidget {
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: profileId,
-                    decoration: const InputDecoration(labelText: '模型服务'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '模型服务'),
+                    ),
                     items: profiles
                         .map(
                           (profile) => DropdownMenuItem(
                             value: profile.id,
-                            child: Text(profile.name),
+                            child: AppText(profile.name),
                           ),
                         )
                         .toList(growable: false),
@@ -516,9 +522,9 @@ class ControlPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   TextField(
                     controller: model,
-                    decoration: const InputDecoration(
-                      labelText: '精确模型名称',
-                      helperText: '必须与席位配置中的模型名称完全一致。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '精确模型名称'),
+                      helperText: appText(context, '必须与席位配置中的模型名称完全一致。'),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -530,8 +536,8 @@ class ControlPage extends ConsumerWidget {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: const InputDecoration(
-                            labelText: '输入 USD / 100万 Token',
+                          decoration: InputDecoration(
+                            labelText: appText(context, '输入 USD / 100万 Token'),
                           ),
                         ),
                       ),
@@ -542,8 +548,8 @@ class ControlPage extends ConsumerWidget {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: const InputDecoration(
-                            labelText: '输出 USD / 100万 Token',
+                          decoration: InputDecoration(
+                            labelText: appText(context, '输出 USD / 100万 Token'),
                           ),
                         ),
                       ),
@@ -552,16 +558,16 @@ class ControlPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   TextField(
                     controller: source,
-                    decoration: const InputDecoration(
-                      labelText: '价格来源或生效日期（可选）',
-                      hintText: '例如：服务商控制台，2026-07-25',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '价格来源或生效日期（可选）'),
+                      hintText: appText(context, '例如：服务商控制台，2026-07-25'),
                     ),
                   ),
                   if (errorText != null) ...[
                     const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(
+                      child: AppText(
                         errorText!,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
@@ -576,7 +582,7 @@ class ControlPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -594,7 +600,7 @@ class ControlPage extends ConsumerWidget {
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('保存'),
+              child: const AppText('保存'),
             ),
           ],
         ),
@@ -656,7 +662,7 @@ class ControlPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('配置席位 · ${entity.name}'),
+          title: AppText('配置席位 · ${entity.name}'),
           content: SizedBox(
             width: 640,
             height: MediaQuery.sizeOf(context).height * 0.65,
@@ -665,12 +671,14 @@ class ControlPage extends ConsumerWidget {
                 children: [
                   DropdownButtonFormField<ControllerMode>(
                     initialValue: mode,
-                    decoration: const InputDecoration(labelText: '控制方式'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '控制方式'),
+                    ),
                     items: ControllerMode.values
                         .map(
                           (value) => DropdownMenuItem(
                             value: value,
-                            child: Text(_modeLabel(value)),
+                            child: AppText(_modeLabel(value)),
                           ),
                         )
                         .toList(growable: false),
@@ -681,16 +689,18 @@ class ControlPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String?>(
                     initialValue: profileId,
-                    decoration: const InputDecoration(labelText: '模型服务'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '模型服务'),
+                    ),
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('不分配模型'),
+                        child: AppText('不分配模型'),
                       ),
                       ...profiles.map(
                         (profile) => DropdownMenuItem<String?>(
                           value: profile.id,
-                          child: Text(profile.name),
+                          child: AppText(profile.name),
                         ),
                       ),
                     ],
@@ -711,21 +721,25 @@ class ControlPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   TextField(
                     controller: model,
-                    decoration: const InputDecoration(labelText: '模型名称'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '模型名称'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String?>(
                     initialValue: fallbackProfileId,
-                    decoration: const InputDecoration(labelText: '备用模型服务'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '备用模型服务'),
+                    ),
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('不配置备用模型'),
+                        child: AppText('不配置备用模型'),
                       ),
                       ...profiles.map(
                         (profile) => DropdownMenuItem<String?>(
                           value: profile.id,
-                          child: Text(profile.name),
+                          child: AppText(profile.name),
                         ),
                       ),
                     ],
@@ -747,16 +761,16 @@ class ControlPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   TextField(
                     controller: fallbackModel,
-                    decoration: const InputDecoration(
-                      labelText: '备用模型名称',
-                      helperText: '主模型发生可回退故障时最多调用一次。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '备用模型名称'),
+                      helperText: appText(context, '主模型发生可回退故障时最多调用一次。'),
                     ),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: fallbackEnabled,
-                    title: const Text('预先授权使用备用模型'),
-                    subtitle: const Text('可能把同一席位上下文发送给另一服务商，并产生额外费用。'),
+                    title: const AppText('预先授权使用备用模型'),
+                    subtitle: const AppText('可能把同一席位上下文发送给另一服务商，并产生额外费用。'),
                     onChanged: fallbackProfileId == null
                         ? null
                         : (value) {
@@ -768,16 +782,18 @@ class ControlPage extends ConsumerWidget {
                     controller: goals,
                     minLines: 3,
                     maxLines: 5,
-                    decoration: const InputDecoration(labelText: '目标（每行一项）'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '目标（每行一项）'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: systemPrompt,
                     minLines: 4,
                     maxLines: 8,
-                    decoration: const InputDecoration(
-                      labelText: '身份与决策风格',
-                      hintText: '不要在这里写其他实体不应知道的秘密。',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '身份与决策风格'),
+                      hintText: appText(context, '不要在这里写其他实体不应知道的秘密。'),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -787,8 +803,8 @@ class ControlPage extends ConsumerWidget {
                         child: TextField(
                           controller: maxTokens,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: '单次最大输出 Token',
+                          decoration: InputDecoration(
+                            labelText: appText(context, '单次最大输出 Token'),
                           ),
                         ),
                       ),
@@ -797,7 +813,7 @@ class ControlPage extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('创造度 ${temperature.toStringAsFixed(1)}'),
+                            AppText('创造度 ${temperature.toStringAsFixed(1)}'),
                             Slider(
                               value: temperature.clamp(0, 2),
                               max: 2,
@@ -818,7 +834,7 @@ class ControlPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -832,7 +848,7 @@ class ControlPage extends ConsumerWidget {
                             secondaryModel != primaryModel));
                 if (fallbackValid) Navigator.pop(dialogContext, true);
               },
-              child: const Text('保存席位'),
+              child: const AppText('保存席位'),
             ),
           ],
         ),
@@ -852,8 +868,8 @@ class ControlPage extends ConsumerWidget {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('确认备用模型授权'),
-          content: Text(
+          title: const AppText('确认备用模型授权'),
+          content: AppText(
             '当主模型发生超时、限流、拒绝、上下文超长、服务端错误或'
             '结构化输出失败时，World-Weaver 将最多尝试一次'
             '“${fallbackProfile.name} / ${fallbackModel.text.trim()}”。\n\n'
@@ -863,11 +879,11 @@ class ControlPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('不授权'),
+              child: const AppText('不授权'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('确认授权一次回退'),
+              child: const AppText('确认授权一次回退'),
             ),
           ],
         ),
@@ -937,12 +953,12 @@ class _SectionCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      AppText(
                         title,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 3),
-                      Text(
+                      AppText(
                         subtitle,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -983,8 +999,8 @@ class _SeatTile extends StatelessWidget {
       leading: CircleAvatar(
         child: Icon(human ? Icons.person : Icons.smart_toy_outlined),
       ),
-      title: Text(entity.name),
-      subtitle: Text(
+      title: AppText(entity.name),
+      subtitle: AppText(
         human
             ? '你正在扮演'
             : '${_modeLabel(entity.seat.mode)}'
@@ -996,11 +1012,11 @@ class _SeatTile extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: onConfigure,
             icon: const Icon(Icons.tune, size: 18),
-            label: const Text('模型与角色'),
+            label: const AppText('模型与角色'),
           ),
           FilledButton.tonal(
             onPressed: onToggle,
-            child: Text(human ? '释放' : '接管'),
+            child: AppText(human ? '释放' : '接管'),
           ),
         ],
       ),
@@ -1027,17 +1043,17 @@ class _ProviderTile extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const CircleAvatar(child: Icon(Icons.memory)),
-      title: Text(profile.name),
-      subtitle: Text(
+      title: AppText(profile.name),
+      subtitle: AppText(
         '${preset.name} · '
         '${profile.defaultModel.isEmpty ? '尚未选择模型' : profile.defaultModel}',
       ),
       trailing: Wrap(
         spacing: 4,
         children: [
-          TextButton(onPressed: onChooseModel, child: const Text('选择模型')),
+          TextButton(onPressed: onChooseModel, child: const AppText('选择模型')),
           PopupMenuButton<String>(
-            tooltip: '更多操作',
+            tooltip: appText(context, '更多操作'),
             onSelected: (value) {
               switch (value) {
                 case 'test':
@@ -1047,9 +1063,9 @@ class _ProviderTile extends StatelessWidget {
               }
             },
             itemBuilder: (context) => const [
-              PopupMenuItem(value: 'test', child: Text('测试连接')),
+              PopupMenuItem(value: 'test', child: AppText('测试连接')),
               PopupMenuDivider(),
-              PopupMenuItem(value: 'delete', child: Text('删除模型服务')),
+              PopupMenuItem(value: 'delete', child: AppText('删除模型服务')),
             ],
           ),
         ],

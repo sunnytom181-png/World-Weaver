@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -90,7 +92,7 @@ class EntitiesPage extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: Text(error.toString())),
+        error: (error, stackTrace) => Center(child: AppText(error.toString())),
       );
     }
     return Padding(
@@ -110,19 +112,19 @@ class EntitiesPage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        AppText(
                           '人物与政权',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        const Text('角色、政权和组织放在这里；阵营与派系在单独页面管理。'),
+                        const AppText('角色、政权和组织放在这里；阵营与派系在单独页面管理。'),
                       ],
                     ),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => _createType(context, ref),
                     icon: const Icon(Icons.schema_outlined),
-                    label: const Text('实体类型'),
+                    label: const AppText('实体类型'),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => showDialog<void>(
@@ -133,14 +135,14 @@ class EntitiesPage extends ConsumerWidget {
                       ),
                     ),
                     icon: const Icon(Icons.auto_awesome),
-                    label: const Text('AI 生成政权 / 角色'),
+                    label: const AppText('AI 生成政权 / 角色'),
                   ),
                   FilledButton.icon(
                     onPressed: () {
                       _createEntity(context, ref, regularTypes);
                     },
                     icon: const Icon(Icons.add),
-                    label: const Text('新建实体'),
+                    label: const AppText('新建实体'),
                   ),
                   KeyedSubtree(
                     key: tutorialRelationTargetKey,
@@ -154,7 +156,7 @@ class EntitiesPage extends ConsumerWidget {
                                   .toList(growable: false),
                             ),
                       icon: const Icon(Icons.share_outlined),
-                      label: const Text('新建关系'),
+                      label: const AppText('新建关系'),
                     ),
                   ),
                 ],
@@ -253,10 +255,12 @@ class EntitiesPage extends ConsumerWidget {
                                 return Card(
                                   child: ListTile(
                                     leading: CircleAvatar(
-                                      child: Text(entity.name.characters.first),
+                                      child: AppText(
+                                        entity.name.characters.first,
+                                      ),
                                     ),
-                                    title: Text(entity.name),
-                                    subtitle: Text(
+                                    title: AppText(entity.name),
+                                    subtitle: AppText(
                                       '${typeMap[record.typeId]?.name ?? '未知类型'}'
                                       ' · $relationCount 条关系'
                                       '${entity.summary.isEmpty ? '' : '\n${entity.summary}'}',
@@ -303,7 +307,7 @@ class EntitiesPage extends ConsumerWidget {
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) =>
-                  Center(child: Text(error.toString())),
+                  Center(child: AppText(error.toString())),
             ),
           ),
         ],
@@ -325,7 +329,7 @@ class EntitiesPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('创建实体类型'),
+          title: const AppText('创建实体类型'),
           content: SizedBox(
             width: 660,
             height: 540,
@@ -334,20 +338,22 @@ class EntitiesPage extends ConsumerWidget {
                 TextField(
                   controller: name,
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: '类型名称',
-                    hintText: '人物、组织、政权、国家……',
+                  decoration: InputDecoration(
+                    labelText: appText(context, '类型名称'),
+                    hintText: appText(context, '人物、组织、政权、国家……'),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: description,
-                  decoration: const InputDecoration(labelText: '说明'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '说明'),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    const Text(
+                    const AppText(
                       '字段',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
@@ -364,7 +370,7 @@ class EntitiesPage extends ConsumerWidget {
                         });
                       },
                       icon: const Icon(Icons.add),
-                      label: const Text('添加字段'),
+                      label: const AppText('添加字段'),
                     ),
                   ],
                 ),
@@ -380,8 +386,8 @@ class EntitiesPage extends ConsumerWidget {
                           Expanded(
                             child: TextField(
                               controller: field.keyController,
-                              decoration: const InputDecoration(
-                                labelText: '字段键',
+                              decoration: InputDecoration(
+                                labelText: appText(context, '字段键'),
                               ),
                             ),
                           ),
@@ -389,8 +395,8 @@ class EntitiesPage extends ConsumerWidget {
                           Expanded(
                             child: TextField(
                               controller: field.labelController,
-                              decoration: const InputDecoration(
-                                labelText: '显示名称',
+                              decoration: InputDecoration(
+                                labelText: appText(context, '显示名称'),
                               ),
                             ),
                           ),
@@ -398,14 +404,14 @@ class EntitiesPage extends ConsumerWidget {
                           Expanded(
                             child: DropdownButtonFormField<FieldKind>(
                               initialValue: field.kind,
-                              decoration: const InputDecoration(
-                                labelText: '类型',
+                              decoration: InputDecoration(
+                                labelText: appText(context, '类型'),
                               ),
                               items: FieldKind.values
                                   .map(
                                     (kind) => DropdownMenuItem(
                                       value: kind,
-                                      child: Text(_fieldKindLabel(kind)),
+                                      child: AppText(_fieldKindLabel(kind)),
                                     ),
                                   )
                                   .toList(growable: false),
@@ -415,7 +421,7 @@ class EntitiesPage extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: '移除字段',
+                            tooltip: appText(context, '移除字段'),
                             onPressed: fields.length == 1
                                 ? null
                                 : () {
@@ -436,7 +442,7 @@ class EntitiesPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -444,7 +450,7 @@ class EntitiesPage extends ConsumerWidget {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: const Text('创建'),
+              child: const AppText('创建'),
             ),
           ],
         ),
@@ -481,7 +487,7 @@ class EntitiesPage extends ConsumerWidget {
     if (entities.length < 2) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('至少需要两个实体才能创建关系')));
+      ).showSnackBar(const SnackBar(content: AppText('至少需要两个实体才能创建关系')));
       return;
     }
     await showDialog<void>(
@@ -502,7 +508,7 @@ class EntitiesPage extends ConsumerWidget {
     if (types.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请先创建一种实体类型')));
+      ).showSnackBar(const SnackBar(content: AppText('请先创建一种实体类型')));
       return;
     }
     var typeId = types.first.id;
@@ -513,7 +519,7 @@ class EntitiesPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('新建实体'),
+          title: const AppText('新建实体'),
           content: SizedBox(
             width: 540,
             child: Column(
@@ -521,12 +527,14 @@ class EntitiesPage extends ConsumerWidget {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: typeId,
-                  decoration: const InputDecoration(labelText: '实体类型'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '实体类型'),
+                  ),
                   items: types
                       .map(
                         (type) => DropdownMenuItem(
                           value: type.id,
-                          child: Text(type.name),
+                          child: AppText(type.name),
                         ),
                       )
                       .toList(growable: false),
@@ -540,24 +548,30 @@ class EntitiesPage extends ConsumerWidget {
                 TextField(
                   controller: name,
                   autofocus: true,
-                  decoration: const InputDecoration(labelText: '名称'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '名称'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: summary,
                   minLines: 3,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: '简介'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '简介'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<ControllerMode>(
                   initialValue: mode,
-                  decoration: const InputDecoration(labelText: '初始控制方式'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '初始控制方式'),
+                  ),
                   items: ControllerMode.values
                       .map(
                         (value) => DropdownMenuItem(
                           value: value,
-                          child: Text(_controllerLabel(value)),
+                          child: AppText(_controllerLabel(value)),
                         ),
                       )
                       .toList(growable: false),
@@ -571,7 +585,7 @@ class EntitiesPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -579,7 +593,7 @@ class EntitiesPage extends ConsumerWidget {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: const Text('创建'),
+              child: const AppText('创建'),
             ),
           ],
         ),
@@ -636,12 +650,12 @@ class EntitiesPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   entity.name,
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 6),
-                Text(entity.summary.isEmpty ? '暂无简介' : entity.summary),
+                AppText(entity.summary.isEmpty ? '暂无简介' : entity.summary),
                 const SizedBox(height: 20),
                 Wrap(
                   spacing: 8,
@@ -649,24 +663,24 @@ class EntitiesPage extends ConsumerWidget {
                   children: [
                     Chip(
                       avatar: const Icon(Icons.smart_toy_outlined, size: 18),
-                      label: Text(_controllerLabel(entity.seat.mode)),
+                      label: AppText(_controllerLabel(entity.seat.mode)),
                     ),
                     if (entity.seat.model?.isNotEmpty ?? false)
                       Chip(
                         avatar: const Icon(Icons.memory, size: 18),
-                        label: Text(entity.seat.model!),
+                        label: AppText(entity.seat.model!),
                       ),
-                    for (final tag in entity.tags) Chip(label: Text(tag)),
+                    for (final tag in entity.tags) Chip(label: AppText(tag)),
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                const AppText(
                   '所属阵营 / 派系',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 if (factionNames.isEmpty)
-                  const Text('尚未加入阵营')
+                  const AppText('尚未加入阵营')
                 else
                   Wrap(
                     spacing: 8,
@@ -675,17 +689,17 @@ class EntitiesPage extends ConsumerWidget {
                       for (final name in factionNames)
                         Chip(
                           avatar: const Icon(Icons.groups_outlined, size: 18),
-                          label: Text(name),
+                          label: AppText(name),
                         ),
                     ],
                   ),
                 const SizedBox(height: 16),
-                const Text(
+                const AppText(
                   '状态字段',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
-                Text(stateValues.isEmpty ? '尚未填写状态字段' : '$stateValues'),
+                AppText(stateValues.isEmpty ? '尚未填写状态字段' : '$stateValues'),
                 const SizedBox(height: 20),
                 Wrap(
                   spacing: 10,
@@ -697,14 +711,14 @@ class EntitiesPage extends ConsumerWidget {
                         Navigator.pop(sheetContext, 'model');
                       },
                       icon: const Icon(Icons.smart_toy_outlined),
-                      label: const Text('设置扮演模型'),
+                      label: const AppText('设置扮演模型'),
                     ),
                     FilledButton.tonalIcon(
                       onPressed: () {
                         Navigator.pop(sheetContext, 'edit');
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('编辑资料'),
+                      label: const AppText('编辑资料'),
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
@@ -716,7 +730,7 @@ class EntitiesPage extends ConsumerWidget {
                         Navigator.pop(sheetContext, 'delete');
                       },
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('删除'),
+                      label: const AppText('删除'),
                     ),
                   ],
                 ),
@@ -751,7 +765,7 @@ class EntitiesPage extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('无法读取删除范围：$error')));
+      ).showSnackBar(SnackBar(content: AppText('无法读取删除范围：$error')));
       return;
     }
     if (!context.mounted) return;
@@ -763,10 +777,10 @@ class EntitiesPage extends ConsumerWidget {
           Icons.warning_amber_rounded,
           color: Theme.of(dialogContext).colorScheme.error,
         ),
-        title: Text('删除“${entity.name}”？'),
+        title: AppText('删除“${entity.name}”？'),
         content: SizedBox(
           width: 500,
-          child: Text(
+          child: AppText(
             '删除后，它会从当前历史分支中移除。'
             '同时清理 ${impact.relationCount} 条关系、'
             '${impact.referencingEntityCount} 处实体引用、'
@@ -780,7 +794,7 @@ class EntitiesPage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: const AppText('取消'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -788,7 +802,7 @@ class EntitiesPage extends ConsumerWidget {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('继续删除'),
+            child: const AppText('继续删除'),
           ),
         ],
       ),
@@ -801,18 +815,20 @@ class EntitiesPage extends ConsumerWidget {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('最后确认'),
+          title: const AppText('最后确认'),
           content: SizedBox(
             width: 460,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('请输入完整名称“${entity.name}”以确认删除。'),
+                AppText('请输入完整名称“${entity.name}”以确认删除。'),
                 const SizedBox(height: 14),
                 TextField(
                   autofocus: true,
-                  decoration: const InputDecoration(labelText: '人物或政权名称'),
+                  decoration: InputDecoration(
+                    labelText: appText(context, '人物或政权名称'),
+                  ),
                   onChanged: (value) {
                     setDialogState(() => matches = value == entity.name);
                   },
@@ -828,7 +844,7 @@ class EntitiesPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -838,7 +854,7 @@ class EntitiesPage extends ConsumerWidget {
               onPressed: matches
                   ? () => Navigator.pop(dialogContext, true)
                   : null,
-              child: const Text('永久删除'),
+              child: const AppText('永久删除'),
             ),
           ],
         ),
@@ -852,12 +868,12 @@ class EntitiesPage extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已删除 ${entity.name}')));
+      ).showSnackBar(SnackBar(content: AppText('已删除 ${entity.name}')));
     } on Object catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+      ).showSnackBar(SnackBar(content: AppText('删除失败：$error')));
     }
   }
 
@@ -913,7 +929,7 @@ class EntitiesPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('编辑实体 · ${entity.name}'),
+          title: AppText('编辑实体 · ${entity.name}'),
           content: SizedBox(
             width: 640,
             height: 620,
@@ -923,21 +939,25 @@ class EntitiesPage extends ConsumerWidget {
                   TextField(
                     controller: name,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: '名称'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '名称'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: summary,
                     minLines: 3,
                     maxLines: 6,
-                    decoration: const InputDecoration(labelText: '简介'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '简介'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: tags,
-                    decoration: const InputDecoration(
-                      labelText: '标签',
-                      helperText: '使用逗号或换行分隔',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '标签'),
+                      helperText: appText(context, '使用逗号或换行分隔'),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -945,7 +965,7 @@ class EntitiesPage extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
+                    child: AppText(
                       '所属阵营 / 派系',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
@@ -953,7 +973,7 @@ class EntitiesPage extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
+                    child: AppText(
                       factions.isEmpty
                           ? '还没有阵营。请先到“阵营”页面创建。'
                           : '可以同时选择大阵营和其中的下级派系。',
@@ -969,7 +989,7 @@ class EntitiesPage extends ConsumerWidget {
                         children: [
                           for (final faction in factions)
                             FilterChip(
-                              label: Text(faction.name),
+                              label: AppText(faction.name),
                               selected: selectedFactionIds.contains(faction.id),
                               onSelected: (selected) {
                                 setDialogState(() {
@@ -993,10 +1013,10 @@ class EntitiesPage extends ConsumerWidget {
                       if (field.kind == FieldKind.boolean)
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(field.label),
+                          title: AppText(field.label),
                           subtitle: field.description.isEmpty
                               ? null
-                              : Text(field.description),
+                              : AppText(field.description),
                           value: booleanValues[field.key] ?? false,
                           onChanged: (value) {
                             setDialogState(
@@ -1018,7 +1038,7 @@ class EntitiesPage extends ConsumerWidget {
                               .map(
                                 (option) => DropdownMenuItem(
                                   value: option,
-                                  child: Text(option),
+                                  child: AppText(option),
                                 ),
                               )
                               .toList(growable: false),
@@ -1058,7 +1078,7 @@ class EntitiesPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -1066,7 +1086,7 @@ class EntitiesPage extends ConsumerWidget {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: const Text('保存'),
+              child: const AppText('保存'),
             ),
           ],
         ),
@@ -1108,7 +1128,7 @@ class EntitiesPage extends ConsumerWidget {
           if (context.mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(SnackBar(content: Text('${field.label} 必须是数字')));
+            ).showSnackBar(SnackBar(content: AppText('${field.label} 必须是数字')));
           }
           return;
         }
@@ -1312,8 +1332,8 @@ class _EntityStudioToolbar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('人物与政权', style: Theme.of(context).textTheme.titleLarge),
-                Text(
+                AppText('人物与政权', style: Theme.of(context).textTheme.titleLarge),
+                AppText(
                   '管理角色、政权、组织以及它们之间的关系。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -1345,7 +1365,7 @@ class _EntityStudioToolbar extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           PopupMenuButton<String>(
-            tooltip: '更多实体操作',
+            tooltip: appText(context, '更多实体操作'),
             onSelected: (value) {
               switch (value) {
                 case 'type':
@@ -1355,11 +1375,11 @@ class _EntityStudioToolbar extends StatelessWidget {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'type', child: Text('管理实体类型')),
+              const PopupMenuItem(value: 'type', child: AppText('管理实体类型')),
               PopupMenuItem(
                 value: 'relation',
                 enabled: onCreateRelation != null,
-                child: const Text('新建关系'),
+                child: const AppText('新建关系'),
               ),
             ],
             icon: const Icon(Icons.more_horiz),
@@ -1369,7 +1389,7 @@ class _EntityStudioToolbar extends StatelessWidget {
             child: FilledButton.tonalIcon(
               onPressed: onAssist,
               icon: const Icon(Icons.auto_awesome, size: 18),
-              label: const Text('AI 生成政权 / 角色'),
+              label: const AppText('AI 生成政权 / 角色'),
             ),
           ),
           const SizedBox(width: 8),
@@ -1377,7 +1397,7 @@ class _EntityStudioToolbar extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onCreateEntity,
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('新建实体'),
+              label: const AppText('新建实体'),
             ),
           ),
         ],
@@ -1413,7 +1433,7 @@ class _ModeButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
       ),
       icon: Icon(icon, size: 17),
-      label: Text(label),
+      label: AppText(label),
     );
   }
 }
@@ -1521,12 +1541,12 @@ class _EntityIndexPane extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: AppText(
                       entry.key,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  Text(
+                  AppText(
                     '${entry.value.length}',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -1586,7 +1606,7 @@ class _EntityIndexRow extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
+                child: AppText(
                   entity.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1643,18 +1663,18 @@ class _EntityDocumentPane extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
+                    child: AppText(
                       entity.name,
                       style: Theme.of(context).textTheme.headlineLarge,
                     ),
                   ),
                   Chip(
                     avatar: const Icon(Icons.verified_outlined, size: 15),
-                    label: const Text('正式'),
+                    label: const AppText('正式'),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    tooltip: '编辑实体',
+                    tooltip: appText(context, '编辑实体'),
                     onPressed: onEdit,
                     icon: const Icon(Icons.more_vert),
                   ),
@@ -1698,7 +1718,7 @@ class _EntityDocumentPane extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              Expanded(child: Text(goal)),
+                              Expanded(child: AppText(goal)),
                             ],
                           ),
                         ),
@@ -1717,7 +1737,7 @@ class _EntityDocumentPane extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final tag in entity.tags) Chip(label: Text(tag)),
+                      for (final tag in entity.tags) Chip(label: AppText(tag)),
                     ],
                   ),
                 ),
@@ -1726,7 +1746,7 @@ class _EntityDocumentPane extends StatelessWidget {
                   entity.tags.isEmpty)
                 _OpenDocumentSection(
                   title: '档案状态',
-                  child: Text(
+                  child: AppText(
                     '结构化字段尚未填写。编辑实体后，这里会按类型展示目标、立场、成员与其他资料。',
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
@@ -1758,7 +1778,7 @@ class _OpenDocumentSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          AppText(title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           child,
         ],
@@ -1823,13 +1843,13 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: AppText(
                   '重要关系 ${widget.relations.length}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               IconButton(
-                tooltip: '查看全部关系',
+                tooltip: appText(context, '查看全部关系'),
                 onPressed: () {},
                 icon: const Icon(Icons.arrow_outward, size: 18),
               ),
@@ -1839,7 +1859,7 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
           if (widget.relations.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
+              child: AppText(
                 '还没有与这个实体相关的关系。',
                 style: TextStyle(color: colors.onSurfaceVariant),
               ),
@@ -1855,9 +1875,9 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
           const SizedBox(height: 18),
           Divider(color: colors.outlineVariant),
           const SizedBox(height: 18),
-          Text('AI 助手 · 背景', style: Theme.of(context).textTheme.titleLarge),
+          AppText('AI 助手 · 背景', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 2),
-          Text(
+          AppText(
             '仅参考当前世界设定',
             style: Theme.of(
               context,
@@ -1869,8 +1889,8 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
             minLines: 4,
             maxLines: 6,
             maxLength: 240,
-            decoration: const InputDecoration(
-              hintText: '告诉 AI 想补充哪一部分…',
+            decoration: InputDecoration(
+              hintText: appText(context, '告诉 AI 想补充哪一部分…'),
               alignLabelWithHint: true,
             ),
           ),
@@ -1879,7 +1899,7 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
             child: FilledButton.icon(
               onPressed: () => widget.onAssist(_prompt.text.trim()),
               icon: const Icon(Icons.auto_awesome, size: 18),
-              label: const Text('补写这一节'),
+              label: const AppText('补写这一节'),
             ),
           ),
           const SizedBox(height: 14),
@@ -1893,7 +1913,7 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: AppText(
                   '生成结果先进入草稿',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -1944,12 +1964,12 @@ class _RelationContextRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AppText(
                     '${widgetEntityName(currentEntityId, entityNames)} $arrow $otherName',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  AppText(
                     relation.type,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -1960,7 +1980,7 @@ class _RelationContextRow extends StatelessWidget {
             ),
             Chip(
               visualDensity: VisualDensity.compact,
-              label: Text(relation.type),
+              label: AppText(relation.type),
             ),
           ],
         ),
@@ -2009,10 +2029,10 @@ class _PremiumEntityList extends StatelessWidget {
           leading: CircleAvatar(
             backgroundColor: colors.primaryContainer,
             foregroundColor: colors.onPrimaryContainer,
-            child: Text(entity.name.characters.first),
+            child: AppText(entity.name.characters.first),
           ),
-          title: Text(entity.name),
-          subtitle: Text(
+          title: AppText(entity.name),
+          subtitle: AppText(
             '${typeMap[record.typeId]?.name ?? '未知类型'} · $relationCount 条关系'
             '${entity.summary.isEmpty ? '' : '\n${entity.summary}'}',
             maxLines: 2,
@@ -2063,12 +2083,12 @@ class _PremiumEntityEmpty extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 22),
-                Text(
+                AppText(
                   hasTypes ? '创建第一个实体' : '先定义一种实体类型',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 9),
-                Text(
+                AppText(
                   hasTypes
                       ? '实体可以是人物、组织、政权、国家，或任何由你定义的行动者。'
                       : '类型决定实体拥有哪些字段；世界织机不会预设题材。',
@@ -2080,7 +2100,7 @@ class _PremiumEntityEmpty extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: hasTypes ? onCreateEntity : onCreateType,
                     icon: const Icon(Icons.add),
-                    label: Text(hasTypes ? '新建实体' : '创建实体类型'),
+                    label: AppText(hasTypes ? '新建实体' : '创建实体类型'),
                   ),
                 ),
               ],
@@ -2149,19 +2169,19 @@ class _EntityCard extends StatelessWidget {
                   const Spacer(),
                   Chip(
                     visualDensity: VisualDensity.compact,
-                    label: Text(typeName),
+                    label: AppText(typeName),
                   ),
                 ],
               ),
               const Spacer(),
-              Text(
+              AppText(
                 entity.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 7),
-              Text(
+              AppText(
                 entity.summary.isEmpty ? '等待补充设定' : entity.summary,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -2178,7 +2198,7 @@ class _EntityCard extends StatelessWidget {
                     color: colors.primary,
                   ),
                   const SizedBox(width: 6),
-                  Text(_controllerLabel(entity.seat.mode)),
+                  AppText(_controllerLabel(entity.seat.mode)),
                 ],
               ),
             ],
@@ -2212,12 +2232,12 @@ class _EntityEmpty extends StatelessWidget {
               children: [
                 const Icon(Icons.account_tree_outlined, size: 52),
                 const SizedBox(height: 16),
-                Text(
+                AppText(
                   hasTypes ? '创建第一个实体' : '先定义一种实体类型',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                Text(
+                AppText(
                   hasTypes
                       ? '实体可以是人物、组织、政权、国家或任何你定义的东西。'
                       : '类型决定实体拥有哪些字段；软件不会预设题材。',
@@ -2226,7 +2246,7 @@ class _EntityEmpty extends StatelessWidget {
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: hasTypes ? onCreateEntity : onCreateType,
-                  child: Text(hasTypes ? '新建实体' : '创建实体类型'),
+                  child: AppText(hasTypes ? '新建实体' : '创建实体类型'),
                 ),
               ],
             ),

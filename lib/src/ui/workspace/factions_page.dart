@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -33,12 +35,12 @@ class FactionsPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       '阵营与派系',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 4),
-                    const Text('先建立大阵营，再按需要添加下级派系。人物和政权可以同时属于多个阵营。'),
+                    const AppText('先建立大阵营，再按需要添加下级派系。人物和政权可以同时属于多个阵营。'),
                   ],
                 ),
               ),
@@ -50,7 +52,7 @@ class FactionsPage extends ConsumerWidget {
                   typeRecords: types.value ?? const <EntityTypeRecord>[],
                 ),
                 icon: const Icon(Icons.add),
-                label: const Text('新建大阵营'),
+                label: const AppText('新建大阵营'),
               ),
             ],
           ),
@@ -110,7 +112,7 @@ class FactionsPage extends ConsumerWidget {
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) =>
-                  Center(child: Text('读取阵营失败：$error')),
+                  Center(child: AppText('读取阵营失败：$error')),
             ),
           ),
         ],
@@ -154,7 +156,7 @@ class FactionsPage extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? '新建阵营' : '编辑 ${existing.name}'),
+          title: AppText(existing == null ? '新建阵营' : '编辑 ${existing.name}'),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -164,16 +166,18 @@ class FactionsPage extends ConsumerWidget {
                   TextField(
                     controller: name,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: '名称'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '名称'),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: summary,
                     minLines: 3,
                     maxLines: 6,
-                    decoration: const InputDecoration(
-                      labelText: '简介',
-                      hintText: '它为何存在，成员通常认同什么？',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '简介'),
+                      hintText: appText(context, '它为何存在，成员通常认同什么？'),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -181,16 +185,18 @@ class FactionsPage extends ConsumerWidget {
                     key: ValueKey(selectedParentId),
                     initialValue: selectedParentId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: '上级阵营'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '上级阵营'),
+                    ),
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('无，作为顶层阵营'),
+                        child: AppText('无，作为顶层阵营'),
                       ),
                       ...parentOptions.map(
                         (item) => DropdownMenuItem<String?>(
                           value: item.id,
-                          child: Text(item.name),
+                          child: AppText(item.name),
                         ),
                       ),
                     ],
@@ -205,10 +211,12 @@ class FactionsPage extends ConsumerWidget {
                   DropdownButtonFormField<String>(
                     key: ValueKey(level),
                     initialValue: level,
-                    decoration: const InputDecoration(labelText: '层级称呼'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '层级称呼'),
+                    ),
                     items: const [
-                      DropdownMenuItem(value: 'camp', child: Text('大阵营')),
-                      DropdownMenuItem(value: 'faction', child: Text('派系')),
+                      DropdownMenuItem(value: 'camp', child: AppText('大阵营')),
+                      DropdownMenuItem(value: 'faction', child: AppText('派系')),
                     ],
                     onChanged: (value) {
                       if (value != null) {
@@ -220,7 +228,7 @@ class FactionsPage extends ConsumerWidget {
                     const SizedBox(height: 8),
                     const Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('有上级的条目会显示在对应阵营下方。'),
+                      child: AppText('有上级的条目会显示在对应阵营下方。'),
                     ),
                   ],
                 ],
@@ -230,7 +238,7 @@ class FactionsPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -238,7 +246,7 @@ class FactionsPage extends ConsumerWidget {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              child: const Text('保存'),
+              child: const AppText('保存'),
             ),
           ],
         ),
@@ -425,20 +433,20 @@ class _FactionBranch extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
+                            child: AppText(
                               faction.name,
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                           ),
                           Chip(
                             visualDensity: VisualDensity.compact,
-                            label: Text(levelLabel),
+                            label: AppText(levelLabel),
                           ),
                         ],
                       ),
                       if (faction.summary.isNotEmpty) ...[
                         const SizedBox(height: 5),
-                        Text(
+                        AppText(
                           faction.summary,
                           style: TextStyle(color: colors.onSurfaceVariant),
                         ),
@@ -449,7 +457,7 @@ class _FactionBranch extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           if (directMembers.isEmpty)
-                            Text(
+                            AppText(
                               '暂无直属成员',
                               style: Theme.of(context).textTheme.bodySmall,
                             )
@@ -461,7 +469,7 @@ class _FactionBranch extends StatelessWidget {
                                   Icons.person_outline,
                                   size: 16,
                                 ),
-                                label: Text(member.name),
+                                label: AppText(member.name),
                               ),
                         ],
                       ),
@@ -469,7 +477,7 @@ class _FactionBranch extends StatelessWidget {
                   ),
                 ),
                 PopupMenuButton<String>(
-                  tooltip: '阵营操作',
+                  tooltip: appText(context, '阵营操作'),
                   onSelected: (value) {
                     if (value == 'child') {
                       onAddChild(node.record.id);
@@ -478,8 +486,8 @@ class _FactionBranch extends StatelessWidget {
                     }
                   },
                   itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'child', child: Text('添加下级派系')),
-                    PopupMenuItem(value: 'edit', child: Text('编辑')),
+                    PopupMenuItem(value: 'child', child: AppText('添加下级派系')),
+                    PopupMenuItem(value: 'edit', child: AppText('编辑')),
                   ],
                 ),
               ],
@@ -522,9 +530,12 @@ class _FactionEmpty extends StatelessWidget {
               children: [
                 const Icon(Icons.account_tree_outlined, size: 44),
                 const SizedBox(height: 14),
-                Text('先建一个大阵营', style: Theme.of(context).textTheme.titleLarge),
+                AppText(
+                  '先建一个大阵营',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
-                const Text(
+                const AppText(
                   '例如帝国、联盟或宗教共同体。之后可以在它下面继续拆分军方、贵族、地方派和其他小派系。',
                   textAlign: TextAlign.center,
                 ),
@@ -532,7 +543,7 @@ class _FactionEmpty extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onCreate,
                   icon: const Icon(Icons.add),
-                  label: const Text('新建大阵营'),
+                  label: const AppText('新建大阵营'),
                 ),
               ],
             ),
