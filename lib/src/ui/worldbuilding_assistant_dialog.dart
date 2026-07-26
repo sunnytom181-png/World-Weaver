@@ -93,7 +93,7 @@ class _WorldbuildingAssistantDialogState
           children: [
             Expanded(
               child: Text(
-                'AI 世界观助手',
+                'AI 设定草稿',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
@@ -105,7 +105,7 @@ class _WorldbuildingAssistantDialogState
           ],
         ),
         const SizedBox(height: 6),
-        const Text('AI 只生成待审核草案；不会直接修改正式世界。'),
+        const Text('生成结果先进入草稿，确认后才会写入正式设定。'),
         const SizedBox(height: 20),
         if (profiles.isEmpty)
           const Expanded(child: Center(child: Text('请先在“控制”页添加模型服务并填写默认模型。')))
@@ -195,7 +195,7 @@ class _WorldbuildingAssistantDialogState
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.auto_awesome),
-                label: Text(_running ? '正在构思…' : '生成可审核草案'),
+                label: Text(_running ? '正在生成…' : '生成草稿'),
               ),
             ],
           ),
@@ -417,7 +417,7 @@ class _WorldbuildingAssistantDialogState
     });
     final operation = ref
         .read(modelRequestCoordinatorProvider)
-        .begin('世界观共创助手');
+        .begin('AI 设定草稿');
     _operation = operation;
     try {
       final proposal =

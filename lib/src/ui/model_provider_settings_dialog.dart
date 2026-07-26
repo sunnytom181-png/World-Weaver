@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/app_database.dart';
+import '../models/adapter_factory.dart';
 import '../models/model_provider.dart';
 import '../models/provider_catalog.dart';
 import '../models/provider_profile_secrets.dart';
@@ -184,13 +185,26 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                             '${profile.enabled ? '已启用' : '已停用'}',
                           ),
                           isThreeLine: true,
-                          trailing: TextButton(
-                            onPressed: () => testModelProviderConnection(
-                              context,
-                              ref,
-                              profile,
-                            ),
-                            child: const Text('测试连接'),
+                          trailing: Wrap(
+                            spacing: 4,
+                            children: [
+                              TextButton(
+                                onPressed: () => chooseProviderDefaultModel(
+                                  context,
+                                  ref,
+                                  profile,
+                                ),
+                                child: const Text('选择模型'),
+                              ),
+                              TextButton(
+                                onPressed: () => testModelProviderConnection(
+                                  context,
+                                  ref,
+                                  profile,
+                                ),
+                                child: const Text('测试'),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -238,136 +252,282 @@ Future<void> showAddModelProviderDialog(
   final apiKey = TextEditingController();
   final customHeaders = TextEditingController();
   var obscure = true;
+  var loadingModels = false;
+  var discoveredModels = <String>[];
+  String? keyHint;
+  String? modelStatus;
   String? headerError;
   final accepted = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setDialogState) => AlertDialog(
-        title: const Text('添加模型服务'),
-        content: SizedBox(
-          width: 620,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<ProviderPreset>(
-                  initialValue: preset,
-                  decoration: const InputDecoration(labelText: '服务商'),
-                  items: ProviderCatalog.presets
-                      .map(
-                        (item) => DropdownMenuItem(
-                          value: item,
-                          child: Text(item.name),
-                        ),
-                      )
-                      .toList(growable: false),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setDialogState(() {
-                      preset = value;
-                      headerError = null;
-                      name.text = value.name;
-                      baseUrl.text = value.baseUrl;
-                      model.text = value.suggestedModels.firstOrNull ?? '';
-                    });
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: '配置名称'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: baseUrl,
-                  decoration: const InputDecoration(labelText: 'Base URL'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: model,
-                  decoration: const InputDecoration(
-                    labelText: '默认模型或接入点 ID',
-                    helperText: '必须填写服务商实际支持的模型名称。',
+      builder: (context, setDialogState) {
+        void selectPreset(ProviderPreset value, {bool fromKey = false}) {
+          preset = value;
+          headerError = null;
+          modelStatus = null;
+          discoveredModels = value.suggestedModels.toList();
+          name.text = value.name;
+          baseUrl.text = value.baseUrl;
+          model.text = value.suggestedModels.firstOrNull ?? '';
+          if (!fromKey) keyHint = null;
+        }
+
+        Future<void> loadModels() async {
+          final rawKey = apiKey.text.trim();
+          if (preset.requiresApiKey && rawKey.isEmpty) {
+            setDialogState(() => modelStatus = '先填入 API 密钥。');
+            return;
+          }
+          Map<String, String> headers;
+          try {
+            headers = {
+              for (final header in parseCustomHeaderLines(customHeaders.text))
+                header.name: header.value,
+            };
+          } on FormatException catch (error) {
+            setDialogState(() {
+              headerError = error.message;
+              modelStatus = '请先检查自定义请求头。';
+            });
+            return;
+          }
+          setDialogState(() {
+            loadingModels = true;
+            modelStatus = '正在向 ${preset.name} 读取模型…';
+          });
+          try {
+            final adapter = ModelAdapterFactory.create(
+              preset: preset,
+              profileId: 'draft-${const Uuid().v4()}',
+              displayName: name.text.trim().isEmpty
+                  ? preset.name
+                  : name.text.trim(),
+              baseUrl: baseUrl.text.trim(),
+              apiKey: rawKey.isEmpty ? null : rawKey,
+              customHeaders: headers,
+            );
+            final models = await adapter.listModels(
+              requestId: const Uuid().v4(),
+            );
+            if (!dialogContext.mounted) return;
+            final uniqueModels = models.toSet().toList()..sort();
+            setDialogState(() {
+              discoveredModels = uniqueModels;
+              if (uniqueModels.isNotEmpty &&
+                  !uniqueModels.contains(model.text.trim())) {
+                model.text = uniqueModels.first;
+              }
+              modelStatus = uniqueModels.isEmpty
+                  ? '连接成功，但服务商没有返回模型列表。你仍可以手动填写。'
+                  : '已读取 ${uniqueModels.length} 个可用模型。';
+            });
+          } on Object catch (error) {
+            if (!dialogContext.mounted) return;
+            setDialogState(() {
+              modelStatus = '读取失败：$error';
+            });
+          } finally {
+            if (dialogContext.mounted) {
+              setDialogState(() => loadingModels = false);
+            }
+          }
+        }
+
+        return AlertDialog(
+          title: const Text('添加模型服务'),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<ProviderPreset>(
+                    key: ValueKey(preset.id),
+                    initialValue: preset,
+                    decoration: const InputDecoration(labelText: '服务商'),
+                    items: ProviderCatalog.presets
+                        .map(
+                          (item) => DropdownMenuItem(
+                            value: item,
+                            child: Text(item.name),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setDialogState(() => selectPreset(value));
+                    },
                   ),
-                ),
-                if (preset.requiresApiKey || preset.id == 'custom_openai') ...[
                   const SizedBox(height: 12),
                   TextField(
-                    controller: apiKey,
-                    obscureText: obscure,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: 'API 密钥',
-                      suffixIcon: IconButton(
-                        tooltip: obscure ? '显示 API 密钥' : '隐藏 API 密钥',
-                        onPressed: () {
-                          setDialogState(() => obscure = !obscure);
-                        },
-                        icon: Icon(
-                          obscure ? Icons.visibility : Icons.visibility_off,
+                    controller: name,
+                    decoration: const InputDecoration(labelText: '这条配置的名称'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: baseUrl,
+                    decoration: const InputDecoration(labelText: 'Base URL'),
+                  ),
+                  if (preset.requiresApiKey ||
+                      preset.id == 'custom_openai') ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: apiKey,
+                      obscureText: obscure,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      onChanged: (value) {
+                        final detection = ProviderCatalog.detectKey(value);
+                        setDialogState(() {
+                          keyHint = detection.message;
+                          if (detection.confidence ==
+                                  ProviderKeyDetectionConfidence.confident &&
+                              detection.providerId != null &&
+                              detection.providerId != preset.id) {
+                            selectPreset(
+                              ProviderCatalog.byId(detection.providerId!),
+                              fromKey: true,
+                            );
+                            keyHint = detection.message;
+                          }
+                        });
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'API 密钥',
+                        helperText: keyHint?.isEmpty ?? true
+                            ? '密钥只保存在系统安全存储中。'
+                            : keyHint,
+                        suffixIcon: IconButton(
+                          tooltip: obscure ? '显示 API 密钥' : '隐藏 API 密钥',
+                          onPressed: () {
+                            setDialogState(() => obscure = !obscure);
+                          },
+                          icon: Icon(
+                            obscure ? Icons.visibility : Icons.visibility_off,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-                if (preset.id == 'custom_openai') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: customHeaders,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: InputDecoration(
-                      labelText: '自定义请求头（可选）',
-                      hintText:
-                          'X-Organization: org-id\n'
-                          'Authorization: custom-token',
-                      helperText: '每行一项；请求头值不会写入项目数据库或存档。',
-                      errorText: headerError,
+                  ],
+                  if (preset.id == 'custom_openai') ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: customHeaders,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: '自定义请求头（可选）',
+                        hintText:
+                            'X-Organization: org-id\n'
+                            'Authorization: custom-token',
+                        helperText: '每行一项，请求头值同样只保存在安全存储中。',
+                        errorText: headerError,
+                      ),
                     ),
-                  ),
-                ],
-                if (preset.note.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  ],
+                  const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
+                    child: OutlinedButton.icon(
+                      onPressed: loadingModels ? null : loadModels,
+                      icon: loadingModels
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh),
+                      label: const Text('验证并读取模型'),
+                    ),
+                  ),
+                  if (modelStatus != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      modelStatus!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  if (discoveredModels.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(
+                        'draft-model-${model.text}-${discoveredModels.length}',
+                      ),
+                      initialValue: discoveredModels.contains(model.text.trim())
+                          ? model.text.trim()
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: '默认模型'),
+                      items: discoveredModels
+                          .map(
+                            (item) => DropdownMenuItem(
+                              value: item,
+                              child: Text(
+                                item,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(growable: false),
+                      onChanged: (value) {
+                        if (value != null) model.text = value;
+                      },
+                    )
+                  else
+                    TextField(
+                      controller: model,
+                      decoration: const InputDecoration(
+                        labelText: '默认模型或接入点 ID',
+                        helperText: '读取不到列表时，可以手动填写。',
+                      ),
+                    ),
+                  if (preset.note.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
                       preset.note,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final canSave =
-                  name.text.trim().isNotEmpty &&
-                  baseUrl.text.trim().isNotEmpty &&
-                  model.text.trim().isNotEmpty &&
-                  (!preset.requiresApiKey || apiKey.text.trim().isNotEmpty);
-              if (!canSave) return;
-              if (preset.id == 'custom_openai') {
-                try {
-                  parseCustomHeaderLines(customHeaders.text);
-                } on FormatException catch (error) {
-                  setDialogState(() => headerError = error.message);
-                  return;
-                }
-              }
-              Navigator.pop(dialogContext, true);
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: loadingModels
+                  ? null
+                  : () {
+                      final canSave =
+                          name.text.trim().isNotEmpty &&
+                          baseUrl.text.trim().isNotEmpty &&
+                          model.text.trim().isNotEmpty &&
+                          (!preset.requiresApiKey ||
+                              apiKey.text.trim().isNotEmpty);
+                      if (!canSave) {
+                        setDialogState(() {
+                          modelStatus = '请把名称、地址、模型和密钥补完整。';
+                        });
+                        return;
+                      }
+                      if (preset.id == 'custom_openai') {
+                        try {
+                          parseCustomHeaderLines(customHeaders.text);
+                        } on FormatException catch (error) {
+                          setDialogState(() => headerError = error.message);
+                          return;
+                        }
+                      }
+                      Navigator.pop(dialogContext, true);
+                    },
+              child: const Text('保存'),
+            ),
+          ],
+        );
+      },
     ),
   );
 
@@ -417,6 +577,90 @@ Future<void> showAddModelProviderDialog(
     );
     rethrow;
   }
+}
+
+Future<void> chooseProviderDefaultModel(
+  BuildContext context,
+  WidgetRef ref,
+  ProviderProfileRecord profile,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(SnackBar(content: Text('正在读取 ${profile.name} 的模型…')));
+  List<String> models;
+  try {
+    final runtime = await resolveProviderRuntime(
+      profile: profile,
+      credentials: ref.read(credentialStoreProvider),
+    );
+    models = await runtime.adapter.listModels(requestId: const Uuid().v4());
+    models = models.toSet().toList()..sort();
+  } on Object catch (error) {
+    if (!context.mounted) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text('读取模型失败：$error')));
+    return;
+  }
+  if (!context.mounted) return;
+  messenger.hideCurrentSnackBar();
+  if (models.isEmpty) {
+    messenger.showSnackBar(const SnackBar(content: Text('服务商没有返回可选模型。')));
+    return;
+  }
+  var selected = models.contains(profile.defaultModel)
+      ? profile.defaultModel
+      : models.first;
+  final accepted = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text('选择 ${profile.name} 的默认模型'),
+        content: SizedBox(
+          width: 480,
+          child: DropdownButtonFormField<String>(
+            initialValue: selected,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '模型'),
+            items: models
+                .map(
+                  (item) => DropdownMenuItem(
+                    value: item,
+                    child: Text(item, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(growable: false),
+            onChanged: (value) {
+              if (value != null) setState(() => selected = value);
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('设为默认'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (accepted != true) return;
+  await ref
+      .read(databaseProvider)
+      .saveProviderProfile(
+        id: profile.id,
+        name: profile.name,
+        providerKind: profile.providerKind,
+        baseUrl: profile.baseUrl,
+        defaultModel: selected,
+        credentialAlias: profile.credentialAlias,
+        settings: decodeProviderSettings(profile.settingsJson),
+        enabled: profile.enabled,
+      );
+  if (!context.mounted) return;
+  messenger.showSnackBar(SnackBar(content: Text('默认模型已改为 $selected')));
 }
 
 Future<void> testModelProviderConnection(

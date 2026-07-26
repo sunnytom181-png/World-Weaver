@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
-import '../../models/model_provider.dart';
+import '../../factions/faction_schema.dart';
 import '../../models/provider_catalog.dart';
-import '../../models/provider_profile_secrets.dart';
-import '../../models/provider_runtime.dart';
 import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
+import '../model_provider_settings_dialog.dart';
 
 class ControlPage extends ConsumerWidget {
   const ControlPage({
@@ -26,6 +24,7 @@ class ControlPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final project = ref.watch(projectProvider(projectId)).value;
     final entities = ref.watch(entitiesProvider(projectId));
+    final types = ref.watch(entityTypesProvider(projectId));
     final profiles = ref.watch(providerProfilesProvider);
     final prices = ref.watch(modelPricesProvider);
     if (project == null) {
@@ -37,7 +36,13 @@ class ControlPage extends ConsumerWidget {
       settings['perspective'],
       PerspectiveMode.creator,
     );
-    final entityItems = entities.value ?? const <WorldEntityRecord>[];
+    final factionTypeIds = (types.value ?? const <EntityTypeRecord>[])
+        .where((type) => type.name == factionTypeName)
+        .map((type) => type.id)
+        .toSet();
+    final entityItems = (entities.value ?? const <WorldEntityRecord>[])
+        .where((entity) => !factionTypeIds.contains(entity.typeId))
+        .toList(growable: false);
     final immersiveEntityId = settings['immersiveEntityId'] as String?;
     final immersiveEntity = entityItems
         .where((record) => record.id == immersiveEntityId)
@@ -53,16 +58,16 @@ class ControlPage extends ConsumerWidget {
       children: [
         Text('控制台', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        const Text('在不破坏世界连续性的前提下，把任意席位或主持权交给人类。'),
+        const Text('在这里分配角色控制权、主持权和模型。'),
         const SizedBox(height: 18),
         _SectionCard(
           title: '帮助与学习',
-          subtitle: '忘记工作流时，可随时重走教程；不会修改当前世界。',
+          subtitle: '忘了某个页面怎么用，可以重新打开教程。',
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const CircleAvatar(child: Icon(Icons.school_outlined)),
             title: const Text('完整新手教程'),
-            subtitle: const Text('从世界志、实体关系和 AI 审核，一直到第一次人物场景。'),
+            subtitle: const Text('教程会逐页介绍世界志、人物、阵营、推演和控制台。'),
             trailing: FilledButton.tonalIcon(
               onPressed: onOpenTutorial,
               icon: const Icon(Icons.replay_outlined),
@@ -150,10 +155,13 @@ class ControlPage extends ConsumerWidget {
           subtitle: '接管会暂停该实体的 AI 控制；释放后 AI 从正式状态继续。',
           child: entities.when(
             data: (items) {
-              if (items.isEmpty) return const Text('还没有可接管的实体。');
+              final visibleItems = items
+                  .where((item) => !factionTypeIds.contains(item.typeId))
+                  .toList(growable: false);
+              if (visibleItems.isEmpty) return const Text('还没有可接管的角色或政权。');
               return Column(
                 children: [
-                  for (final record in items)
+                  for (final record in visibleItems)
                     _SeatTile(
                       record: record,
                       onConfigure: () => _configureSeat(
@@ -204,6 +212,8 @@ class ControlPage extends ConsumerWidget {
                   for (final profile in items)
                     _ProviderTile(
                       profile: profile,
+                      onChooseModel: () =>
+                          chooseProviderDefaultModel(context, ref, profile),
                       onTest: () => _testProvider(context, ref, profile),
                     ),
                 ],
@@ -438,182 +448,7 @@ class ControlPage extends ConsumerWidget {
   }
 
   Future<void> _addProvider(BuildContext context, WidgetRef ref) async {
-    var preset = ProviderCatalog.presets.first;
-    final name = TextEditingController(text: preset.name);
-    final baseUrl = TextEditingController(text: preset.baseUrl);
-    final model = TextEditingController();
-    final apiKey = TextEditingController();
-    final customHeaders = TextEditingController();
-    var obscure = true;
-    String? headerError;
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('添加模型服务'),
-          content: SizedBox(
-            width: 620,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<ProviderPreset>(
-                    initialValue: preset,
-                    decoration: const InputDecoration(labelText: '服务商'),
-                    items: ProviderCatalog.presets
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item,
-                            child: Text(item.name),
-                          ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setDialogState(() {
-                        preset = value;
-                        headerError = null;
-                        name.text = value.name;
-                        baseUrl.text = value.baseUrl;
-                        model.text = value.suggestedModels.firstOrNull ?? '';
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: name,
-                    decoration: const InputDecoration(labelText: '配置名称'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: baseUrl,
-                    decoration: const InputDecoration(labelText: 'Base URL'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: model,
-                    decoration: const InputDecoration(
-                      labelText: '默认模型或接入点 ID',
-                      helperText: '可以稍后从连接测试结果中选择。',
-                    ),
-                  ),
-                  if (preset.requiresApiKey ||
-                      preset.id == 'custom_openai') ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: apiKey,
-                      obscureText: obscure,
-                      decoration: InputDecoration(
-                        labelText: 'API 密钥',
-                        suffixIcon: IconButton(
-                          tooltip: obscure ? '显示 API 密钥' : '隐藏 API 密钥',
-                          onPressed: () {
-                            setDialogState(() => obscure = !obscure);
-                          },
-                          icon: Icon(
-                            obscure ? Icons.visibility : Icons.visibility_off,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (preset.id == 'custom_openai') ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: customHeaders,
-                      minLines: 3,
-                      maxLines: 6,
-                      decoration: InputDecoration(
-                        labelText: '自定义请求头（可选）',
-                        hintText:
-                            'X-Organization: org-id\n'
-                            'Authorization: custom-token',
-                        helperText: '每行一项；请求头值不会写入项目数据库或存档。',
-                        errorText: headerError,
-                      ),
-                    ),
-                  ],
-                  if (preset.note.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        preset.note,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final canSave =
-                    name.text.trim().isNotEmpty &&
-                    baseUrl.text.trim().isNotEmpty &&
-                    (!preset.requiresApiKey || apiKey.text.trim().isNotEmpty);
-                if (!canSave) return;
-                if (preset.id == 'custom_openai') {
-                  try {
-                    parseCustomHeaderLines(customHeaders.text);
-                  } on FormatException catch (error) {
-                    setDialogState(() => headerError = error.message);
-                    return;
-                  }
-                }
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (accepted != true) return;
-    final id = const Uuid().v4();
-    final credentials = ref.read(credentialStoreProvider);
-    final alias = apiKey.text.trim().isEmpty ? null : id;
-    var storedHeaders = const <ProviderCustomHeaderReference>[];
-    try {
-      if (alias != null) {
-        await credentials.write(alias, apiKey.text.trim());
-      }
-      if (preset.id == 'custom_openai') {
-        storedHeaders = await storeCustomHeaders(
-          credentials: credentials,
-          profileId: id,
-          headers: parseCustomHeaderLines(customHeaders.text),
-        );
-      }
-      final settings = settingsWithCustomHeaders(
-        settings: {'protocol': preset.protocol.name},
-        references: storedHeaders,
-      );
-      await ref
-          .read(databaseProvider)
-          .saveProviderProfile(
-            id: id,
-            name: name.text.trim(),
-            providerKind: preset.id,
-            baseUrl: baseUrl.text.trim(),
-            defaultModel: model.text.trim(),
-            credentialAlias: alias,
-            settings: settings,
-          );
-    } on Object {
-      if (alias != null) await credentials.delete(alias);
-      await deleteCustomHeaders(
-        credentials: credentials,
-        references: storedHeaders,
-      );
-      rethrow;
-    }
+    await showAddModelProviderDialog(context, ref);
   }
 
   Future<void> _editModelPrice(
@@ -1069,41 +904,7 @@ class ControlPage extends ConsumerWidget {
     WidgetRef ref,
     ProviderProfileRecord profile,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(SnackBar(content: Text('正在测试 ${profile.name}…')));
-    final operation = ref
-        .read(modelRequestCoordinatorProvider)
-        .begin('连接测试：${profile.name}');
-    ProviderConnectionResult result;
-    try {
-      final runtime = await resolveProviderRuntime(
-        profile: profile,
-        credentials: ref.read(credentialStoreProvider),
-      );
-      operation.cancellation.register(
-        operation.id,
-        () => runtime.adapter.cancel(operation.id),
-      );
-      result = await runtime.adapter.testConnection(requestId: operation.id);
-    } on Object catch (error) {
-      result = ProviderConnectionResult(
-        success: false,
-        message: error.toString(),
-      );
-    } finally {
-      operation.cancellation.unregister(operation.id);
-      operation.complete();
-    }
-    if (!context.mounted) return;
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(result.message),
-        backgroundColor: result.success
-            ? Theme.of(context).colorScheme.secondary
-            : Theme.of(context).colorScheme.error,
-      ),
-    );
+    await testModelProviderConnection(context, ref, profile);
   }
 }
 
@@ -1181,14 +982,19 @@ class _SeatTile extends StatelessWidget {
         child: Icon(human ? Icons.person : Icons.smart_toy_outlined),
       ),
       title: Text(entity.name),
-      subtitle: Text(human ? '你正在控制这个席位' : _modeLabel(entity.seat.mode)),
+      subtitle: Text(
+        human
+            ? '你正在扮演'
+            : '${_modeLabel(entity.seat.mode)}'
+                  '${entity.seat.model == null ? '' : ' · ${entity.seat.model}'}',
+      ),
       trailing: Wrap(
         spacing: 6,
         children: [
-          IconButton(
+          OutlinedButton.icon(
             onPressed: onConfigure,
-            tooltip: '配置模型、目标和风格',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('模型与角色'),
           ),
           FilledButton.tonal(
             onPressed: onToggle,
@@ -1201,9 +1007,14 @@ class _SeatTile extends StatelessWidget {
 }
 
 class _ProviderTile extends StatelessWidget {
-  const _ProviderTile({required this.profile, required this.onTest});
+  const _ProviderTile({
+    required this.profile,
+    required this.onChooseModel,
+    required this.onTest,
+  });
 
   final ProviderProfileRecord profile;
+  final VoidCallback onChooseModel;
   final VoidCallback onTest;
 
   @override
@@ -1217,7 +1028,13 @@ class _ProviderTile extends StatelessWidget {
         '${preset.name} · '
         '${profile.defaultModel.isEmpty ? '尚未选择模型' : profile.defaultModel}',
       ),
-      trailing: TextButton(onPressed: onTest, child: const Text('测试连接')),
+      trailing: Wrap(
+        spacing: 4,
+        children: [
+          TextButton(onPressed: onChooseModel, child: const Text('选择模型')),
+          TextButton(onPressed: onTest, child: const Text('测试')),
+        ],
+      ),
     );
   }
 }

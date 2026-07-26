@@ -9,6 +9,7 @@ import '../project_transfer.dart';
 import '../workspace_guided_tour.dart';
 import 'control_page.dart';
 import 'entities_page.dart';
+import 'factions_page.dart';
 import 'immersive_page.dart';
 import 'simulation_page.dart';
 import 'timeline_page.dart';
@@ -36,6 +37,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   final _worldPageTourKey = GlobalKey();
   final _worldAiTourKey = GlobalKey();
   final _entitiesPageTourKey = GlobalKey();
+  final _factionsPageTourKey = GlobalKey();
   final _relationTourKey = GlobalKey();
   final _simulationPageTourKey = GlobalKey();
   final _timelinePageTourKey = GlobalKey();
@@ -57,6 +59,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       Icons.account_tree_outlined,
       Icons.account_tree,
     ),
+    _Destination('阵营', '阵营与派系', Icons.groups_outlined, Icons.groups),
     _Destination('推演', '推演', Icons.play_circle_outline, Icons.play_circle),
     _Destination('时间线', '时间线', Icons.timeline_outlined, Icons.timeline),
     _Destination('控制', '控制', Icons.tune_outlined, Icons.tune),
@@ -65,66 +68,74 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   List<WorkspaceTourStep> get _tourSteps => [
     WorkspaceTourStep(
       eyebrow: '工作台地图',
-      title: '先认识五个主要区域',
-      body: '左侧栏（手机上位于底部）负责切换世界志、人物与政权、推演、时间线和控制。教程会替你逐页打开真实界面。',
-      hint: '高亮区域就是当前正在讲解的真实控件。导览期间不会修改世界数据。',
+      title: '先看清这几个入口',
+      body: '左侧栏在手机上会移到底部。你可以从这里进入世界志、人物与政权、阵营、推演、时间线和控制台。',
+      hint: '教程会逐页打开实际界面，但不会改动你的世界。',
       pageIndex: 0,
       targetKey: _navigationTourKey,
     ),
     WorkspaceTourStep(
       eyebrow: '世界志',
-      title: '这里决定“什么是真的”',
-      body: '历史、地理、社会、科技和超自然规则都写在这里。草稿只是候选；标记为“正式”的内容才会进入 AI 上下文。',
-      hint: '第一次只需要完成“世界概览”，不必立刻写完整百科。',
+      title: '世界志保存已经确认的设定',
+      body: '历史、地理、社会、科技和超自然规则都写在这里。草稿不会自动当成正式设定，确认后才会交给 AI 参考。',
+      hint: '第一次写一份简短的世界概览就够了。',
       pageIndex: 0,
       targetKey: _worldPageTourKey,
     ),
     WorkspaceTourStep(
-      eyebrow: 'AI 共创',
-      title: 'AI 先提出草案，你再决定是否采用',
-      body: '点击这里可以补充世界背景，并选择是否同时规划政权、角色和关系图。每一项都能单独取消，不会直接覆盖正式设定。',
-      hint: '没有配置模型时也可以完全手动创建；AI 永远不是必选项。',
+      eyebrow: 'AI 草稿',
+      title: 'AI 先写草稿，你来决定要不要用',
+      body: '它可以补充世界背景，也可以顺手拟出政权、角色和关系。生成结果先放在草稿里，你可以逐项取舍。',
+      hint: '不用 AI 也能完成所有编辑。',
       pageIndex: 0,
       targetKey: _worldAiTourKey,
     ),
     WorkspaceTourStep(
       eyebrow: '人物与政权',
-      title: '把会做决定的对象建成实体',
-      body: '人物、国家、组织和其他行动者都在这里。每个实体可以拥有目标、资源、秘密、所属关系和独立的控制方式。',
-      hint: '建议从 2 个势力和 2 个角色开始，规模小一点更容易理解推演。',
+      title: '角色和政权都在这里',
+      body: '人物、国家、组织和其他行动者都放在这一页。打开详情后，可以指定由你还是某个 AI 模型来扮演。',
+      hint: '先建两三个行动者，更容易看懂第一次推演。',
       pageIndex: 1,
       targetKey: _entitiesPageTourKey,
     ),
     WorkspaceTourStep(
       eyebrow: '关系图',
-      title: '把“谁影响谁”连接起来',
-      body: '关系是有方向的，例如领导、盟友、敌对或委任。AI 可以生成候选关系，你也可以从这里自己建立和编辑。',
-      hint: '关系写入后会立即显示在图中；推荐第一个世界先建立约 3 条关系。',
+      title: '关系图表示行动者之间的联系',
+      body: '关系有方向，例如领导、盟友、敌对或委任。你可以自己创建，也可以审核 AI 提出的关系草稿。',
+      hint: '第一个世界先建三条左右的关系就够了。',
       pageIndex: 1,
       targetKey: _relationTourKey,
     ),
     WorkspaceTourStep(
-      eyebrow: '推演',
-      title: '让实体根据设定开始行动',
-      body: '人物场景适合谈判、调查和角色扮演；宏观回合适合战争、外交与长期发展。遇到冲突或人工规则时会停下来等你裁定。',
-      hint: '第一次建议创建一个两人场景，只运行 1–3 个步骤。',
+      eyebrow: '阵营与派系',
+      title: '阵营单独管理，也可以分层',
+      body: '先建顶层阵营，再在下面添加派系。人物和政权可以同时加入多个阵营，不必和实体类型混在一起。',
+      hint: '没有派系时只建顶层阵营即可，之后随时可以继续细分。',
       pageIndex: 2,
+      targetKey: _factionsPageTourKey,
+    ),
+    WorkspaceTourStep(
+      eyebrow: '推演',
+      title: '从这里创建场景或推进回合',
+      body: '人物场景适合谈判、调查和角色扮演；宏观回合适合战争、外交和长期变化。需要你裁定时，推演会停下来。',
+      hint: '第一次可以建一个两人场景，只运行一到三个步骤。',
+      pageIndex: 3,
       targetKey: _simulationPageTourKey,
     ),
     WorkspaceTourStep(
       eyebrow: '时间线',
-      title: '这里保存世界真正发生过的事',
-      body: '已提交的行动、裁定和控制变化都会成为可审计事件。你可以搜索历史，也可以创建分支实验另一种走向。',
-      hint: '草稿不会出现在正式历史里；只有提交后的事件才会改变世界。',
-      pageIndex: 3,
+      title: '发生过的事按顺序记在这里',
+      body: '已提交的行动、裁定和控制变化都会留下记录。你可以搜索历史，也可以从某个节点创建另一条分支。',
+      hint: '草稿不算历史，提交后的事件才会改变世界。',
+      pageIndex: 4,
       targetKey: _timelinePageTourKey,
     ),
     WorkspaceTourStep(
       eyebrow: '控制',
-      title: '决定谁来控制角色与流程',
-      body: '你可以把实体设为人类控制、AI 建议、AI 自动或暂停，也可以接管主持权、设置预算并停止全部 AI 请求。',
-      hint: '以后忘记时，就在这个页面的“帮助与学习”中重新开始本教程。',
-      pageIndex: 4,
+      title: '在这里分配人类或 AI 控制',
+      body: '这里能细调每个行动者使用的模型、目标和扮演方式，也能设置预算、主持权和备用模型。',
+      hint: '以后忘了怎么操作，可以从“帮助与学习”重新打开本教程。',
+      pageIndex: 5,
       targetKey: _controlPageTourKey,
     ),
   ];
@@ -175,6 +186,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                 projectId: widget.projectId,
                 tutorialRelationTargetKey: _relationTourKey,
               ),
+            ),
+            KeyedSubtree(
+              key: _factionsPageTourKey,
+              child: FactionsPage(projectId: widget.projectId),
             ),
             KeyedSubtree(
               key: _simulationPageTourKey,
@@ -307,6 +322,8 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               key: _navigationTourKey,
               child: NavigationBar(
                 height: 72 + ((textScale - 1).clamp(0, 1.2) * 18),
+                labelBehavior:
+                    NavigationDestinationLabelBehavior.onlyShowSelected,
                 selectedIndex: selectedIndex,
                 onDestinationSelected: selectDestination,
                 destinations: [
@@ -553,11 +570,7 @@ class _WorkspaceSectionTabs extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            for (
-              var index = 0;
-              index < destinations.length && index < 4;
-              index++
-            )
+            for (var index = 0; index < destinations.length; index++)
               _SectionTab(
                 label: destinations[index].sectionLabel,
                 selected: index == selectedIndex,

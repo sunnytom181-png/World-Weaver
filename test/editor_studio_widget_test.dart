@@ -46,7 +46,7 @@ void main() {
 
     await tester.tap(find.text('AI 生成政权 / 角色'));
     await tester.pumpAndSettle();
-    expect(find.text('AI 世界观助手'), findsOneWidget);
+    expect(find.text('AI 设定草稿'), findsOneWidget);
     expect(find.text('政权与势力'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();

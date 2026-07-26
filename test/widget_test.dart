@@ -63,6 +63,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets(
+    'deleting a world requires two confirmations and its exact name',
+    (tester) async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(name: '要删除的世界');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(database)],
+          child: const MaterialApp(home: ProjectHomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('更多世界操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除世界'));
+      await tester.pumpAndSettle();
+      expect(find.text('删除“要删除的世界”？'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(await database.findProject(projectId), isNotNull);
+
+      await tester.tap(find.byTooltip('更多世界操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除世界'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('继续删除'));
+      await tester.pumpAndSettle();
+      expect(find.text('最后确认'), findsOneWidget);
+
+      FilledButton deleteButton() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, '永久删除'),
+      );
+
+      expect(deleteButton().onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '写错的名称');
+      await tester.pump();
+      expect(deleteButton().onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '要删除的世界');
+      await tester.pump();
+      expect(deleteButton().onPressed, isNotNull);
+      await tester.tap(find.widgetWithText(FilledButton, '永久删除'));
+      await tester.pumpAndSettle();
+
+      expect(await database.findProject(projectId), isNull);
+      expect(find.text('要删除的世界'), findsNothing);
+      expect(find.textContaining('已从本机删除'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
   testWidgets('complete tutorial can be reopened from settings', (
     tester,
   ) async {
@@ -86,13 +141,13 @@ void main() {
     }
 
     expect(find.byType(WorkspaceGuidedTour), findsOneWidget);
-    expect(find.text('先认识五个主要区域'), findsOneWidget);
+    expect(find.text('先看清这几个入口'), findsOneWidget);
     expect(find.text('工作台地图'), findsOneWidget);
 
     await tester.tap(find.text('下一步'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('这里决定“什么是真的”'), findsOneWidget);
+    expect(find.text('世界志保存已经确认的设定'), findsOneWidget);
 
     await tester.tap(find.byTooltip('退出教程').last);
     await tester.pump();
@@ -130,13 +185,14 @@ void main() {
 
     expect(find.byType(WorkspaceGuidedTour), findsOneWidget);
     for (final title in const [
-      '这里决定“什么是真的”',
-      'AI 先提出草案，你再决定是否采用',
-      '把会做决定的对象建成实体',
-      '把“谁影响谁”连接起来',
-      '让实体根据设定开始行动',
-      '这里保存世界真正发生过的事',
-      '决定谁来控制角色与流程',
+      '世界志保存已经确认的设定',
+      'AI 先写草稿，你来决定要不要用',
+      '角色和政权都在这里',
+      '关系图表示行动者之间的联系',
+      '阵营单独管理，也可以分层',
+      '从这里创建场景或推进回合',
+      '发生过的事按顺序记在这里',
+      '在这里分配人类或 AI 控制',
     ]) {
       await tester.tap(find.widgetWithText(FilledButton, '下一步'));
       await tester.pump();

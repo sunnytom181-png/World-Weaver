@@ -705,6 +705,77 @@ class AppDatabase extends _$AppDatabase {
     return projectId;
   }
 
+  /// Permanently removes one world and every record scoped to it.
+  ///
+  /// Provider profiles, credentials and model prices are global settings and
+  /// are deliberately left untouched.
+  Future<bool> deleteProject(String projectId) {
+    final normalizedId = projectId.trim();
+    if (normalizedId.isEmpty) {
+      throw ArgumentError.value(projectId, 'projectId', '世界 ID 不能为空');
+    }
+    return transaction(() async {
+      final project = await findProject(normalizedId);
+      if (project == null) return false;
+
+      await customStatement('DELETE FROM world_search WHERE project_id = ?', [
+        normalizedId,
+      ]);
+      await (delete(
+        modelUsageRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        autoRunRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        actionProposalRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        simulationRunRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        knowledgeRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        memorySummaryRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        checkpointRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        worldEventRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        relationRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        attachmentRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        worldEntityRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        entityTypeRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        ruleRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        canonDocumentRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        branchRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        archiveImportRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      final deleted = await (delete(
+        projectRecords,
+      )..where((row) => row.id.equals(normalizedId))).go();
+      return deleted == 1;
+    });
+  }
+
   Stream<List<CanonDocumentRecord>> watchCanonDocuments(String projectId) {
     return (select(canonDocumentRecords)
           ..where((row) => row.projectId.equals(projectId))

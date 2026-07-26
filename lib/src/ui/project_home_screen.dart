@@ -58,6 +58,12 @@ class ProjectHomeScreen extends ConsumerWidget {
                         description: project.description,
                         updatedAt: project.updatedAt,
                         onOpen: () => context.go('/world/${project.id}'),
+                        onDelete: () => _deleteProject(
+                          context,
+                          ref,
+                          projectId: project.id,
+                          projectName: project.name,
+                        ),
                       );
                     },
                   );
@@ -137,7 +143,7 @@ class ProjectHomeScreen extends ConsumerWidget {
                   maxLines: 5,
                   decoration: const InputDecoration(
                     labelText: '一句话构想（可留空）',
-                    hintText: '这里只是起点，之后可让 AI 辅助展开。',
+                    hintText: '先写最重要的一点，细节可以以后再补。',
                   ),
                 ),
               ],
@@ -175,6 +181,116 @@ class ProjectHomeScreen extends ConsumerWidget {
     final projectId = await ProjectTransfer.importProject(context, ref);
     if (projectId != null && context.mounted) {
       context.go('/world/$projectId');
+    }
+  }
+
+  Future<void> _deleteProject(
+    BuildContext context,
+    WidgetRef ref, {
+    required String projectId,
+    required String projectName,
+  }) async {
+    final firstConfirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        icon: Icon(
+          Icons.delete_forever_outlined,
+          color: Theme.of(dialogContext).colorScheme.error,
+        ),
+        title: Text('删除“$projectName”？'),
+        content: const Text(
+          '这个世界的设定、人物、阵营、关系、时间线、分支、推演记录和附件'
+          '都会从本机永久删除。\n\n'
+          '模型服务和 API 密钥是全局设置，不会被删除。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('继续删除'),
+          ),
+        ],
+      ),
+    );
+    if (firstConfirmed != true || !context.mounted) return;
+
+    var matches = false;
+    final secondConfirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          title: const Text('最后确认'),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('请输入世界名称“$projectName”以确认删除。'),
+                const SizedBox(height: 14),
+                TextField(
+                  autofocus: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onChanged: (value) {
+                    setDialogState(() => matches = value.trim() == projectName);
+                  },
+                  decoration: const InputDecoration(
+                    labelText: '世界名称',
+                    helperText: '名称必须完全一致。',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('返回'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: matches
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('永久删除'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (secondConfirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final deleted = await ref.read(databaseProvider).deleteProject(projectId);
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(deleted ? '“$projectName”已从本机删除。' : '这个世界已经不存在。'),
+        ),
+      );
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('删除失败：$error'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
   }
 }
@@ -233,14 +349,14 @@ class _Hero extends StatelessWidget {
               ),
               const SizedBox(height: 46),
               Text(
-                '创造一个世界，\n让其中的意志开始行动。',
+                '写下世界设定，\n看看其中的人会怎么做。',
                 style: Theme.of(context).textTheme.displaySmall,
-                semanticsLabel: '创造一个世界，让其中的意志开始行动。',
+                semanticsLabel: '写下世界设定，看看其中的人会怎么做。',
               ),
               const SizedBox(height: 18),
               Text(
-                '从空白设定开始，把人物、组织或国家交给不同 AI。'
-                '你可以观察、裁定，也可以随时亲自接管。',
+                '人物、组织和国家可以由不同模型扮演。'
+                '你负责确认设定，需要时也能亲自接管。',
                 style: Theme.of(
                   context,
                 ).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
@@ -299,64 +415,76 @@ class _ProjectCard extends StatelessWidget {
     required this.description,
     required this.updatedAt,
     required this.onOpen,
+    required this.onDelete,
   });
 
   final String name;
   final String description;
   final DateTime updatedAt;
   final VoidCallback onOpen;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final descriptionLabel = description.isEmpty ? '一个尚待书写的世界。' : description;
+    final descriptionLabel = description.isEmpty ? '还没有填写简介。' : description;
     final updatedLabel =
         '更新于 ${DateFormat('MM月dd日 HH:mm').format(updatedAt.toLocal())}';
-    return Semantics(
-      button: true,
-      label: '打开世界：$name。$descriptionLabel。$updatedLabel',
-      hint: '按回车键打开世界工作台',
-      child: ExcludeSemantics(
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onOpen,
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.public, color: colors.primary),
-                      const Spacer(),
-                      Icon(Icons.arrow_outward, color: colors.onSurfaceVariant),
-                    ],
-                  ),
+                  Icon(Icons.public, color: colors.primary),
                   const Spacer(),
-                  Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    descriptionLabel,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    updatedLabel,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                  PopupMenuButton<String>(
+                    tooltip: '更多世界操作',
+                    onSelected: (value) {
+                      if (value == 'delete') onDelete();
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline, color: colors.error),
+                            const SizedBox(width: 10),
+                            Text('删除世界', style: TextStyle(color: colors.error)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ),
+              const Spacer(),
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                descriptionLabel,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                updatedLabel,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -425,7 +553,7 @@ class _EmptyState extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '不用先配置模型。先把世界骨架搭起来，之后再逐个启用 AI 席位。',
+                  '可以先不配置模型。把基本设定写好后，再决定哪些角色交给 AI。',
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),

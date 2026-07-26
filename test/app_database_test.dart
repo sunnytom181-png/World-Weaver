@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
@@ -132,4 +134,83 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'deletes one world transactionally without removing global models',
+    () async {
+      final targetId = await database.createProject(name: '待删除世界');
+      final survivorId = await database.createProject(name: '保留世界');
+      await database.commitEntityType(
+        EntityTypeDefinition(
+          id: 'person-type',
+          projectId: targetId,
+          name: '人物',
+          icon: 'person',
+          fields: const [],
+        ),
+      );
+      await database.commitEntityChange(
+        WorldEntity(
+          id: 'target-actor',
+          projectId: targetId,
+          typeId: 'person-type',
+          name: '待删角色',
+          summary: '只属于待删除世界',
+          values: const {},
+          tags: const {},
+          seat: const AgentSeat(mode: ControllerMode.inactive),
+        ),
+        eventType: 'entity.created',
+      );
+      await database.saveAttachment(
+        WorldAttachment(
+          id: 'target-attachment',
+          projectId: targetId,
+          ownerKind: AttachmentOwnerKind.project,
+          fileName: '待删附件.txt',
+          mediaType: 'text/plain',
+          byteLength: 1,
+          sha256: 'placeholder',
+          content: Uint8List.fromList([1]),
+          createdAt: DateTime.utc(2026, 7, 26),
+        ),
+      );
+      await database.recordArchiveImport(
+        archiveId: 'target-archive',
+        projectId: targetId,
+      );
+      await database.saveProviderProfile(
+        id: 'global-provider',
+        name: '全局模型',
+        providerKind: 'deepseek',
+        baseUrl: 'https://api.deepseek.com',
+        defaultModel: 'deepseek-v4-flash',
+        credentialAlias: 'secure-alias',
+        settings: const {'protocol': 'openAiCompatible'},
+      );
+
+      expect(
+        await database.searchWorld(projectId: targetId, query: '待删角色'),
+        isNotEmpty,
+      );
+      expect(await database.deleteProject(targetId), isTrue);
+
+      expect(await database.findProject(targetId), isNull);
+      expect(await database.findProject(survivorId), isNotNull);
+      expect(await database.loadEntities(targetId), isEmpty);
+      expect(await database.watchCanonDocuments(targetId).first, isEmpty);
+      expect(await database.watchBranches(targetId).first, isEmpty);
+      expect(await database.findAttachment('target-attachment'), isNull);
+      expect(await database.findArchiveImport('target-archive'), isNull);
+      expect(
+        await database.searchWorld(projectId: targetId, query: '待删角色'),
+        isEmpty,
+      );
+      expect(
+        (await database.watchProviderProfiles().first).single.id,
+        'global-provider',
+      );
+      expect(await database.deleteProject(targetId), isFalse);
+    },
+  );
 }

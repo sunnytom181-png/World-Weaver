@@ -5,11 +5,13 @@ import 'package:uuid/uuid.dart';
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
+import '../../factions/faction_schema.dart';
 import '../../state/providers.dart';
 import '../../worldbuilding/worldbuilding_assistant.dart';
 import '../entity_relation_graph.dart';
 import '../motion.dart';
 import '../relation_editor_dialog.dart';
+import '../seat_model_binding_dialog.dart';
 import '../worldbuilding_assistant_dialog.dart';
 
 class EntitiesPage extends ConsumerWidget {
@@ -27,6 +29,17 @@ class EntitiesPage extends ConsumerWidget {
     final types = ref.watch(entityTypesProvider(projectId));
     final entities = ref.watch(entitiesProvider(projectId));
     final relations = ref.watch(relationsProvider(projectId));
+    final knownTypes = types.value ?? const <EntityTypeRecord>[];
+    final regularTypes = knownTypes
+        .where((type) => type.name != factionTypeName)
+        .toList(growable: false);
+    final factionTypeIds = knownTypes
+        .where((type) => type.name == factionTypeName)
+        .map((type) => type.id)
+        .toSet();
+    final visibleEntityItems = (entities.value ?? const <WorldEntityRecord>[])
+        .where((entity) => !factionTypeIds.contains(entity.typeId))
+        .toList(growable: false);
     final premiumLayout =
         MediaQuery.sizeOf(context).width >= 1050 &&
         MediaQuery.textScalerOf(context).scale(1) <= 1.4;
@@ -34,18 +47,31 @@ class EntitiesPage extends ConsumerWidget {
       return entities.when(
         data: (items) {
           final typeItems = types.value ?? const <EntityTypeRecord>[];
-          final relationItems = relations.value ?? const <RelationRecord>[];
-          final typeMap = {for (final type in typeItems) type.id: type};
-          final entityModels = items
+          final visibleItems = items
+              .where((entity) => !factionTypeIds.contains(entity.typeId))
+              .toList(growable: false);
+          final visibleIds = visibleItems.map((item) => item.id).toSet();
+          final relationItems = (relations.value ?? const <RelationRecord>[])
+              .where(
+                (relation) =>
+                    visibleIds.contains(relation.sourceId) &&
+                    visibleIds.contains(relation.targetId),
+              )
+              .toList(growable: false);
+          final typeMap = {
+            for (final type in typeItems)
+              if (type.name != factionTypeName) type.id: type,
+          };
+          final entityModels = visibleItems
               .map(entityFromRecord)
               .toList(growable: false);
           return _PremiumEntitiesStudio(
-            entities: items,
+            entities: visibleItems,
             typeMap: typeMap,
             relations: relationItems,
             onCreateType: () => _createType(context, ref),
-            onCreateEntity: () => _createEntity(context, ref, typeItems),
-            onCreateRelation: items.length < 2
+            onCreateEntity: () => _createEntity(context, ref, regularTypes),
+            onCreateRelation: visibleItems.length < 2
                 ? null
                 : () => _editRelation(context, entityModels),
             onAssist: (brief) => showDialog<void>(
@@ -85,11 +111,11 @@ class EntitiesPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '实体与席位',
+                          '人物与政权',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        const Text('人物、组织和国家使用同一种可扩展实体结构。'),
+                        const Text('角色、政权和组织放在这里；阵营与派系在单独页面管理。'),
                       ],
                     ),
                   ),
@@ -111,8 +137,7 @@ class EntitiesPage extends ConsumerWidget {
                   ),
                   FilledButton.icon(
                     onPressed: () {
-                      final values = types.value ?? const <EntityTypeRecord>[];
-                      _createEntity(context, ref, values);
+                      _createEntity(context, ref, regularTypes);
                     },
                     icon: const Icon(Icons.add),
                     label: const Text('新建实体'),
@@ -120,14 +145,11 @@ class EntitiesPage extends ConsumerWidget {
                   KeyedSubtree(
                     key: tutorialRelationTargetKey,
                     child: FilledButton.tonalIcon(
-                      onPressed:
-                          (entities.value ?? const <WorldEntityRecord>[])
-                                  .length <
-                              2
+                      onPressed: visibleEntityItems.length < 2
                           ? null
                           : () => _editRelation(
                               context,
-                              (entities.value ?? const <WorldEntityRecord>[])
+                              visibleEntityItems
                                   .map(entityFromRecord)
                                   .toList(growable: false),
                             ),
@@ -143,26 +165,32 @@ class EntitiesPage extends ConsumerWidget {
           Expanded(
             child: entities.when(
               data: (items) {
-                if (items.isEmpty) {
+                final visibleItems = items
+                    .where((entity) => !factionTypeIds.contains(entity.typeId))
+                    .toList(growable: false);
+                if (visibleItems.isEmpty) {
                   return _EntityEmpty(
-                    hasTypes: (types.value ?? const []).isNotEmpty,
+                    hasTypes: regularTypes.isNotEmpty,
                     onCreateType: () => _createType(context, ref),
-                    onCreateEntity: () => _createEntity(
-                      context,
-                      ref,
-                      types.value ?? const <EntityTypeRecord>[],
-                    ),
+                    onCreateEntity: () =>
+                        _createEntity(context, ref, regularTypes),
                   );
                 }
                 final typeMap = {
                   for (final type in types.value ?? const <EntityTypeRecord>[])
                     type.id: type,
                 };
-                final entityModels = items
+                final entityModels = visibleItems
                     .map(entityFromRecord)
                     .toList(growable: false);
+                final visibleIds = visibleItems.map((item) => item.id).toSet();
                 final relationModels =
                     (relations.value ?? const <RelationRecord>[])
+                        .where(
+                          (relation) =>
+                              visibleIds.contains(relation.sourceId) &&
+                              visibleIds.contains(relation.targetId),
+                        )
                         .map(relationFromRecord)
                         .toList(growable: false);
                 return DefaultTabController(
@@ -192,9 +220,9 @@ class EntitiesPage extends ConsumerWidget {
                                     crossAxisSpacing: 14,
                                     mainAxisSpacing: 14,
                                   ),
-                              itemCount: items.length,
+                              itemCount: visibleItems.length,
                               itemBuilder: (context, index) {
-                                final record = items[index];
+                                final record = visibleItems[index];
                                 return _EntityCard(
                                   record: record,
                                   typeName:
@@ -209,11 +237,11 @@ class EntitiesPage extends ConsumerWidget {
                               },
                             ),
                             ListView.separated(
-                              itemCount: items.length,
+                              itemCount: visibleItems.length,
                               separatorBuilder: (context, index) =>
                                   const SizedBox(height: 8),
                               itemBuilder: (context, index) {
-                                final record = items[index];
+                                final record = visibleItems[index];
                                 final entity = entityModels[index];
                                 final relationCount = relationModels
                                     .where(
@@ -250,7 +278,7 @@ class EntitiesPage extends ConsumerWidget {
                               entities: entityModels,
                               relations: relationModels,
                               onEntityTap: (entity) {
-                                final record = items.firstWhere(
+                                final record = visibleItems.firstWhere(
                                   (item) => item.id == entity.id,
                                 );
                                 _showEntity(
@@ -582,7 +610,20 @@ class EntitiesPage extends ConsumerWidget {
     EntityTypeRecord? typeRecord,
   ) async {
     final entity = entityFromRecord(record);
-    final shouldEdit = await showModalBottomSheet<bool>(
+    final allEntities = await ref
+        .read(databaseProvider)
+        .loadEntities(projectId);
+    final factionNamesById = {
+      for (final item in allEntities) item.id: item.name,
+    };
+    final factionNames = factionIdsFromValues(entity.values)
+        .map((id) => factionNamesById[id])
+        .whereType<String>()
+        .toList(growable: false);
+    final stateValues = Map<String, Object?>.from(entity.values)
+      ..remove(factionMembershipIdsKey);
+    if (!context.mounted) return;
+    final action = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -609,30 +650,68 @@ class EntitiesPage extends ConsumerWidget {
                     avatar: const Icon(Icons.smart_toy_outlined, size: 18),
                     label: Text(_controllerLabel(entity.seat.mode)),
                   ),
+                  if (entity.seat.model?.isNotEmpty ?? false)
+                    Chip(
+                      avatar: const Icon(Icons.memory, size: 18),
+                      label: Text(entity.seat.model!),
+                    ),
                   for (final tag in entity.tags) Chip(label: Text(tag)),
                 ],
               ),
               const SizedBox(height: 16),
+              const Text(
+                '所属阵营 / 派系',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              if (factionNames.isEmpty)
+                const Text('尚未加入阵营')
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final name in factionNames)
+                      Chip(
+                        avatar: const Icon(Icons.groups_outlined, size: 18),
+                        label: Text(name),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 16),
               const Text('状态字段', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              Text(entity.values.isEmpty ? '尚未填写状态字段' : '${entity.values}'),
+              Text(stateValues.isEmpty ? '尚未填写状态字段' : '$stateValues'),
               const SizedBox(height: 20),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonalIcon(
-                  onPressed: () {
-                    Navigator.pop(sheetContext, true);
-                  },
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('编辑实体'),
-                ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.end,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext, 'model');
+                    },
+                    icon: const Icon(Icons.smart_toy_outlined),
+                    label: const Text('设置扮演模型'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext, 'edit');
+                    },
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('编辑资料'),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
     );
-    if (shouldEdit == true && context.mounted) {
+    if (action == 'model' && context.mounted) {
+      await showSeatModelBindingDialog(context, ref, record);
+    } else if (action == 'edit' && context.mounted) {
       await _editEntity(context, ref, entity, typeRecord);
     }
   }
@@ -646,6 +725,18 @@ class EntitiesPage extends ConsumerWidget {
     final definition = typeRecord == null
         ? null
         : entityTypeFromRecord(typeRecord);
+    final database = ref.read(databaseProvider);
+    final typeRecords = await database.watchEntityTypes(projectId).first;
+    final allEntities = await database.loadEntities(projectId);
+    final factionTypeIds = typeRecords
+        .where((type) => type.name == factionTypeName)
+        .map((type) => type.id)
+        .toSet();
+    final factions = allEntities
+        .where((item) => factionTypeIds.contains(item.typeId))
+        .toList(growable: false);
+    final selectedFactionIds = factionIdsFromValues(entity.values).toSet();
+    if (!context.mounted) return;
     final fields = definition?.fields ?? const <EntityFieldDefinition>[];
     final name = TextEditingController(text: entity.name);
     final summary = TextEditingController(text: entity.summary);
@@ -704,6 +795,51 @@ class EntitiesPage extends ConsumerWidget {
                       helperText: '使用逗号或换行分隔',
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  const Divider(),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '所属阵营 / 派系',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      factions.isEmpty
+                          ? '还没有阵营。请先到“阵营”页面创建。'
+                          : '可以同时选择大阵营和其中的下级派系。',
+                    ),
+                  ),
+                  if (factions.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final faction in factions)
+                            FilterChip(
+                              label: Text(faction.name),
+                              selected: selectedFactionIds.contains(faction.id),
+                              onSelected: (selected) {
+                                setDialogState(() {
+                                  if (selected) {
+                                    selectedFactionIds.add(faction.id);
+                                  } else {
+                                    selectedFactionIds.remove(faction.id);
+                                  }
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (fields.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     const Divider(),
@@ -794,6 +930,13 @@ class EntitiesPage extends ConsumerWidget {
     if (accepted != true) return;
 
     final values = Map<String, Object?>.from(entity.values);
+    if (selectedFactionIds.isEmpty) {
+      values.remove(factionMembershipIdsKey);
+    } else {
+      values[factionMembershipIdsKey] = selectedFactionIds.toList(
+        growable: false,
+      )..sort();
+    }
     for (final field in fields) {
       if (field.kind == FieldKind.boolean) {
         values[field.key] = booleanValues[field.key] ?? false;
@@ -1026,7 +1169,7 @@ class _EntityStudioToolbar extends StatelessWidget {
               children: [
                 Text('人物与政权', style: Theme.of(context).textTheme.titleLarge),
                 Text(
-                  '在同一张世界档案中组织角色、势力与关系。',
+                  '管理角色、政权、组织以及它们之间的关系。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -1606,7 +1749,7 @@ class _EntityContextPaneState extends State<_EntityContextPane> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'AI 不会直接修改正式内容',
+                  '生成结果先进入草稿',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),

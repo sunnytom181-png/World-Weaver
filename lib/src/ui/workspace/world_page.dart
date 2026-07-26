@@ -639,7 +639,7 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
   @override
   void initState() {
     super.initState();
-    _prompt = TextEditingController(text: '补充世界背景、核心矛盾与社会秩序，并标出需要我决定的问题。');
+    _prompt = TextEditingController(text: '请补充这份世界背景，列出主要冲突、社会秩序和需要我决定的问题。');
   }
 
   @override
@@ -656,7 +656,7 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
         children: [
-          Text('AI 助手 · 世界背景', style: Theme.of(context).textTheme.titleLarge),
+          Text('AI 背景草稿', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 2),
           Text(
             widget.document == null
@@ -697,7 +697,7 @@ class _WorldContextAssistantState extends State<_WorldContextAssistant> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'AI 只生成待审核草案；不会直接修改正式世界。',
+                  '生成内容先保存在草稿里，确认后才会写入正式设定。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
