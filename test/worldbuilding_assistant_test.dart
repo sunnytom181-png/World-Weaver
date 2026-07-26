@@ -4,9 +4,141 @@ import 'package:world_weaver/src/data/app_database.dart';
 import 'package:world_weaver/src/data/mappers.dart';
 import 'package:world_weaver/src/domain/models.dart';
 import 'package:world_weaver/src/models/credential_store.dart';
+import 'package:world_weaver/src/models/model_provider.dart';
 import 'package:world_weaver/src/worldbuilding/worldbuilding_assistant.dart';
 
 void main() {
+  test(
+    'AI request always carries world anchors even without an extra brief',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      const creationBrief = '在上世纪50年代，铁幕缓缓落下，东西方阵营围绕欧洲与殖民地展开长期角力。';
+      final projectId = await database.createProject(
+        name: '冷战热斗',
+        description: creationBrief,
+      );
+      final overview = (await database.loadCanonDocuments(projectId)).single;
+      expect(overview.body, contains(creationBrief));
+      await database.saveProviderProfile(
+        id: 'grounded-provider',
+        name: '测试模型',
+        providerKind: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        defaultModel: 'test-model',
+        credentialAlias: null,
+        settings: const {'protocol': 'ollamaChat'},
+      );
+      final adapter = _CapturingWorldbuildingAdapter([
+        {
+          'summary': '围绕冷战格局补充可审核细节。',
+          'questions': <Object?>[],
+          'documents': <Object?>[],
+          'entityTypes': <Object?>[],
+          'entities': <Object?>[],
+          'relations': <Object?>[],
+          'conflicts': <Object?>[],
+          'grounding': {
+            'worldName': '冷战热斗',
+            'creationBriefExcerpt': '在上世纪50年代',
+            'focusDocumentTitle': '世界概览',
+            'focusDocumentExcerpt': '在上世纪50年代',
+            'retainedPremises': ['上世纪50年代', '东西方阵营长期角力'],
+          },
+        },
+      ]);
+      final assistant = WorldbuildingAssistant(
+        database: database,
+        credentials: MemoryCredentialStore(),
+        adapterBuilder:
+            ({
+              required preset,
+              required profileId,
+              required displayName,
+              required baseUrl,
+              required apiKey,
+              required customHeaders,
+            }) => adapter,
+      );
+
+      final proposal = await assistant.generate(
+        projectId: projectId,
+        providerProfileId: 'grounded-provider',
+        brief: '',
+        contextDocumentId: overview.id,
+      );
+
+      expect(adapter.requests, hasLength(1));
+      final request = adapter.requests.single;
+      expect(request.systemPrompt, contains('不得另起一个无关世界'));
+      expect(request.messages.single.content, contains('世界名称：冷战热斗'));
+      expect(request.messages.single.content, contains('创建简介：$creationBrief'));
+      expect(request.messages.single.content, contains('用户未补充，请直接根据基础锚点扩写'));
+      expect(request.messages.single.content, contains('标题：世界概览'));
+      expect(request.temperature, 0.55);
+      expect(proposal.grounding.worldName, '冷战热斗');
+      expect(proposal.grounding.retainedPremises, isNotEmpty);
+    },
+  );
+
+  test('AI output with the wrong world anchor is rejected twice', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await database.createProject(
+      name: '冷战热斗',
+      description: '上世纪50年代的阵营对抗。',
+    );
+    await database.saveProviderProfile(
+      id: 'ungrounded-provider',
+      name: '测试模型',
+      providerKind: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      defaultModel: 'test-model',
+      credentialAlias: null,
+      settings: const {'protocol': 'ollamaChat'},
+    );
+    final wrong = {
+      'summary': '无关世界',
+      'questions': <Object?>[],
+      'documents': <Object?>[],
+      'entityTypes': <Object?>[],
+      'entities': <Object?>[],
+      'relations': <Object?>[],
+      'conflicts': <Object?>[],
+      'grounding': {
+        'worldName': '悬浮群岛',
+        'creationBriefExcerpt': '',
+        'focusDocumentTitle': '',
+        'focusDocumentExcerpt': '',
+        'retainedPremises': ['以太石能源'],
+      },
+    };
+    final adapter = _CapturingWorldbuildingAdapter([wrong, wrong]);
+    final assistant = WorldbuildingAssistant(
+      database: database,
+      credentials: MemoryCredentialStore(),
+      adapterBuilder:
+          ({
+            required preset,
+            required profileId,
+            required displayName,
+            required baseUrl,
+            required apiKey,
+            required customHeaders,
+          }) => adapter,
+    );
+
+    await expectLater(
+      assistant.generate(
+        projectId: projectId,
+        providerProfileId: 'ungrounded-provider',
+        brief: '',
+      ),
+      throwsFormatException,
+    );
+    expect(adapter.requests, hasLength(2));
+  });
+
   test(
     'selected AI suggestions are applied only as auditable drafts',
     () async {
@@ -308,4 +440,53 @@ void main() {
     );
     expect(await database.loadBranchHistory(project.currentBranchId), isEmpty);
   });
+}
+
+class _CapturingWorldbuildingAdapter implements ModelProviderAdapter {
+  _CapturingWorldbuildingAdapter(this.responses);
+
+  final List<Map<String, Object?>> responses;
+  final List<ModelRequest> requests = [];
+
+  @override
+  ProviderCapabilities get capabilities =>
+      const ProviderCapabilities(structuredOutput: true);
+
+  @override
+  String get displayName => '测试模型';
+
+  @override
+  String get id => 'worldbuilding-test';
+
+  @override
+  ProviderProtocol get protocol => ProviderProtocol.ollamaChat;
+
+  @override
+  void cancel(String requestId) {}
+
+  @override
+  Future<ModelUsage> estimateUsage(ModelRequest request) async =>
+      const ModelUsage();
+
+  @override
+  Future<StructuredModelResult> generateStructured(ModelRequest request) async {
+    requests.add(request);
+    final index = (requests.length - 1).clamp(0, responses.length - 1);
+    return StructuredModelResult(
+      value: responses[index],
+      rawText: '{}',
+      repairAttempts: 0,
+    );
+  }
+
+  @override
+  Future<List<String>> listModels({String? requestId}) async => const [];
+
+  @override
+  Stream<ModelDelta> streamText(ModelRequest request) => const Stream.empty();
+
+  @override
+  Future<ProviderConnectionResult> testConnection({String? requestId}) async {
+    return const ProviderConnectionResult(success: true, message: 'ok');
+  }
 }

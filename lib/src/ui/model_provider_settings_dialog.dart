@@ -6,6 +6,7 @@ import '../data/app_database.dart';
 import '../models/adapter_factory.dart';
 import '../models/model_provider.dart';
 import '../models/provider_catalog.dart';
+import '../models/provider_profile_deletion_service.dart';
 import '../models/provider_profile_secrets.dart';
 import '../models/provider_runtime.dart';
 import '../state/providers.dart';
@@ -196,13 +197,43 @@ class ModelProviderSettingsDialog extends ConsumerWidget {
                                 ),
                                 child: const Text('选择模型'),
                               ),
-                              TextButton(
-                                onPressed: () => testModelProviderConnection(
-                                  context,
-                                  ref,
-                                  profile,
-                                ),
-                                child: const Text('测试'),
+                              PopupMenuButton<String>(
+                                tooltip: '更多操作',
+                                onSelected: (value) {
+                                  switch (value) {
+                                    case 'test':
+                                      testModelProviderConnection(
+                                        context,
+                                        ref,
+                                        profile,
+                                      );
+                                    case 'delete':
+                                      deleteModelProviderProfile(
+                                        context,
+                                        ref,
+                                        profile,
+                                      );
+                                  }
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                    value: 'test',
+                                    child: ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: Icon(Icons.network_check),
+                                      title: Text('测试连接'),
+                                    ),
+                                  ),
+                                  PopupMenuDivider(),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: Icon(Icons.delete_outline),
+                                      title: Text('删除模型服务'),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -661,6 +692,82 @@ Future<void> chooseProviderDefaultModel(
       );
   if (!context.mounted) return;
   messenger.showSnackBar(SnackBar(content: Text('默认模型已改为 $selected')));
+}
+
+Future<void> deleteModelProviderProfile(
+  BuildContext context,
+  WidgetRef ref,
+  ProviderProfileRecord profile,
+) async {
+  final service = ProviderProfileDeletionService(
+    database: ref.read(databaseProvider),
+    credentials: ref.read(credentialStoreProvider),
+  );
+  ProviderProfileDeletionImpact impact;
+  try {
+    impact = await service.inspect(profile.id);
+  } on Object catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('无法读取模型服务引用：$error')));
+    return;
+  }
+  if (!context.mounted) return;
+
+  final accepted = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: Icon(
+        Icons.delete_outline,
+        color: Theme.of(dialogContext).colorScheme.error,
+      ),
+      title: Text('删除“${profile.name}”？'),
+      content: SizedBox(
+        width: 480,
+        child: Text(
+          impact.affectedSeatCount == 0
+              ? '这会删除服务配置、模型价格和系统安全存储里的密钥。世界内容不会被删除。'
+              : '有 ${impact.primarySeatCount} 个席位正在把它作为主模型，'
+                    '${impact.fallbackSeatCount} 个席位把它作为备用模型。'
+                    '删除后，使用主模型的 AI 席位会暂停，备用模型引用会被清除。\n\n'
+                    '世界内容不会被删除。',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('删除模型服务'),
+        ),
+      ],
+    ),
+  );
+  if (accepted != true) return;
+
+  ref.read(modelRequestCoordinatorProvider).cancelAll();
+  try {
+    final result = await service.delete(profile.id);
+    if (!context.mounted) return;
+    final message = result.credentialsFullyRemoved
+        ? '已删除 ${profile.name}'
+        : '配置已删除，但有 ${result.credentialCleanupFailureCount} 项安全凭据未能清理。';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  } on Object catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+  }
 }
 
 Future<void> testModelProviderConnection(

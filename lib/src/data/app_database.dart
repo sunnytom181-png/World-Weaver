@@ -11,6 +11,38 @@ import '../domain/models.dart';
 
 part 'app_database.g.dart';
 
+class ProviderProfileDeletionImpact {
+  const ProviderProfileDeletionImpact({
+    required this.primarySeatCount,
+    required this.fallbackSeatCount,
+    required this.modelPriceCount,
+  });
+
+  final int primarySeatCount;
+  final int fallbackSeatCount;
+  final int modelPriceCount;
+
+  int get affectedSeatCount => primarySeatCount + fallbackSeatCount;
+}
+
+class EntityDeletionImpact {
+  const EntityDeletionImpact({
+    required this.relationCount,
+    required this.referencingEntityCount,
+    required this.pendingActionCount,
+    required this.knowledgeCount,
+    required this.memorySummaryCount,
+    required this.attachmentCount,
+  });
+
+  final int relationCount;
+  final int referencingEntityCount;
+  final int pendingActionCount;
+  final int knowledgeCount;
+  final int memorySummaryCount;
+  final int attachmentCount;
+}
+
 class ProjectRecords extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -657,6 +689,7 @@ class AppDatabase extends _$AppDatabase {
     final now = DateTime.now().toUtc();
     final projectId = _uuid.v4();
     final branchId = _uuid.v4();
+    final normalizedDescription = description.trim();
     final settings = {
       'perspective': PerspectiveMode.creator.name,
       'scale': SimulationScale.strategic.name,
@@ -675,7 +708,7 @@ class AppDatabase extends _$AppDatabase {
         ProjectRecordsCompanion.insert(
           id: projectId,
           name: name,
-          description: Value(description),
+          description: Value(normalizedDescription),
           currentBranchId: branchId,
           settingsJson: encodeJson(settings),
           createdAt: now,
@@ -695,7 +728,11 @@ class AppDatabase extends _$AppDatabase {
           id: _uuid.v4(),
           projectId: projectId,
           title: '世界概览',
-          body: const Value('# 世界概览\n\n从这里开始定义你的世界。'),
+          body: Value(
+            normalizedDescription.isEmpty
+                ? '# 世界概览\n\n从这里开始定义你的世界。'
+                : '# 世界概览\n\n$normalizedDescription',
+          ),
           status: CanonStatus.canon.name,
           updatedAt: now,
         ),
@@ -1063,6 +1100,224 @@ class AppDatabase extends _$AppDatabase {
       title: entity.name,
       body: '${entity.summary}\n${tags.join(' ')}\n$valuesJson',
     );
+  }
+
+  Future<EntityDeletionImpact> inspectEntityDeletion({
+    required String projectId,
+    required String entityId,
+  }) async {
+    final entity = await findEntity(entityId);
+    if (entity == null || entity.projectId != projectId) {
+      throw StateError('待删除的人物或政权不存在');
+    }
+    final relations =
+        await (select(relationRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  (row.sourceId.equals(entityId) |
+                      row.targetId.equals(entityId)),
+            ))
+            .get();
+    final otherEntities =
+        await (select(worldEntityRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  row.id.equals(entityId).not(),
+            ))
+            .get();
+    final pendingActions = await _pendingActionsReferencingEntity(
+      projectId: projectId,
+      entityId: entityId,
+    );
+    final knowledge =
+        await (select(knowledgeRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  row.observerId.equals(entityId),
+            ))
+            .get();
+    final summaries =
+        await (select(memorySummaryRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  row.observerId.equals(entityId),
+            ))
+            .get();
+    final attachments =
+        await (select(attachmentRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  row.ownerKind.equals(AttachmentOwnerKind.entity.name) &
+                  row.ownerId.equals(entityId),
+            ))
+            .get();
+    return EntityDeletionImpact(
+      relationCount: relations.length,
+      referencingEntityCount: otherEntities
+          .where((record) => _recordReferencesEntity(record, entityId))
+          .length,
+      pendingActionCount: pendingActions.length,
+      knowledgeCount: knowledge.length,
+      memorySummaryCount: summaries.length,
+      attachmentCount: attachments.length,
+    );
+  }
+
+  Future<int> deleteEntity({
+    required String projectId,
+    required String entityId,
+  }) {
+    return transaction(() async {
+      final entity = await findEntity(entityId);
+      if (entity == null || entity.projectId != projectId) {
+        throw StateError('待删除的人物或政权不存在');
+      }
+
+      final project = await findProject(projectId);
+      if (project == null) throw StateError('人物或政权所属世界不存在');
+      final settings = decodeJsonMap(project.settingsJson);
+      if (settings['immersiveEntityId'] == entityId) {
+        await commitPerspectiveChange(
+          projectId: projectId,
+          perspective: PerspectiveMode.creator,
+        );
+      }
+
+      final relations =
+          await (select(relationRecords)..where(
+                (row) =>
+                    row.projectId.equals(projectId) &
+                    (row.sourceId.equals(entityId) |
+                        row.targetId.equals(entityId)),
+              ))
+              .get();
+      for (final relation in relations) {
+        await deleteRelation(projectId: projectId, relationId: relation.id);
+      }
+
+      final otherEntities =
+          await (select(worldEntityRecords)..where(
+                (row) =>
+                    row.projectId.equals(projectId) &
+                    row.id.equals(entityId).not(),
+              ))
+              .get();
+      for (final record in otherEntities) {
+        final currentValues = decodeJsonMap(record.valuesJson);
+        final nextValues = _removeEntityReferences(currentValues, entityId);
+        if (encodeJson(currentValues) == encodeJson(nextValues)) continue;
+        await commitEntityChange(
+          _worldEntityFromRecord(record).copyWith(values: nextValues),
+          eventType: 'entity.reference.cleaned',
+        );
+      }
+
+      final pendingActions = await _pendingActionsReferencingEntity(
+        projectId: projectId,
+        entityId: entityId,
+      );
+      if (pendingActions.isNotEmpty) {
+        await (update(actionProposalRecords)..where(
+              (row) => row.id.isIn(pendingActions.map((item) => item.id)),
+            ))
+            .write(
+              ActionProposalRecordsCompanion(
+                status: Value(ActionStatus.failed.name),
+                updatedAt: Value(DateTime.now().toUtc()),
+              ),
+            );
+      }
+
+      final runs = await (select(
+        simulationRunRecords,
+      )..where((row) => row.projectId.equals(projectId))).get();
+      for (final run in runs) {
+        final rawParticipants = jsonDecode(run.participantIdsJson);
+        final participants = rawParticipants is List<Object?>
+            ? rawParticipants.whereType<String>().toList(growable: true)
+            : <String>[];
+        final participantChanged = participants.remove(entityId);
+        final locationChanged = run.locationId == entityId;
+        if (!participantChanged && !locationChanged) continue;
+        final terminal = {
+          SimulationRunStatus.completed.name,
+          SimulationRunStatus.cancelled.name,
+        }.contains(run.status);
+        final cancelEmptyRun = participants.isEmpty && !terminal;
+        await (update(
+          simulationRunRecords,
+        )..where((row) => row.id.equals(run.id))).write(
+          SimulationRunRecordsCompanion(
+            participantIdsJson: participantChanged
+                ? Value(encodeJson(participants))
+                : const Value.absent(),
+            locationId: locationChanged
+                ? const Value(null)
+                : const Value.absent(),
+            status: cancelEmptyRun
+                ? Value(SimulationRunStatus.cancelled.name)
+                : const Value.absent(),
+            completedAt: cancelEmptyRun
+                ? Value(DateTime.now().toUtc())
+                : const Value.absent(),
+          ),
+        );
+      }
+
+      await (delete(knowledgeRecords)..where(
+            (row) =>
+                row.projectId.equals(projectId) &
+                row.observerId.equals(entityId),
+          ))
+          .go();
+
+      final summaries =
+          await (select(memorySummaryRecords)..where(
+                (row) =>
+                    row.projectId.equals(projectId) &
+                    row.observerId.equals(entityId),
+              ))
+              .get();
+      for (final summary in summaries) {
+        await _deleteMemorySummary(summary);
+      }
+
+      final attachments =
+          await (select(attachmentRecords)..where(
+                (row) =>
+                    row.projectId.equals(projectId) &
+                    row.ownerKind.equals(AttachmentOwnerKind.entity.name) &
+                    row.ownerId.equals(entityId),
+              ))
+              .get();
+      for (final attachment in attachments) {
+        await deleteAttachment(attachment.id);
+      }
+
+      return _commitEditorDeletion(
+        projectId: projectId,
+        recordId: entityId,
+        deletedEventType: 'entity.deleted',
+        diffKey: 'stateDiff',
+        loadBefore: () async {
+          final existing = await findEntity(entityId);
+          return existing == null ? null : _entitySnapshotFromRecord(existing);
+        },
+        recordName: (snapshot) => snapshot['name'] as String? ?? entity.name,
+        deleteRecord: () async {
+          await (delete(worldEntityRecords)..where(
+                (row) =>
+                    row.id.equals(entityId) & row.projectId.equals(projectId),
+              ))
+              .go();
+          await _deleteSearchDocument(
+            kind: 'entity',
+            recordId: entityId,
+            projectId: projectId,
+          );
+        },
+      );
+    });
   }
 
   Future<int> commitEntityChange(
@@ -2880,6 +3135,120 @@ class AppDatabase extends _$AppDatabase {
     };
   }
 
+  WorldEntity _worldEntityFromRecord(WorldEntityRecord record) {
+    final rawTags = jsonDecode(record.tagsJson);
+    return WorldEntity(
+      id: record.id,
+      projectId: record.projectId,
+      typeId: record.typeId,
+      name: record.name,
+      summary: record.summary,
+      values: decodeJsonMap(record.valuesJson),
+      tags: rawTags is List<Object?>
+          ? rawTags.whereType<String>().toSet()
+          : const <String>{},
+      seat: AgentSeat.fromJson(decodeJsonMap(record.seatJson)),
+    );
+  }
+
+  bool _recordReferencesEntity(WorldEntityRecord record, String entityId) {
+    if (!record.valuesJson.contains(entityId)) return false;
+    final before = decodeJsonMap(record.valuesJson);
+    return encodeJson(before) !=
+        encodeJson(_removeEntityReferences(before, entityId));
+  }
+
+  Map<String, Object?> _removeEntityReferences(
+    Map<String, Object?> values,
+    String entityId,
+  ) {
+    Object? clean(Object? value) {
+      if (value is List<Object?>) {
+        return [
+          for (final item in value)
+            if (item != entityId) clean(item),
+        ];
+      }
+      if (value is Map<Object?, Object?>) {
+        return {
+          for (final entry in value.entries)
+            if (entry.value != entityId)
+              entry.key.toString(): clean(entry.value),
+        };
+      }
+      return value;
+    }
+
+    return clean(values)! as Map<String, Object?>;
+  }
+
+  Future<List<ActionProposalRecord>> _pendingActionsReferencingEntity({
+    required String projectId,
+    required String entityId,
+  }) async {
+    const terminalStates = {'rejected', 'committed', 'failed'};
+    final records =
+        await (select(actionProposalRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  row.status.isNotIn(terminalStates),
+            ))
+            .get();
+    return records
+        .where((record) {
+          if (record.actorId == entityId) return true;
+          final proposal = decodeJsonMap(record.proposalJson);
+          final targets = proposal['targetIds'];
+          return targets is List<Object?> && targets.contains(entityId);
+        })
+        .toList(growable: false);
+  }
+
+  Future<int> _deleteMemorySummary(MemorySummaryRecord summary) {
+    return _commitEditorDeletion(
+      projectId: summary.projectId,
+      recordId: summary.id,
+      deletedEventType: 'memory.summary.deleted',
+      diffKey: 'memorySummaryDiff',
+      loadBefore: () async {
+        final existing = await (select(
+          memorySummaryRecords,
+        )..where((row) => row.id.equals(summary.id))).getSingleOrNull();
+        return existing == null
+            ? null
+            : {
+                'id': existing.id,
+                'projectId': existing.projectId,
+                'branchId': existing.branchId,
+                'kind': existing.kind,
+                'title': existing.title,
+                'content': existing.content,
+                'startSequence': existing.startSequence,
+                'endSequence': existing.endSequence,
+                'sourceEventIds':
+                    jsonDecode(existing.sourceEventIdsJson) as Object?,
+                'visibility': existing.visibility,
+                'observerId': existing.observerId,
+                'createdAt': existing.createdAt.toIso8601String(),
+              };
+      },
+      recordName: (snapshot) => snapshot['title'] as String? ?? summary.title,
+      deleteRecord: () async {
+        await (delete(memorySummaryRecords)..where(
+              (row) =>
+                  row.id.equals(summary.id) &
+                  row.projectId.equals(summary.projectId),
+            ))
+            .go();
+        await _deleteSearchDocument(
+          kind: 'memorySummary',
+          recordId: summary.id,
+          projectId: summary.projectId,
+        );
+      },
+    );
+  }
+
   Map<String, Object?> _canonDocumentSnapshot(CanonDocumentRecord record) {
     return {
       'id': record.id,
@@ -3328,6 +3697,90 @@ class AppDatabase extends _$AppDatabase {
         updatedAt: DateTime.now().toUtc(),
       ),
     );
+  }
+
+  Future<ProviderProfileDeletionImpact> inspectProviderProfileDeletion(
+    String profileId,
+  ) async {
+    final profile = await findProviderProfile(profileId);
+    if (profile == null) throw StateError('待删除的模型服务不存在');
+    final entities = await select(worldEntityRecords).get();
+    var primarySeatCount = 0;
+    var fallbackSeatCount = 0;
+    for (final entity in entities) {
+      final seat = AgentSeat.fromJson(decodeJsonMap(entity.seatJson));
+      if (seat.providerProfileId == profileId) primarySeatCount += 1;
+      if (seat.fallbackProviderProfileId == profileId) {
+        fallbackSeatCount += 1;
+      }
+    }
+    final prices = await (select(
+      modelPriceRecords,
+    )..where((row) => row.providerProfileId.equals(profileId))).get();
+    return ProviderProfileDeletionImpact(
+      primarySeatCount: primarySeatCount,
+      fallbackSeatCount: fallbackSeatCount,
+      modelPriceCount: prices.length,
+    );
+  }
+
+  Future<ProviderProfileDeletionImpact> deleteProviderProfile(
+    String profileId,
+  ) {
+    return transaction(() async {
+      final impact = await inspectProviderProfileDeletion(profileId);
+      final entities = await select(worldEntityRecords).get();
+      for (final record in entities) {
+        final entity = _worldEntityFromRecord(record);
+        final seat = entity.seat;
+        final usesPrimary = seat.providerProfileId == profileId;
+        final usesFallback = seat.fallbackProviderProfileId == profileId;
+        if (!usesPrimary && !usesFallback) continue;
+
+        var nextMode = seat.mode;
+        String? nextProviderProfileId = seat.providerProfileId;
+        String? nextModel = seat.model;
+        String? nextFallbackProviderProfileId = seat.fallbackProviderProfileId;
+        String? nextFallbackModel = seat.fallbackModel;
+        var nextFallbackEnabled = seat.fallbackEnabled;
+        if (usesPrimary) {
+          nextProviderProfileId = null;
+          nextModel = null;
+          if (seat.mode != ControllerMode.human) {
+            nextMode = ControllerMode.inactive;
+          }
+        }
+        if (usesFallback) {
+          nextFallbackProviderProfileId = null;
+          nextFallbackModel = null;
+          nextFallbackEnabled = false;
+        }
+        await commitEntityChange(
+          entity.copyWith(
+            seat: AgentSeat(
+              mode: nextMode,
+              providerProfileId: nextProviderProfileId,
+              model: nextModel,
+              systemPrompt: seat.systemPrompt,
+              goals: seat.goals,
+              maxOutputTokens: seat.maxOutputTokens,
+              temperature: seat.temperature,
+              fallbackProviderProfileId: nextFallbackProviderProfileId,
+              fallbackModel: nextFallbackModel,
+              fallbackEnabled: nextFallbackEnabled,
+            ),
+          ),
+          eventType: 'control.provider.removed',
+        );
+      }
+      await (delete(
+        modelPriceRecords,
+      )..where((row) => row.providerProfileId.equals(profileId))).go();
+      await (delete(
+        providerProfileRecords,
+      )..where((row) => row.id.equals(profileId))).go();
+      return impact;
+    });
   }
 
   Stream<List<ModelPriceRecord>> watchModelPrices() {

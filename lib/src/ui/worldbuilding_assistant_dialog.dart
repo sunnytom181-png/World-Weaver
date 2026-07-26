@@ -13,11 +13,13 @@ class WorldbuildingAssistantDialog extends ConsumerStatefulWidget {
     required this.projectId,
     this.initialFocus = WorldbuildingFocus.mixed,
     this.initialBrief = '',
+    this.contextDocumentId,
   });
 
   final String projectId;
   final WorldbuildingFocus initialFocus;
   final String initialBrief;
+  final String? contextDocumentId;
 
   @override
   ConsumerState<WorldbuildingAssistantDialog> createState() =>
@@ -158,12 +160,11 @@ class _WorldbuildingAssistantDialogState
               maxLines: null,
               textAlignVertical: TextAlignVertical.top,
               decoration: const InputDecoration(
-                labelText: '告诉 AI 你正在构思什么',
+                labelText: '补充构想（可选）',
                 alignLabelWithHint: true,
                 hintText:
-                    '例如：这是一个没有昼夜交替的群岛世界。'
-                    '请补全它的历史背景，设计三个互相制衡的政权，'
-                    '再给每个政权安排一名立场鲜明的关键角色。',
+                    '可以继续补充新的细节或要求。留空时，AI 会直接根据世界名称、'
+                    '创建简介和当前文档扩写。',
               ),
             ),
           ),
@@ -185,9 +186,7 @@ class _WorldbuildingAssistantDialogState
               ),
               const Spacer(),
               FilledButton.icon(
-                onPressed: _running || _brief.text.trim().isEmpty
-                    ? null
-                    : () => _generate(selectedProfile!),
+                onPressed: _running ? null : () => _generate(selectedProfile!),
                 icon: _running
                     ? const SizedBox(
                         width: 18,
@@ -225,6 +224,26 @@ class _WorldbuildingAssistantDialogState
         ),
         const SizedBox(height: 6),
         Text(proposal.summary),
+        if (proposal.grounding.retainedPremises.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('本次沿用的基础', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                for (final premise in proposal.grounding.retainedPremises)
+                  if (premise.trim().isNotEmpty) Text('• ${premise.trim()}'),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Expanded(
           child: ListView(
@@ -430,6 +449,7 @@ class _WorldbuildingAssistantDialogState
             brief: _brief.text.trim(),
             focus: _focus,
             includeRelations: _includeRelations,
+            contextDocumentId: widget.contextDocumentId,
             cancellation: operation.cancellation,
           );
       if (!mounted) return;

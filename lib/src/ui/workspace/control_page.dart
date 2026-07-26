@@ -215,6 +215,8 @@ class ControlPage extends ConsumerWidget {
                       onChooseModel: () =>
                           chooseProviderDefaultModel(context, ref, profile),
                       onTest: () => _testProvider(context, ref, profile),
+                      onDelete: () =>
+                          deleteModelProviderProfile(context, ref, profile),
                     ),
                 ],
               );
@@ -1011,11 +1013,13 @@ class _ProviderTile extends StatelessWidget {
     required this.profile,
     required this.onChooseModel,
     required this.onTest,
+    required this.onDelete,
   });
 
   final ProviderProfileRecord profile;
   final VoidCallback onChooseModel;
   final VoidCallback onTest;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1032,7 +1036,22 @@ class _ProviderTile extends StatelessWidget {
         spacing: 4,
         children: [
           TextButton(onPressed: onChooseModel, child: const Text('选择模型')),
-          TextButton(onPressed: onTest, child: const Text('测试')),
+          PopupMenuButton<String>(
+            tooltip: '更多操作',
+            onSelected: (value) {
+              switch (value) {
+                case 'test':
+                  onTest();
+                case 'delete':
+                  onDelete();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'test', child: Text('测试连接')),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'delete', child: Text('删除模型服务')),
+            ],
+          ),
         ],
       ),
     );

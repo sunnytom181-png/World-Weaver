@@ -266,6 +266,18 @@ void main() {
     );
     expect(find.textContaining('OpenAI · test-model'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除模型服务'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('删除“OpenAI”'), findsOneWidget);
+    expect(await database.findProviderProfile(profiles.single.id), isNotNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, '删除模型服务'));
+    await tester.pumpAndSettle();
+    expect(await database.findProviderProfile(profiles.single.id), isNull);
+    expect(await credentials.read(profiles.single.credentialAlias!), isNull);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });

@@ -627,84 +627,101 @@ class EntitiesPage extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 36),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                entity.name,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 6),
-              Text(entity.summary.isEmpty ? '暂无简介' : entity.summary),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Chip(
-                    avatar: const Icon(Icons.smart_toy_outlined, size: 18),
-                    label: Text(_controllerLabel(entity.seat.mode)),
-                  ),
-                  if (entity.seat.model?.isNotEmpty ?? false)
-                    Chip(
-                      avatar: const Icon(Icons.memory, size: 18),
-                      label: Text(entity.seat.model!),
-                    ),
-                  for (final tag in entity.tags) Chip(label: Text(tag)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                '所属阵营 / 派系',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              if (factionNames.isEmpty)
-                const Text('尚未加入阵营')
-              else
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 36),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entity.name,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(entity.summary.isEmpty ? '暂无简介' : entity.summary),
+                const SizedBox(height: 20),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final name in factionNames)
+                    Chip(
+                      avatar: const Icon(Icons.smart_toy_outlined, size: 18),
+                      label: Text(_controllerLabel(entity.seat.mode)),
+                    ),
+                    if (entity.seat.model?.isNotEmpty ?? false)
                       Chip(
-                        avatar: const Icon(Icons.groups_outlined, size: 18),
-                        label: Text(name),
+                        avatar: const Icon(Icons.memory, size: 18),
+                        label: Text(entity.seat.model!),
                       ),
+                    for (final tag in entity.tags) Chip(label: Text(tag)),
                   ],
                 ),
-              const SizedBox(height: 16),
-              const Text('状态字段', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(stateValues.isEmpty ? '尚未填写状态字段' : '$stateValues'),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.end,
-                children: [
-                  FilledButton.tonalIcon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext, 'model');
-                    },
-                    icon: const Icon(Icons.smart_toy_outlined),
-                    label: const Text('设置扮演模型'),
+                const SizedBox(height: 16),
+                const Text(
+                  '所属阵营 / 派系',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                if (factionNames.isEmpty)
+                  const Text('尚未加入阵营')
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final name in factionNames)
+                        Chip(
+                          avatar: const Icon(Icons.groups_outlined, size: 18),
+                          label: Text(name),
+                        ),
+                    ],
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext, 'edit');
-                    },
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('编辑资料'),
-                  ),
-                ],
-              ),
-            ],
+                const SizedBox(height: 16),
+                const Text(
+                  '状态字段',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(stateValues.isEmpty ? '尚未填写状态字段' : '$stateValues'),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext, 'model');
+                      },
+                      icon: const Icon(Icons.smart_toy_outlined),
+                      label: const Text('设置扮演模型'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext, 'edit');
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('编辑资料'),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(
+                          sheetContext,
+                        ).colorScheme.error,
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetContext, 'delete');
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('删除'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -713,6 +730,134 @@ class EntitiesPage extends ConsumerWidget {
       await showSeatModelBindingDialog(context, ref, record);
     } else if (action == 'edit' && context.mounted) {
       await _editEntity(context, ref, entity, typeRecord);
+    } else if (action == 'delete' && context.mounted) {
+      await _deleteEntity(context, ref, entity);
+    }
+  }
+
+  Future<void> _deleteEntity(
+    BuildContext context,
+    WidgetRef ref,
+    WorldEntity entity,
+  ) async {
+    final database = ref.read(databaseProvider);
+    EntityDeletionImpact impact;
+    try {
+      impact = await database.inspectEntityDeletion(
+        projectId: projectId,
+        entityId: entity.id,
+      );
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('无法读取删除范围：$error')));
+      return;
+    }
+    if (!context.mounted) return;
+
+    final firstAccepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: Theme.of(dialogContext).colorScheme.error,
+        ),
+        title: Text('删除“${entity.name}”？'),
+        content: SizedBox(
+          width: 500,
+          child: Text(
+            '删除后，它会从当前历史分支中移除。'
+            '同时清理 ${impact.relationCount} 条关系、'
+            '${impact.referencingEntityCount} 处实体引用、'
+            '${impact.pendingActionCount} 个待处理行动、'
+            '${impact.knowledgeCount} 条认知记录、'
+            '${impact.memorySummaryCount} 条专属摘要和 '
+            '${impact.attachmentCount} 个附件。\n\n'
+            '已经发生的历史事件会保留，作为世界演变记录。',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('继续删除'),
+          ),
+        ],
+      ),
+    );
+    if (firstAccepted != true || !context.mounted) return;
+
+    var matches = false;
+    final secondAccepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('最后确认'),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('请输入完整名称“${entity.name}”以确认删除。'),
+                const SizedBox(height: 14),
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: '人物或政权名称'),
+                  onChanged: (value) {
+                    setDialogState(() => matches = value == entity.name);
+                  },
+                  onSubmitted: (value) {
+                    if (value == entity.name) {
+                      Navigator.pop(dialogContext, true);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: matches
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('永久删除'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (secondAccepted != true) return;
+
+    ref.read(modelRequestCoordinatorProvider).cancelAll();
+    try {
+      await database.deleteEntity(projectId: projectId, entityId: entity.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已删除 ${entity.name}')));
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
     }
   }
 

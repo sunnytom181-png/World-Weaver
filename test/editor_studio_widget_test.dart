@@ -48,6 +48,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('AI 设定草稿'), findsOneWidget);
     expect(find.text('政权与势力'), findsOneWidget);
+    final generateButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '生成草稿'),
+    );
+    expect(generateButton.onPressed, isNotNull);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
 
@@ -64,6 +68,64 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('entity deletion requires two confirmations', (tester) async {
+    tester.view.physicalSize = const Size(1280, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await _seedWorld(database);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          home: Scaffold(body: EntitiesPage(projectId: projectId)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('编辑实体'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, '删除'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(TextButton, '删除'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('删除“乙国”？'), findsOneWidget);
+    expect(await database.findEntity('entity-b'), isNotNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, '继续删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('最后确认'), findsOneWidget);
+    final destructiveButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '永久删除'),
+    );
+    expect(destructiveButton.onPressed, isNull);
+
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == '人物或政权名称',
+      ),
+      '乙国',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '永久删除'));
+    await tester.pumpAndSettle();
+
+    expect(await database.findEntity('entity-b'), isNull);
+    expect(await database.findEntity('entity-a'), isNotNull);
+    expect(find.text('已删除 乙国'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
 

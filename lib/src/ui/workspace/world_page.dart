@@ -60,7 +60,11 @@ class _WorldPageState extends ConsumerState<WorldPage> {
             onEdit: selected == null
                 ? null
                 : () => _editDocument(context, selected),
-            onAssist: (brief) => _showAssistant(context, initialBrief: brief),
+            onAssist: (brief) => _showAssistant(
+              context,
+              initialBrief: brief,
+              contextDocumentId: selected?.id,
+            ),
             onAttachments: () => showDialog<void>(
               context: context,
               builder: (context) =>
@@ -77,7 +81,8 @@ class _WorldPageState extends ConsumerState<WorldPage> {
 
         final header = _PageHeader(
           onAdd: () => _editDocument(context, null),
-          onAssist: () => _showAssistant(context),
+          onAssist: () =>
+              _showAssistant(context, contextDocumentId: selected?.id),
           onAttachments: () => showDialog<void>(
             context: context,
             builder: (context) =>
@@ -267,12 +272,17 @@ class _WorldPageState extends ConsumerState<WorldPage> {
     if (mounted) setState(() => _selectedId = id);
   }
 
-  void _showAssistant(BuildContext context, {String initialBrief = ''}) {
+  void _showAssistant(
+    BuildContext context, {
+    String initialBrief = '',
+    String? contextDocumentId,
+  }) {
     showDialog<void>(
       context: context,
       builder: (context) => WorldbuildingAssistantDialog(
         projectId: widget.projectId,
         initialBrief: initialBrief,
+        contextDocumentId: contextDocumentId,
       ),
     );
   }

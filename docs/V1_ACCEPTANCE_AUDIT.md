@@ -1,6 +1,6 @@
 # v1 跨里程碑验收审计
 
-审计日期：2026-07-25
+审计日期：2026-07-26
 
 本文把详细实施计划中的 11 步端到端剧本映射到可重复执行的自动证据，并明确不能由当前开发机或离线测试代替的原生验收。它不是发布签字记录；候选安装包仍须执行 `BETA_RELEASE.md` 和 `ACCESSIBILITY_QA.md`。
 
@@ -14,14 +14,14 @@ flutter analyze
 flutter test
 ```
 
-最近一次完整门禁结果：格式检查零差异、静态分析零问题、99 项测试全部通过，并成功生成 Windows Release 应用。
+最近一次完整门禁结果：格式检查零差异、静态分析零问题、114 项测试全部通过，并成功生成 Windows Release 应用。
 
 ## 端到端剧本证据
 
 | 步骤 | 自动证据 | 结论 |
 | --- | --- | --- |
-| 1. 从空白项目创建原创世界 | `widget_test.dart`、`app_database_test.dart` | 首页无需模型配置即可创建世界，数据库同时建立主分支与世界概览。 |
-| 2. AI 生成建议且只接受部分内容 | `worldbuilding_assistant_test.dart` | 只写入勾选的文档和实体类型，状态保持为草稿；非法选择在任何写入前失败。 |
+| 1. 从空白项目创建原创世界 | `widget_test.dart`、`app_database_test.dart`、`worldbuilding_assistant_test.dart` | 首页无需模型配置即可创建世界，数据库同时建立主分支，并把创建简介写入默认世界概览。 |
+| 2. AI 生成建议且只接受部分内容 | `worldbuilding_assistant_test.dart` | 世界名、创建简介和重点文档始终进入模型上下文；偏离锚点的输出会被拒绝。只写入勾选的草稿，非法选择在任何写入前失败。 |
 | 3. 创建多类实体和自定义规则 | `editor_content_event_replay_test.dart`、`editor_studio_widget_test.dart`、`rule_engine_test.dart` | 文档、类型、实体、关系和规则可编辑、审计、模拟与分支回放。 |
 | 4. 为多个席位分配不同模型 | `agent_turn_runner_test.dart`、`model_provider_contract_test.dart` | 三个席位分别走 OpenAI Responses、Anthropic Messages 和 Gemini 协议，私有认知不串席；五类协议均有离线流式契约。 |
 | 5. 运行带秘密命令的宏观回合 | `simulation_coordinator_test.dart` | 秘密行动、冲突、资源检查、人工规则决策和一次性事务提交已覆盖。 |

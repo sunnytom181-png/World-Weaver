@@ -176,6 +176,42 @@ class SuggestedRelation {
   }
 }
 
+class WorldbuildingGrounding {
+  const WorldbuildingGrounding({
+    required this.worldName,
+    required this.creationBriefExcerpt,
+    required this.focusDocumentTitle,
+    required this.focusDocumentExcerpt,
+    required this.retainedPremises,
+  });
+
+  static const empty = WorldbuildingGrounding(
+    worldName: '',
+    creationBriefExcerpt: '',
+    focusDocumentTitle: '',
+    focusDocumentExcerpt: '',
+    retainedPremises: [],
+  );
+
+  final String worldName;
+  final String creationBriefExcerpt;
+  final String focusDocumentTitle;
+  final String focusDocumentExcerpt;
+  final List<String> retainedPremises;
+
+  factory WorldbuildingGrounding.fromJson(Map<String, Object?> json) {
+    return WorldbuildingGrounding(
+      worldName: json['worldName'] as String? ?? '',
+      creationBriefExcerpt: json['creationBriefExcerpt'] as String? ?? '',
+      focusDocumentTitle: json['focusDocumentTitle'] as String? ?? '',
+      focusDocumentExcerpt: json['focusDocumentExcerpt'] as String? ?? '',
+      retainedPremises: (json['retainedPremises'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
+    );
+  }
+}
+
 class WorldbuildingProposal {
   const WorldbuildingProposal({
     required this.summary,
@@ -185,6 +221,7 @@ class WorldbuildingProposal {
     required this.entities,
     required this.conflicts,
     this.relations = const [],
+    this.grounding = WorldbuildingGrounding.empty,
   });
 
   final String summary;
@@ -194,8 +231,10 @@ class WorldbuildingProposal {
   final List<SuggestedWorldEntity> entities;
   final List<String> conflicts;
   final List<SuggestedRelation> relations;
+  final WorldbuildingGrounding grounding;
 
   factory WorldbuildingProposal.fromJson(Map<String, Object?> json) {
+    final rawGrounding = json['grounding'];
     return WorldbuildingProposal(
       summary: json['summary'] as String? ?? '',
       questions: (json['questions'] as List<Object?>? ?? const [])
@@ -220,6 +259,11 @@ class WorldbuildingProposal {
           .whereType<Map<String, Object?>>()
           .map(SuggestedRelation.fromJson)
           .toList(growable: false),
+      grounding: rawGrounding is Map<Object?, Object?>
+          ? WorldbuildingGrounding.fromJson(
+              rawGrounding.map((key, value) => MapEntry(key.toString(), value)),
+            )
+          : WorldbuildingGrounding.empty,
     );
   }
 }
@@ -242,11 +286,13 @@ class WorldbuildingAssistant {
   WorldbuildingAssistant({
     required this.database,
     required this.credentials,
+    this.adapterBuilder,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase database;
   final CredentialStore credentials;
+  final ModelAdapterBuilder? adapterBuilder;
   final Uuid _uuid;
 
   static const responseSchema = <String, Object?>{
@@ -259,6 +305,7 @@ class WorldbuildingAssistant {
       'entities',
       'relations',
       'conflicts',
+      'grounding',
     ],
     'properties': {
       'summary': {'type': 'string'},
@@ -389,6 +436,26 @@ class WorldbuildingAssistant {
         'type': 'array',
         'items': {'type': 'string'},
       },
+      'grounding': {
+        'type': 'object',
+        'required': [
+          'worldName',
+          'creationBriefExcerpt',
+          'focusDocumentTitle',
+          'focusDocumentExcerpt',
+          'retainedPremises',
+        ],
+        'properties': {
+          'worldName': {'type': 'string'},
+          'creationBriefExcerpt': {'type': 'string'},
+          'focusDocumentTitle': {'type': 'string'},
+          'focusDocumentExcerpt': {'type': 'string'},
+          'retainedPremises': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+        },
+      },
     },
   };
 
@@ -398,21 +465,39 @@ class WorldbuildingAssistant {
     required String brief,
     WorldbuildingFocus focus = WorldbuildingFocus.mixed,
     bool includeRelations = true,
+    String? contextDocumentId,
     AgentTurnCancellation? cancellation,
   }) async {
     cancellation?.throwIfCancelled();
+    final project = await database.findProject(projectId);
+    if (project == null) throw StateError('找不到当前世界');
     final profile = await database.findProviderProfile(providerProfileId);
     if (profile == null) throw StateError('找不到模型配置');
     if (profile.defaultModel.trim().isEmpty) {
       throw StateError('请先为模型配置填写默认模型');
     }
-    final runtime = await resolveProviderRuntime(
-      profile: profile,
-      credentials: credentials,
-    );
+    final runtime = adapterBuilder == null
+        ? await resolveProviderRuntime(
+            profile: profile,
+            credentials: credentials,
+          )
+        : await resolveProviderRuntime(
+            profile: profile,
+            credentials: credentials,
+            adapterBuilder: adapterBuilder!,
+          );
     final documents = await database.loadCanonDocuments(projectId);
+    final focusDocument = contextDocumentId == null
+        ? null
+        : documents
+              .where((document) => document.id == contextDocumentId)
+              .firstOrNull;
     final currentCanon = documents
-        .where((document) => document.status == CanonStatus.canon.name)
+        .where(
+          (document) =>
+              document.status == CanonStatus.canon.name &&
+              document.id != focusDocument?.id,
+        )
         .map((document) => '# ${document.title}\n${document.body}')
         .join('\n\n');
     final entityRecords = await database.loadEntities(projectId);
@@ -438,6 +523,13 @@ class WorldbuildingAssistant {
               '可以建议少量支撑背景的政权或角色，并在 relations 中给出有叙事作用的有向关系。'
               '关系端点必须精确使用当前已有实体或本次 entities 中的名称；避免重复现有同类关系。'
         : '用户选择不让 AI 规划关系图；relations 必须返回空数组。';
+    final normalizedBrief = brief.trim();
+    final creationBrief = project.description.trim();
+    final focusDocumentContext = focusDocument == null
+        ? '（未指定当前重点文档）'
+        : '标题：${focusDocument.title}\n'
+              '状态：${focusDocument.status}\n'
+              '正文：\n${focusDocument.body}';
     final request = ModelRequest(
       requestId: _uuid.v4(),
       model: profile.defaultModel,
@@ -447,14 +539,29 @@ class WorldbuildingAssistant {
           '不要假设固定题材，不要把建议写成已经发生的正式事实。'
           '政权和角色必须彼此有可用于叙事或推演的差异，避免空泛套话。'
           '政权和角色会使用应用内置实体类型，不要在 entityTypes 中重复建议“政权”或“角色”。'
+          '世界名称、创建简介、当前重点文档和正式设定是必须遵守的基础锚点。'
+          '除非用户在本次补充构想中明确提出修改，否则不得更换时代、题材、地理形态、'
+          '科技水平、超自然规则或核心历史前提；不得另起一个无关世界。'
+          '补充构想为空时，直接依据基础锚点补充合理细节。'
+          '补充构想与基础锚点冲突时，把冲突列入 conflicts 和 questions，不要静默覆盖。'
+          'grounding.worldName 必须原样返回世界名称；creationBriefExcerpt 必须从创建简介中'
+          '原文摘录一段（简介为空时返回空字符串）；focusDocumentTitle 必须原样返回当前重点'
+          '文档标题（未指定时返回空字符串）；focusDocumentExcerpt 必须从当前重点文档正文'
+          '原文摘录一段（未指定或正文为空时返回空字符串）；retainedPremises 列出本次确实'
+          '沿用的前提。'
           '${focus.promptInstruction}'
           '$relationInstruction',
       messages: [
         ModelMessage(
           role: ModelRole.user,
           content:
-              '用户的新构想：\n$brief\n\n'
-              '当前正式设定：\n'
+              '世界基础锚点（必须遵守）：\n'
+              '世界名称：${project.name}\n'
+              '创建简介：${creationBrief.isEmpty ? '（未填写）' : creationBrief}\n\n'
+              '本次补充构想（可选，只能在基础锚点上补充）：\n'
+              '${normalizedBrief.isEmpty ? '（用户未补充，请直接根据基础锚点扩写）' : normalizedBrief}\n\n'
+              '当前重点文档：\n$focusDocumentContext\n\n'
+              '其他当前正式设定：\n'
               '${currentCanon.isEmpty ? '（目前为空）' : currentCanon}\n\n'
               '当前已有实体：\n'
               '${currentEntities.isEmpty ? '（目前为空）' : currentEntities}\n\n'
@@ -463,7 +570,7 @@ class WorldbuildingAssistant {
         ),
       ],
       responseSchema: responseSchema,
-      temperature: 0.75,
+      temperature: 0.55,
       maxOutputTokens: 4200,
     );
 
@@ -490,7 +597,13 @@ class WorldbuildingAssistant {
         );
         final result = await runtime.adapter.generateStructured(attemptRequest);
         cancellation?.throwIfCancelled();
-        return WorldbuildingProposal.fromJson(result.value);
+        final proposal = WorldbuildingProposal.fromJson(result.value);
+        _validateGrounding(
+          proposal: proposal,
+          project: project,
+          focusDocument: focusDocument,
+        );
+        return proposal;
       } on AgentTurnCancelled {
         rethrow;
       } on Object catch (error) {
@@ -500,6 +613,50 @@ class WorldbuildingAssistant {
       }
     }
     throw FormatException('模型两次未返回有效世界观草案：$lastError');
+  }
+
+  void _validateGrounding({
+    required WorldbuildingProposal proposal,
+    required ProjectRecord project,
+    required CanonDocumentRecord? focusDocument,
+  }) {
+    final grounding = proposal.grounding;
+    if (grounding.worldName.trim() != project.name.trim()) {
+      throw const FormatException('模型没有正确沿用世界名称');
+    }
+    final creationBrief = project.description.trim();
+    final excerpt = grounding.creationBriefExcerpt.trim();
+    if (creationBrief.isEmpty) {
+      if (excerpt.isNotEmpty) {
+        throw const FormatException('模型引用了并不存在的创建简介');
+      }
+    } else if (excerpt.isEmpty || !creationBrief.contains(excerpt)) {
+      throw const FormatException('模型没有引用创建简介中的原始锚点');
+    }
+    if (creationBrief.length >= 8 && excerpt.length < 8) {
+      throw const FormatException('模型引用的创建简介锚点过短');
+    }
+    final expectedFocusTitle = focusDocument?.title.trim() ?? '';
+    if (grounding.focusDocumentTitle.trim() != expectedFocusTitle) {
+      throw const FormatException('模型没有正确识别当前重点文档');
+    }
+    final focusBody = focusDocument?.body.trim() ?? '';
+    final focusExcerpt = grounding.focusDocumentExcerpt.trim();
+    if (focusBody.isEmpty) {
+      if (focusExcerpt.isNotEmpty) {
+        throw const FormatException('模型引用了并不存在的重点文档正文');
+      }
+    } else if (focusExcerpt.isEmpty || !focusBody.contains(focusExcerpt)) {
+      throw const FormatException('模型没有引用当前重点文档中的原始锚点');
+    }
+    if (focusBody.length >= 8 && focusExcerpt.length < 8) {
+      throw const FormatException('模型引用的重点文档锚点过短');
+    }
+    if (grounding.retainedPremises
+        .where((premise) => premise.trim().isNotEmpty)
+        .isEmpty) {
+      throw const FormatException('模型没有说明本次沿用了哪些基础前提');
+    }
   }
 
   Future<WorldbuildingApplySummary> applyAsDraft({
