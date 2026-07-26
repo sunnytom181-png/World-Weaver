@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:disk_usage/disk_usage.dart';
 import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart' as share;
 
@@ -31,12 +33,12 @@ abstract final class ProjectTransfer {
       context,
       title: '解锁世界项目',
       actionLabel: '解密并导入',
-      helperText: '项目将以新的本地世界导入；现有项目不会被覆盖。',
+      helperText: appText(context, '项目将以新的本地世界导入；现有项目不会被覆盖。'),
     );
     if (password == null || !context.mounted) return null;
 
     final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('正在验证并解密世界项目…')));
+    messenger.showSnackBar(const SnackBar(content: AppText('正在验证并解密世界项目…')));
     try {
       final projectId = await WorldsimArchiveService(
         ref.read(databaseProvider),
@@ -44,19 +46,21 @@ abstract final class ProjectTransfer {
       ).importProject(bytes: await selected.readAsBytes(), password: password);
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(const SnackBar(content: Text('世界项目已作为新项目导入')));
+        messenger.showSnackBar(
+          const SnackBar(content: AppText('世界项目已作为新项目导入')),
+        );
       }
       return projectId;
     } on WorldsimArchiveException catch (error) {
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+        messenger.showSnackBar(SnackBar(content: AppText(error.message)));
       }
       return null;
     } on Object catch (error) {
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text('导入失败：$error')));
+        messenger.showSnackBar(SnackBar(content: AppText('导入失败：$error')));
       }
       return null;
     }
@@ -71,13 +75,13 @@ abstract final class ProjectTransfer {
       context,
       title: '加密导出世界',
       actionLabel: '创建加密文件',
-      helperText: 'API 密钥、凭据别名和模型服务私有设置不会写入导出文件。',
+      helperText: appText(context, 'API 密钥、凭据别名和模型服务私有设置不会写入导出文件。'),
       confirmPassword: true,
     );
     if (password == null || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('正在打包并加密完整世界…')));
+    messenger.showSnackBar(const SnackBar(content: AppText('正在打包并加密完整世界…')));
     try {
       final bytes = await WorldsimArchiveService(
         ref.read(databaseProvider),
@@ -117,17 +121,17 @@ abstract final class ProjectTransfer {
       }
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(const SnackBar(content: Text('加密世界项目已导出')));
+        messenger.showSnackBar(const SnackBar(content: AppText('加密世界项目已导出')));
       }
     } on WorldsimArchiveException catch (error) {
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+        messenger.showSnackBar(SnackBar(content: AppText(error.message)));
       }
     } on Object catch (error) {
       if (context.mounted) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text('导出失败：$error')));
+        messenger.showSnackBar(SnackBar(content: AppText('导出失败：$error')));
       }
     }
   }
@@ -147,21 +151,21 @@ abstract final class ProjectTransfer {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(title),
+          title: AppText(title),
           content: SizedBox(
             width: 520,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(helperText),
+                AppText(helperText),
                 const SizedBox(height: 16),
                 TextField(
                   controller: password,
                   autofocus: true,
                   obscureText: obscure,
                   decoration: InputDecoration(
-                    labelText: '口令',
+                    labelText: appText(context, '口令'),
                     errorText: errorText,
                     helperText: confirmPassword ? '至少 8 个字符；请妥善保存。' : null,
                     suffixIcon: IconButton(
@@ -180,7 +184,9 @@ abstract final class ProjectTransfer {
                   TextField(
                     controller: confirmation,
                     obscureText: obscure,
-                    decoration: const InputDecoration(labelText: '再次输入口令'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, '再次输入口令'),
+                    ),
                   ),
                 ],
               ],
@@ -189,7 +195,7 @@ abstract final class ProjectTransfer {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: const AppText('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -204,7 +210,7 @@ abstract final class ProjectTransfer {
                 }
                 Navigator.pop(dialogContext, value);
               },
-              child: Text(actionLabel),
+              child: AppText(actionLabel),
             ),
           ],
         ),

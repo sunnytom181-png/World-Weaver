@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../localization/app_locale.dart';
+
 import '../domain/models.dart';
 
 class EntityRelationGraph extends StatelessWidget {
@@ -21,7 +23,7 @@ class EntityRelationGraph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entities.isEmpty) {
-      return const Center(child: Text('暂无实体可绘制'));
+      return const Center(child: AppText('暂无实体可绘制'));
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -104,7 +106,7 @@ class EntityRelationGraph extends StatelessWidget {
                         label: '关系图操作说明',
                         child: const Chip(
                           avatar: Icon(Icons.pan_tool_alt_outlined, size: 17),
-                          label: Text('拖动画布 · 滚轮缩放 · 点击节点或关系编辑'),
+                          label: AppText('拖动画布 · 滚轮缩放 · 点击节点或关系编辑'),
                         ),
                       ),
                     ),
@@ -140,7 +142,7 @@ class _EntityNode extends StatelessWidget {
             child: Row(
               children: [
                 CircleAvatar(
-                  child: Text(entity.name.characters.firstOrNull ?? '?'),
+                  child: AppText(entity.name.characters.firstOrNull ?? '?'),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -148,14 +150,14 @@ class _EntityNode extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      AppText(
                         entity.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 3),
-                      Text(
+                      AppText(
                         entity.summary.isEmpty ? '暂无简介' : entity.summary,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -211,7 +213,7 @@ class _RelationLabel extends StatelessWidget {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
+                child: AppText(
                   relation.type,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

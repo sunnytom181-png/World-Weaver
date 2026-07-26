@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
 import '../simulation/model_request_coordinator.dart';
 import '../state/providers.dart';
 import '../worldbuilding/worldbuilding_assistant.dart';
+import 'motion.dart';
 
 class WorldbuildingAssistantDialog extends ConsumerStatefulWidget {
   const WorldbuildingAssistantDialog({
     super.key,
     required this.projectId,
     this.initialFocus = WorldbuildingFocus.mixed,
+    this.initialBrief = '',
+    this.contextDocumentId,
   });
 
   final String projectId;
   final WorldbuildingFocus initialFocus;
+  final String initialBrief;
+  final String? contextDocumentId;
 
   @override
   ConsumerState<WorldbuildingAssistantDialog> createState() =>
@@ -23,13 +30,15 @@ class WorldbuildingAssistantDialog extends ConsumerStatefulWidget {
 
 class _WorldbuildingAssistantDialogState
     extends ConsumerState<WorldbuildingAssistantDialog> {
-  final _brief = TextEditingController();
+  late final TextEditingController _brief;
   String? _profileId;
   late WorldbuildingFocus _focus;
   WorldbuildingProposal? _proposal;
   Set<int> _selectedDocuments = {};
   Set<int> _selectedTypes = {};
   Set<int> _selectedEntities = {};
+  Set<int> _selectedRelations = {};
+  bool _includeRelations = true;
   bool _running = false;
   bool _applying = false;
   ModelOperationHandle? _operation;
@@ -39,6 +48,7 @@ class _WorldbuildingAssistantDialogState
   void initState() {
     super.initState();
     _focus = widget.initialFocus;
+    _brief = TextEditingController(text: widget.initialBrief);
   }
 
   @override
@@ -57,9 +67,15 @@ class _WorldbuildingAssistantDialogState
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: profiles.when(
-            data: (items) => _buildContent(context, items),
+            data: (items) => SoftSwap(
+              child: KeyedSubtree(
+                key: ValueKey(_proposal == null ? 'brief' : 'proposal'),
+                child: _buildContent(context, items),
+              ),
+            ),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stackTrace) => Center(child: Text(error.toString())),
+            error: (error, stackTrace) =>
+                Center(child: AppText(error.toString())),
           ),
         ),
       ),
@@ -81,31 +97,37 @@ class _WorldbuildingAssistantDialogState
         Row(
           children: [
             Expanded(
-              child: Text(
-                'AI 世界观助手',
+              child: AppText(
+                'AI 设定草稿',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             IconButton(
-              tooltip: '关闭',
+              tooltip: appText(context, '关闭'),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        const Text('AI 只生成待审核草案；不会直接修改正式世界。'),
+        const AppText('生成结果先进入草稿，确认后才会写入正式设定。'),
         const SizedBox(height: 20),
         if (profiles.isEmpty)
-          const Expanded(child: Center(child: Text('请先在“控制”页添加模型服务并填写默认模型。')))
+          const Expanded(
+            child: Center(child: AppText('请先在“控制”页添加模型服务并填写默认模型。')),
+          )
         else ...[
           DropdownButtonFormField<WorldbuildingFocus>(
             initialValue: _focus,
-            decoration: const InputDecoration(labelText: '本次让 AI 帮你写什么'),
+            decoration: InputDecoration(
+              labelText: appText(context, '本次让 AI 帮你写什么'),
+            ),
             items: WorldbuildingFocus.values
                 .map(
-                  (focus) =>
-                      DropdownMenuItem(value: focus, child: Text(focus.label)),
+                  (focus) => DropdownMenuItem(
+                    value: focus,
+                    child: AppText(focus.label),
+                  ),
                 )
                 .toList(growable: false),
             onChanged: (value) {
@@ -115,12 +137,12 @@ class _WorldbuildingAssistantDialogState
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: selectedProfile,
-            decoration: const InputDecoration(labelText: '使用模型配置'),
+            decoration: InputDecoration(labelText: appText(context, '使用模型配置')),
             items: profiles
                 .map(
                   (profile) => DropdownMenuItem(
                     value: profile.id,
-                    child: Text(
+                    child: AppText(
                       '${profile.name} · '
                       '${profile.defaultModel.isEmpty ? '未选择模型' : profile.defaultModel}',
                     ),
@@ -130,25 +152,36 @@ class _WorldbuildingAssistantDialogState
             onChanged: (value) => setState(() => _profileId = value),
           ),
           const SizedBox(height: 14),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _includeRelations,
+            title: const AppText('同时规划实体与关系图'),
+            subtitle: const AppText('AI 会提出可选的政权、角色和关系；审核时可逐项取消，也可以关闭后完全手动创建。'),
+            onChanged: _running
+                ? null
+                : (value) => setState(() => _includeRelations = value),
+          ),
+          const SizedBox(height: 6),
           Expanded(
             child: TextField(
               controller: _brief,
               expands: true,
               maxLines: null,
               textAlignVertical: TextAlignVertical.top,
-              decoration: const InputDecoration(
-                labelText: '告诉 AI 你正在构思什么',
+              decoration: InputDecoration(
+                labelText: appText(context, '补充构想（可选）'),
                 alignLabelWithHint: true,
-                hintText:
-                    '例如：这是一个没有昼夜交替的群岛世界。'
-                    '请补全它的历史背景，设计三个互相制衡的政权，'
-                    '再给每个政权安排一名立场鲜明的关键角色。',
+                hintText: appText(
+                  context,
+                  '可以继续补充新的细节或要求。留空时，AI 会直接根据世界名称、'
+                  '创建简介和当前文档扩写。',
+                ),
               ),
             ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(
+            AppText(
               _error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
@@ -160,13 +193,11 @@ class _WorldbuildingAssistantDialogState
                 onPressed: _running
                     ? () => _operation?.cancel()
                     : () => Navigator.pop(context),
-                child: Text(_running ? '取消生成' : '取消'),
+                child: AppText(_running ? '取消生成' : '取消'),
               ),
               const Spacer(),
               FilledButton.icon(
-                onPressed: _running || _brief.text.trim().isEmpty
-                    ? null
-                    : () => _generate(selectedProfile!),
+                onPressed: _running ? null : () => _generate(selectedProfile!),
                 icon: _running
                     ? const SizedBox(
                         width: 18,
@@ -174,7 +205,7 @@ class _WorldbuildingAssistantDialogState
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.auto_awesome),
-                label: Text(_running ? '正在构思…' : '生成可审核草案'),
+                label: AppText(_running ? '正在生成…' : '生成草稿'),
               ),
             ],
           ),
@@ -190,20 +221,43 @@ class _WorldbuildingAssistantDialogState
         Row(
           children: [
             Expanded(
-              child: Text(
+              child: AppText(
                 '审核 AI 草案',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             IconButton(
-              tooltip: '关闭',
+              tooltip: appText(context, '关闭'),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        Text(proposal.summary),
+        AppText(proposal.summary),
+        if (proposal.grounding.retainedPremises.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText(
+                  '本次沿用的基础',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                for (final premise in proposal.grounding.retainedPremises)
+                  if (premise.trim().isNotEmpty) AppText('• ${premise.trim()}'),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Expanded(
           child: ListView(
@@ -214,7 +268,7 @@ class _WorldbuildingAssistantDialogState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.help_outline),
-                    title: Text(question),
+                    title: AppText(question),
                   ),
                 const SizedBox(height: 12),
               ],
@@ -224,7 +278,7 @@ class _WorldbuildingAssistantDialogState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.warning_amber),
-                    title: Text(conflict),
+                    title: AppText(conflict),
                   ),
                 const SizedBox(height: 12),
               ],
@@ -233,8 +287,8 @@ class _WorldbuildingAssistantDialogState
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _selectedDocuments.contains(index),
-                  title: Text(proposal.documents[index].title),
-                  subtitle: Text(proposal.documents[index].reason),
+                  title: AppText(proposal.documents[index].title),
+                  subtitle: AppText(proposal.documents[index].reason),
                   onChanged: (checked) {
                     setState(() {
                       if (checked == true) {
@@ -251,8 +305,8 @@ class _WorldbuildingAssistantDialogState
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _selectedTypes.contains(index),
-                  title: Text(proposal.entityTypes[index].name),
-                  subtitle: Text(
+                  title: AppText(proposal.entityTypes[index].name),
+                  subtitle: AppText(
                     '${proposal.entityTypes[index].description}\n'
                     '${proposal.entityTypes[index].fields.map((field) => field.label).join('、')}',
                   ),
@@ -273,11 +327,11 @@ class _WorldbuildingAssistantDialogState
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _selectedEntities.contains(index),
-                    title: Text(
+                    title: AppText(
                       '${proposal.entities[index].kind.label} · '
                       '${proposal.entities[index].name}',
                     ),
-                    subtitle: Text(
+                    subtitle: AppText(
                       '${proposal.entities[index].summary}\n'
                       '建议理由：${proposal.entities[index].reason}',
                       maxLines: 4,
@@ -291,14 +345,60 @@ class _WorldbuildingAssistantDialogState
                                 _selectedEntities.add(index);
                               } else {
                                 _selectedEntities.remove(index);
+                                _removeRelationsUsing(
+                                  proposal.entities[index].name,
+                                  proposal,
+                                );
                               }
                             });
                           },
                   ),
               ],
+              if (proposal.relations.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Expanded(child: _SectionTitle('关系草案（可选）')),
+                    TextButton(
+                      onPressed: _applying
+                          ? null
+                          : () => setState(_selectedRelations.clear),
+                      child: const AppText('全部不选'),
+                    ),
+                  ],
+                ),
+                AppText(
+                  '只会加入你勾选的关系；不选择仍可稍后在实体页手动创建。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (var index = 0; index < proposal.relations.length; index++)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _selectedRelations.contains(index),
+                    secondary: const Icon(Icons.share_outlined),
+                    title: AppText(
+                      '${proposal.relations[index].sourceName} '
+                      '—${proposal.relations[index].type}→ '
+                      '${proposal.relations[index].targetName}',
+                    ),
+                    subtitle: AppText(
+                      '${proposal.relations[index].description}\n'
+                      '建议理由：${proposal.relations[index].reason}',
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onChanged: _applying
+                        ? null
+                        : (checked) =>
+                              _selectRelation(index, checked == true, proposal),
+                  ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
+                AppText(
                   _error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
@@ -316,7 +416,7 @@ class _WorldbuildingAssistantDialogState
                       _proposal = null;
                       _error = null;
                     }),
-              child: const Text('返回修改'),
+              child: const AppText('返回修改'),
             ),
             const Spacer(),
             FilledButton.icon(
@@ -324,7 +424,8 @@ class _WorldbuildingAssistantDialogState
                   _applying ||
                       (_selectedDocuments.isEmpty &&
                           _selectedTypes.isEmpty &&
-                          _selectedEntities.isEmpty)
+                          _selectedEntities.isEmpty &&
+                          _selectedRelations.isEmpty)
                   ? null
                   : _apply,
               icon: _applying
@@ -334,7 +435,7 @@ class _WorldbuildingAssistantDialogState
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.playlist_add_check),
-              label: Text(_applying ? '正在加入…' : '审核通过并加入世界'),
+              label: AppText(_applying ? '正在加入…' : '审核通过并加入世界'),
             ),
           ],
         ),
@@ -349,7 +450,7 @@ class _WorldbuildingAssistantDialogState
     });
     final operation = ref
         .read(modelRequestCoordinatorProvider)
-        .begin('世界观共创助手');
+        .begin('AI 设定草稿');
     _operation = operation;
     try {
       final proposal =
@@ -361,6 +462,8 @@ class _WorldbuildingAssistantDialogState
             providerProfileId: profileId,
             brief: _brief.text.trim(),
             focus: _focus,
+            includeRelations: _includeRelations,
+            contextDocumentId: widget.contextDocumentId,
             cancellation: operation.cancellation,
           );
       if (!mounted) return;
@@ -374,6 +477,9 @@ class _WorldbuildingAssistantDialogState
         };
         _selectedEntities = {
           for (var i = 0; i < proposal.entities.length; i++) i,
+        };
+        _selectedRelations = {
+          for (var i = 0; i < proposal.relations.length; i++) i,
         };
       });
     } on Object catch (error) {
@@ -391,23 +497,77 @@ class _WorldbuildingAssistantDialogState
       _error = null;
     });
     try {
-      await WorldbuildingAssistant(
-        database: ref.read(databaseProvider),
-        credentials: ref.read(credentialStoreProvider),
-      ).applyAsDraft(
-        projectId: widget.projectId,
-        proposal: _proposal!,
-        selectedDocuments: _selectedDocuments,
-        selectedEntityTypes: _selectedTypes,
-        selectedEntities: _selectedEntities,
-      );
-      if (mounted) Navigator.pop(context);
+      final summary =
+          await WorldbuildingAssistant(
+            database: ref.read(databaseProvider),
+            credentials: ref.read(credentialStoreProvider),
+          ).applyAsDraft(
+            projectId: widget.projectId,
+            proposal: _proposal!,
+            selectedDocuments: _selectedDocuments,
+            selectedEntityTypes: _selectedTypes,
+            selectedEntities: _selectedEntities,
+            selectedRelations: _selectedRelations,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: AppText(
+              '已加入 ${summary.documentCount} 篇背景草稿、'
+              '${summary.entityCount} 个实体和 '
+              '${summary.relationCount} 条关系。'
+              '${summary.relationCount > 0 ? '可到“人物与政权 → 关系图”查看。' : ''}',
+            ),
+          ),
+        );
+        Navigator.pop(context);
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _applying = false);
     }
   }
+
+  void _selectRelation(
+    int index,
+    bool selected,
+    WorldbuildingProposal proposal,
+  ) {
+    setState(() {
+      if (!selected) {
+        _selectedRelations.remove(index);
+        return;
+      }
+      _selectedRelations.add(index);
+      final relation = proposal.relations[index];
+      for (
+        var entityIndex = 0;
+        entityIndex < proposal.entities.length;
+        entityIndex++
+      ) {
+        final entityName = _normalizeName(proposal.entities[entityIndex].name);
+        if (entityName == _normalizeName(relation.sourceName) ||
+            entityName == _normalizeName(relation.targetName)) {
+          _selectedEntities.add(entityIndex);
+        }
+      }
+    });
+  }
+
+  void _removeRelationsUsing(
+    String entityName,
+    WorldbuildingProposal proposal,
+  ) {
+    final normalized = _normalizeName(entityName);
+    _selectedRelations.removeWhere((index) {
+      final relation = proposal.relations[index];
+      return _normalizeName(relation.sourceName) == normalized ||
+          _normalizeName(relation.targetName) == normalized;
+    });
+  }
+
+  String _normalizeName(String value) => value.trim().toLowerCase();
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -419,7 +579,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+      child: AppText(text, style: Theme.of(context).textTheme.titleLarge),
     );
   }
 }

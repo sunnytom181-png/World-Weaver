@@ -9,6 +9,7 @@ import 'package:world_weaver/src/models/credential_store.dart';
 import 'package:world_weaver/src/state/providers.dart';
 import 'package:world_weaver/src/ui/app_theme.dart';
 import 'package:world_weaver/src/ui/project_home_screen.dart';
+import 'package:world_weaver/src/ui/workspace_guided_tour.dart';
 import 'package:world_weaver/src/ui/workspace/workspace_screen.dart';
 
 void main() {
@@ -51,11 +52,167 @@ void main() {
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     expect(find.text('全局设置'), findsOneWidget);
+    expect(find.text('重新开始教程'), findsOneWidget);
     expect(find.text('模型服务'), findsOneWidget);
     expect(find.textContaining('尚未添加模型服务'), findsOneWidget);
     expect(find.textContaining('密钥不会进入世界数据库'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets(
+    'deleting a world requires two confirmations and its exact name',
+    (tester) async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(name: '要删除的世界');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(database)],
+          child: const MaterialApp(home: ProjectHomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('更多世界操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除世界'));
+      await tester.pumpAndSettle();
+      expect(find.text('删除“要删除的世界”？'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(await database.findProject(projectId), isNotNull);
+
+      await tester.tap(find.byTooltip('更多世界操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除世界'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('继续删除'));
+      await tester.pumpAndSettle();
+      expect(find.text('最后确认'), findsOneWidget);
+
+      FilledButton deleteButton() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, '永久删除'),
+      );
+
+      expect(deleteButton().onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '写错的名称');
+      await tester.pump();
+      expect(deleteButton().onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '要删除的世界');
+      await tester.pump();
+      expect(deleteButton().onPressed, isNotNull);
+      await tester.tap(find.widgetWithText(FilledButton, '永久删除'));
+      await tester.pumpAndSettle();
+
+      expect(await database.findProject(projectId), isNull);
+      expect(find.text('要删除的世界'), findsNothing);
+      expect(find.textContaining('已从本机删除'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets('complete tutorial can be reopened from settings', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.createProject(name: '设置教程世界');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: const WorldWeaverApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重新开始教程'));
+    for (var index = 0; index < 8; index++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(WorkspaceGuidedTour), findsOneWidget);
+    expect(find.text('先看清这几个入口'), findsOneWidget);
+    expect(find.text('工作台地图'), findsOneWidget);
+
+    await tester.tap(find.text('下一步'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('世界志保存已经确认的设定'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('退出教程').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(WorkspaceGuidedTour), findsNothing);
+    expect(find.text('设置教程世界'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('tutorial completes across all pages at mobile width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await database.createProject(name: '教程世界');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: WorkspaceScreen(projectId: projectId, startTutorial: true),
+        ),
+      ),
+    );
+    for (var index = 0; index < 8; index++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(WorkspaceGuidedTour), findsOneWidget);
+    for (final title in const [
+      '世界志保存已经确认的设定',
+      'AI 先写草稿，你来决定要不要用',
+      '角色和政权都在这里',
+      '关系图表示行动者之间的联系',
+      '阵营单独管理，也可以分层',
+      '从这里创建场景或推进回合',
+      '发生过的事按顺序记在这里',
+      '在这里分配人类或 AI 控制',
+    ]) {
+      await tester.tap(find.widgetWithText(FilledButton, '下一步'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(title), findsOneWidget);
+      final layoutException = tester.takeException();
+      expect(
+        layoutException,
+        isNull,
+        reason:
+            '$title\n'
+            '${layoutException is FlutterError ? layoutException.toStringDeep() : layoutException?.toString()}',
+      );
+    }
+
+    await tester.tap(find.widgetWithText(FilledButton, '完成教程'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(WorkspaceGuidedTour), findsNothing);
+    expect(find.text('世界志'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
@@ -108,6 +265,18 @@ void main() {
       'test-api-key',
     );
     expect(find.textContaining('OpenAI · test-model'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除模型服务'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('删除“OpenAI”'), findsOneWidget);
+    expect(await database.findProviderProfile(profiles.single.id), isNotNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, '删除模型服务'));
+    await tester.pumpAndSettle();
+    expect(await database.findProviderProfile(profiles.single.id), isNull);
+    expect(await credentials.read(profiles.single.credentialAlias!), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

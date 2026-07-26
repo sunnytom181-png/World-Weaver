@@ -20,6 +20,20 @@ class ProviderPreset {
   final String note;
 }
 
+enum ProviderKeyDetectionConfidence { confident, ambiguous, unknown }
+
+class ProviderKeyDetection {
+  const ProviderKeyDetection({
+    required this.confidence,
+    this.providerId,
+    required this.message,
+  });
+
+  final ProviderKeyDetectionConfidence confidence;
+  final String? providerId;
+  final String message;
+}
+
 abstract final class ProviderCatalog {
   static const presets = <ProviderPreset>[
     ProviderPreset(
@@ -124,6 +138,56 @@ abstract final class ProviderCatalog {
     return presets.firstWhere(
       (preset) => preset.id == id,
       orElse: () => presets.last,
+    );
+  }
+
+  /// Uses only well-known key prefixes. A plain `sk-` key is deliberately
+  /// treated as ambiguous because several providers use that format.
+  static ProviderKeyDetection detectKey(String rawKey) {
+    final key = rawKey.trim();
+    if (key.isEmpty) {
+      return const ProviderKeyDetection(
+        confidence: ProviderKeyDetectionConfidence.unknown,
+        message: '',
+      );
+    }
+    if (key.startsWith('sk-ant-')) {
+      return const ProviderKeyDetection(
+        confidence: ProviderKeyDetectionConfidence.confident,
+        providerId: 'anthropic',
+        message: '看起来是 Anthropic 密钥，已替你选好服务商。',
+      );
+    }
+    if (key.startsWith('AIza')) {
+      return const ProviderKeyDetection(
+        confidence: ProviderKeyDetectionConfidence.confident,
+        providerId: 'gemini',
+        message: '看起来是 Google Gemini 密钥，已替你选好服务商。',
+      );
+    }
+    if (key.startsWith('sk-or-')) {
+      return const ProviderKeyDetection(
+        confidence: ProviderKeyDetectionConfidence.confident,
+        providerId: 'openrouter',
+        message: '看起来是 OpenRouter 密钥，已替你选好服务商。',
+      );
+    }
+    if (key.startsWith('xai-')) {
+      return const ProviderKeyDetection(
+        confidence: ProviderKeyDetectionConfidence.confident,
+        providerId: 'xai',
+        message: '看起来是 xAI 密钥，已替你选好服务商。',
+      );
+    }
+    if (key.startsWith('sk-')) {
+      return const ProviderKeyDetection(
+        confidence: ProviderKeyDetectionConfidence.ambiguous,
+        message: '不少服务商都使用 sk- 开头的密钥。请先选服务商，再读取它提供的模型。',
+      );
+    }
+    return const ProviderKeyDetection(
+      confidence: ProviderKeyDetectionConfidence.unknown,
+      message: '无法只凭密钥格式判断服务商。请选择服务商后再验证。',
     );
   }
 }

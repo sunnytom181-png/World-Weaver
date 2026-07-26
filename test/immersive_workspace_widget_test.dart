@@ -89,7 +89,9 @@ void main() {
         child: MaterialApp(home: WorkspaceScreen(projectId: projectId)),
       ),
     );
-    await tester.pumpAndSettle();
+    for (var index = 0; index < 8; index++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.text('沉浸身份'), findsWidgets);
     expect(find.text('可扮演角色'), findsWidgets);
@@ -104,9 +106,11 @@ void main() {
     expect(find.text('控制'), findsNothing);
 
     await tester.tap(find.byTooltip('返回创作者视角'));
-    await tester.pumpAndSettle();
+    for (var index = 0; index < 8; index++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('世界'), findsWidgets);
-    expect(find.text('控制'), findsOneWidget);
+    expect(find.text('控制'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));

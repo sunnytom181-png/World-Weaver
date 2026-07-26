@@ -1,5 +1,7 @@
 import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/material.dart';
+
+import '../localization/app_locale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
@@ -30,23 +32,23 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        AppText(
                           '资源附件',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        const Text('附件保存在本机数据库中，只随完整加密 .worldsim 存档迁移。'),
+                        const AppText('附件保存在本机数据库中，只随完整加密 .worldsim 存档迁移。'),
                       ],
                     ),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => _add(context, ref),
                     icon: const Icon(Icons.attach_file),
-                    label: const Text('添加附件'),
+                    label: const AppText('添加附件'),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: appText(context, '关闭'),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
@@ -57,9 +59,9 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Chip(label: Text('单文件上限 32 MiB')),
-                  Chip(label: Text('单世界上限 256 MiB')),
-                  Chip(label: Text('SHA-256 完整性校验')),
+                  Chip(label: AppText('单文件上限 32 MiB')),
+                  Chip(label: AppText('单世界上限 256 MiB')),
+                  Chip(label: AppText('SHA-256 完整性校验')),
                 ],
               ),
               const SizedBox(height: 12),
@@ -67,7 +69,9 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                 child: attachments.when(
                   data: (items) {
                     if (items.isEmpty) {
-                      return const Center(child: Text('尚未添加地图、图片、音频或其他资源附件。'));
+                      return const Center(
+                        child: AppText('尚未添加地图、图片、音频或其他资源附件。'),
+                      );
                     }
                     final total = items.fold<int>(
                       0,
@@ -76,7 +80,9 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('共 ${items.length} 个文件 · ${_formatBytes(total)}'),
+                        AppText(
+                          '共 ${items.length} 个文件 · ${_formatBytes(total)}',
+                        ),
                         const SizedBox(height: 8),
                         Expanded(
                           child: ListView.separated(
@@ -90,8 +96,8 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                                 leading: CircleAvatar(
                                   child: Icon(_mediaIcon(item.mediaType)),
                                 ),
-                                title: Text(item.fileName),
-                                subtitle: Text(
+                                title: AppText(item.fileName),
+                                subtitle: AppText(
                                   '${item.mediaType} · '
                                   '${_formatBytes(item.byteLength)}\n'
                                   'SHA-256 ${item.sha256.substring(0, 16)}…',
@@ -101,12 +107,12 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                                   spacing: 4,
                                   children: [
                                     IconButton(
-                                      tooltip: '另存附件',
+                                      tooltip: appText(context, '另存附件'),
                                       onPressed: () => _saveAs(context, item),
                                       icon: const Icon(Icons.download_outlined),
                                     ),
                                     IconButton(
-                                      tooltip: '删除附件',
+                                      tooltip: appText(context, '删除附件'),
                                       onPressed: () =>
                                           _remove(context, ref, item),
                                       icon: const Icon(Icons.delete_outline),
@@ -123,7 +129,7 @@ class AttachmentLibraryDialog extends ConsumerWidget {
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (error, stackTrace) =>
-                      Center(child: Text(error.toString())),
+                      Center(child: AppText(error.toString())),
                 ),
               ),
             ],
@@ -150,7 +156,7 @@ class AttachmentLibraryDialog extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('附件已加入世界资源库')));
+        ).showSnackBar(const SnackBar(content: AppText('附件已加入世界资源库')));
       }
     } on Object catch (error) {
       if (context.mounted) _showError(context, error);
@@ -185,16 +191,16 @@ class AttachmentLibraryDialog extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除资源附件？'),
-        content: Text('将从当前世界删除“${attachment.fileName}”。历史事件仅保留名称、大小和哈希审计。'),
+        title: const AppText('删除资源附件？'),
+        content: AppText('将从当前世界删除“${attachment.fileName}”。历史事件仅保留名称、大小和哈希审计。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: const AppText('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
+            child: const AppText('删除'),
           ),
         ],
       ),
@@ -229,5 +235,5 @@ String _formatBytes(int bytes) {
 void _showError(BuildContext context, Object error) {
   ScaffoldMessenger.of(
     context,
-  ).showSnackBar(SnackBar(content: Text(error.toString())));
+  ).showSnackBar(SnackBar(content: AppText(error.toString())));
 }
