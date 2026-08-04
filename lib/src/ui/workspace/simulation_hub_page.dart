@@ -5,6 +5,7 @@ import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
 import 'simulation_page.dart';
 import 'timeline_page.dart';
+import 'workspace_feature_scene.dart';
 
 class SimulationHubPage extends StatelessWidget {
   const SimulationHubPage({
@@ -24,58 +25,63 @@ class SimulationHubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safeIndex = selectedIndex.clamp(0, 2);
-    return Column(
-      children: [
-        Container(
-          height: 52,
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            children: [
-              _HubChip(
-                index: 0,
-                selectedIndex: safeIndex,
-                icon: Icons.play_circle_outline,
-                label: '运行',
-                onSelected: onSelected,
-              ),
-              const SizedBox(width: 6),
-              _HubChip(
-                index: 1,
-                selectedIndex: safeIndex,
-                icon: Icons.timeline_outlined,
-                label: '时间线',
-                onSelected: onSelected,
-              ),
-              const SizedBox(width: 6),
-              _HubChip(
-                index: 2,
-                selectedIndex: safeIndex,
-                icon: Icons.call_split_outlined,
-                label: '分支',
-                onSelected: onSelected,
-              ),
-            ],
+    return WWWorkspaceFeatureScene(
+      kind: WorkspaceFeatureKind.simulation,
+      title: '推演观测台',
+      subtitle: '运行角色行动，审阅裁决，沿时间线追踪变化，并在分支之间比较世界。',
+      child: Column(
+        children: [
+          Container(
+            height: 52,
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              children: [
+                _HubChip(
+                  index: 0,
+                  selectedIndex: safeIndex,
+                  icon: Icons.play_circle_outline,
+                  label: '运行',
+                  onSelected: onSelected,
+                ),
+                const SizedBox(width: 6),
+                _HubChip(
+                  index: 1,
+                  selectedIndex: safeIndex,
+                  icon: Icons.timeline_outlined,
+                  label: '时间线',
+                  onSelected: onSelected,
+                ),
+                const SizedBox(width: 6),
+                _HubChip(
+                  index: 2,
+                  selectedIndex: safeIndex,
+                  icon: Icons.call_split_outlined,
+                  label: '分支',
+                  onSelected: onSelected,
+                ),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: IndexedStack(
-            index: safeIndex,
-            children: [
-              KeyedSubtree(
-                key: simulationPageKey,
-                child: SimulationPage(projectId: projectId),
-              ),
-              KeyedSubtree(
-                key: timelinePageKey,
-                child: TimelinePage(projectId: projectId),
-              ),
-              _BranchOverviewPage(projectId: projectId),
-            ],
+          Expanded(
+            child: IndexedStack(
+              index: safeIndex,
+              children: [
+                KeyedSubtree(
+                  key: simulationPageKey,
+                  child: SimulationPage(projectId: projectId),
+                ),
+                KeyedSubtree(
+                  key: timelinePageKey,
+                  child: TimelinePage(projectId: projectId),
+                ),
+                _BranchOverviewPage(projectId: projectId),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

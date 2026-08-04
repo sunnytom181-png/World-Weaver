@@ -9,11 +9,19 @@ enum WorldHomeComposition {
   codexSpread,
 }
 
+enum WorkspaceFeatureComposition {
+  atlasDossierRail,
+  midnightHud,
+  kineticManifest,
+  codexLeaf,
+}
+
 @immutable
 class ThemeCompositionSpec {
   const ThemeCompositionSpec({
     required this.themeId,
     required this.worldHome,
+    required this.workspaceFeature,
     required this.desktopBreakpoint,
     required this.desktopSceneHeight,
     required this.primaryVisualFraction,
@@ -23,6 +31,7 @@ class ThemeCompositionSpec {
 
   final WorldWeaverThemeId themeId;
   final WorldHomeComposition worldHome;
+  final WorkspaceFeatureComposition workspaceFeature;
   final double desktopBreakpoint;
   final double desktopSceneHeight;
   final double primaryVisualFraction;
@@ -36,6 +45,7 @@ class ThemeCompositionSpec {
         WorldWeaverThemeId.atlasParchment => const ThemeCompositionSpec(
           themeId: WorldWeaverThemeId.atlasParchment,
           worldHome: WorldHomeComposition.atlasSplit,
+          workspaceFeature: WorkspaceFeatureComposition.atlasDossierRail,
           desktopBreakpoint: 920,
           desktopSceneHeight: 760,
           primaryVisualFraction: 0.46,
@@ -45,6 +55,7 @@ class ThemeCompositionSpec {
         WorldWeaverThemeId.midnightChronicle => const ThemeCompositionSpec(
           themeId: WorldWeaverThemeId.midnightChronicle,
           worldHome: WorldHomeComposition.midnightCinematic,
+          workspaceFeature: WorkspaceFeatureComposition.midnightHud,
           desktopBreakpoint: 980,
           desktopSceneHeight: 770,
           primaryVisualFraction: 0.58,
@@ -54,6 +65,7 @@ class ThemeCompositionSpec {
         WorldWeaverThemeId.kineticEditorial => const ThemeCompositionSpec(
           themeId: WorldWeaverThemeId.kineticEditorial,
           worldHome: WorldHomeComposition.kineticCollage,
+          workspaceFeature: WorkspaceFeatureComposition.kineticManifest,
           desktopBreakpoint: 940,
           desktopSceneHeight: 780,
           primaryVisualFraction: 0.64,
@@ -63,6 +75,7 @@ class ThemeCompositionSpec {
         WorldWeaverThemeId.illuminatedCodex => const ThemeCompositionSpec(
           themeId: WorldWeaverThemeId.illuminatedCodex,
           worldHome: WorldHomeComposition.codexSpread,
+          workspaceFeature: WorkspaceFeatureComposition.codexLeaf,
           desktopBreakpoint: 1000,
           desktopSceneHeight: 780,
           primaryVisualFraction: 0.5,

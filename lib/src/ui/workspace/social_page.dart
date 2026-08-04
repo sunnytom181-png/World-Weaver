@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../../simulation/social_simulation_service.dart';
 import '../../simulation/model_call_budget.dart';
 import '../../simulation/model_request_coordinator.dart';
 import '../../state/providers.dart';
+import 'workspace_feature_scene.dart';
 
 class SocialPage extends ConsumerStatefulWidget {
   const SocialPage({super.key, required this.projectId, this.viewerId});
@@ -126,122 +128,141 @@ class _SocialPageState extends ConsumerState<SocialPage> {
     final generatingSocial = _generatingSocial || socialOperation != null;
     final channels = ref.watch(chatChannelsProvider(request));
     final interactions = ref.watch(interactionsProvider(request));
-    return DefaultTabController(
-      length: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        '场外通讯',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      const AppText('闲聊负责氛围；交易、结盟与谈判必须走正式协商，另一方明确回复后才成立。'),
-                    ],
-                  ),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _createChannel(
-                    context,
-                    project.currentBranchId,
-                    entityNames,
-                  ),
-                  icon: const Icon(Icons.add_comment_outlined),
-                  label: const AppText('新建群聊'),
-                ),
-                if (widget.viewerId == null) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: generatingSocial
-                        ? null
-                        : () => _generateAmbientChat(context),
-                    icon: generatingSocial
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_outlined),
-                    label: const AppText('让 AI 闲聊'),
-                  ),
-                ],
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: entityNames.length < 2
-                      ? null
-                      : () => _createInteraction(
-                          context,
-                          project.currentBranchId,
-                          entityNames,
+    return WWWorkspaceFeatureScene(
+      kind: WorkspaceFeatureKind.communication,
+      title: '场外通讯',
+      subtitle: '闲聊营造氛围，正式协商产生需要明确回应、可追溯的世界后果。',
+      child: DefaultTabController(
+        length: 2,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: math.max(760, constraints.maxWidth),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppText(
+                                '场外通讯',
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.headlineMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              const AppText(
+                                '闲聊负责氛围；交易、结盟与谈判必须走正式协商，另一方明确回复后才成立。',
+                              ),
+                            ],
+                          ),
                         ),
-                  icon: const Icon(Icons.handshake_outlined),
-                  label: const AppText('发起正式协商'),
+                        FilledButton.tonalIcon(
+                          onPressed: () => _createChannel(
+                            context,
+                            project.currentBranchId,
+                            entityNames,
+                          ),
+                          icon: const Icon(Icons.add_comment_outlined),
+                          label: const AppText('新建群聊'),
+                        ),
+                        if (widget.viewerId == null) ...[
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: generatingSocial
+                                ? null
+                                : () => _generateAmbientChat(context),
+                            icon: generatingSocial
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.auto_awesome_outlined),
+                            label: const AppText('让 AI 闲聊'),
+                          ),
+                        ],
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: entityNames.length < 2
+                              ? null
+                              : () => _createInteraction(
+                                  context,
+                                  project.currentBranchId,
+                                  entityNames,
+                                ),
+                          icon: const Icon(Icons.handshake_outlined),
+                          label: const AppText('发起正式协商'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (socialOperation != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: AppText('AI 闲聊仍在后台生成，离开本页后返回也会继续显示状态。'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(modelRequestCoordinatorProvider)
+                          .cancel(socialOperation.id),
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: const AppText('停止'),
+                    ),
+                  ],
                 ),
               ],
-            ),
-            if (socialOperation != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: AppText('AI 闲聊仍在后台生成，离开本页后返回也会继续显示状态。'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(modelRequestCoordinatorProvider)
-                        .cancel(socialOperation.id),
-                    icon: const Icon(Icons.stop_circle_outlined),
-                    label: const AppText('停止'),
-                  ),
+              const SizedBox(height: 14),
+              const TabBar(
+                isScrollable: true,
+                tabs: [
+                  Tab(icon: Icon(Icons.forum_outlined), text: '聊天'),
+                  Tab(icon: Icon(Icons.handshake_outlined), text: '正式协商'),
                 ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    channels.when(
+                      data: (items) => _buildChat(
+                        context,
+                        project.currentBranchId,
+                        items,
+                        entityNames,
+                      ),
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) => Center(child: AppText('$error')),
+                    ),
+                    interactions.when(
+                      data: (items) =>
+                          _buildInteractions(context, items, entityNames),
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) => Center(child: AppText('$error')),
+                    ),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 14),
-            const TabBar(
-              isScrollable: true,
-              tabs: [
-                Tab(icon: Icon(Icons.forum_outlined), text: '聊天'),
-                Tab(icon: Icon(Icons.handshake_outlined), text: '正式协商'),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  channels.when(
-                    data: (items) => _buildChat(
-                      context,
-                      project.currentBranchId,
-                      items,
-                      entityNames,
-                    ),
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(child: AppText('$error')),
-                  ),
-                  interactions.when(
-                    data: (items) =>
-                        _buildInteractions(context, items, entityNames),
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(child: AppText('$error')),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

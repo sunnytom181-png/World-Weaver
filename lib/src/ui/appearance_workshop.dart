@@ -5,6 +5,7 @@ import '../domain/appearance.dart';
 import '../state/providers.dart';
 import 'app_theme.dart';
 import 'world_weaver_theme.dart';
+import 'workspace/workspace_feature_scene.dart';
 
 class AppearanceWorkshopSummary extends ConsumerWidget {
   const AppearanceWorkshopSummary({super.key, required this.projectId});
@@ -108,7 +109,7 @@ Future<void> showAppearanceWorkshopDialog({
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '四套主题共享同一套页面、数据和操作。这里改变的是视觉语言，不会改变世界内容。',
+                        '四套主题共享同一份世界数据和操作能力，但拥有各自独立的页面构图、图片舞台与动效语言。切换主题不会改变世界内容。',
                         style: Theme.of(themedContext).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 12),
@@ -419,7 +420,7 @@ class _ThemeChoiceCard extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           width: width,
-          height: 142,
+          height: 202,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: tokens.canvas,
@@ -448,6 +449,8 @@ class _ThemeChoiceCard extends StatelessWidget {
                     Icon(Icons.check_circle, color: tokens.accent, size: 20),
                 ],
               ),
+              const SizedBox(height: 8),
+              WWThemeCompositionThumbnail(themeId: themeId, tokens: tokens),
               const Spacer(),
               Text(
                 WorldWeaverThemeFactory.themeNames[themeId]!,
@@ -479,6 +482,9 @@ class _PreviewStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = WorldWeaverThemeScope.tokensOf(context);
+    if (MediaQuery.sizeOf(context).width < 520) {
+      return _CompactPreviewStrip(profile: profile, tokens: tokens);
+    }
     return Container(
       height: 126,
       padding: const EdgeInsets.all(14),
@@ -526,6 +532,72 @@ class _PreviewStrip extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactPreviewStrip extends StatelessWidget {
+  const _CompactPreviewStrip({required this.profile, required this.tokens});
+
+  final AppearanceProfile profile;
+  final WorldWeaverThemeTokens tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.canvas,
+        border: Border.all(color: tokens.border),
+        borderRadius: BorderRadius.circular(tokens.panelRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: tokens.primary,
+                  border: Border.all(color: tokens.accent, width: 2),
+                  borderRadius: BorderRadius.circular(tokens.radius),
+                ),
+                child: Icon(
+                  _themeIcon(profile.themeId),
+                  color: _contrast(tokens.primary),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('瓦洛里亚', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      '当前分支 · 林冠之路',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _PreviewChip(color: tokens.primary, label: '稳定 68'),
+              _PreviewChip(color: tokens.accent, label: '国力 72'),
+              _PreviewChip(color: tokens.danger, label: '风险上升'),
+            ],
           ),
         ],
       ),

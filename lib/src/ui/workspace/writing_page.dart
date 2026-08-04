@@ -11,6 +11,7 @@ import '../../data/reader_projection.dart';
 import '../../domain/models.dart';
 import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
+import 'workspace_feature_scene.dart';
 
 class WritingPage extends ConsumerStatefulWidget {
   const WritingPage({super.key, required this.projectId});
@@ -57,25 +58,31 @@ class _WritingPageState extends ConsumerState<WritingPage>
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-          child: TabBar(
-            controller: _tabController,
-            tabs: const [
-              Tab(icon: Icon(Icons.edit_note_outlined), text: '写作空间'),
-              Tab(icon: Icon(Icons.auto_stories_outlined), text: '阅读与发布'),
-            ],
+    return WWWorkspaceFeatureScene(
+      kind: WorkspaceFeatureKind.writing,
+      title: '写作空间',
+      subtitle: '把世界分支、人物与推演事件整理成章节，并在作者视角与读者视角之间切换。',
+      child: Column(
+        children: [
+          Container(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            child: TabBar(
+              controller: _tabController,
+              tabAlignment: TabAlignment.fill,
+              tabs: const [
+                Tab(icon: Icon(Icons.edit_note_outlined), text: '写作空间'),
+                Tab(icon: Icon(Icons.auto_stories_outlined), text: '阅读与发布'),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [_buildStudio(context), _buildReader(context)],
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [_buildStudio(context), _buildReader(context)],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

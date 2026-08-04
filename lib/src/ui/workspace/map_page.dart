@@ -10,6 +10,7 @@ import '../../data/attachment_service.dart';
 import '../../domain/models.dart';
 import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
+import 'workspace_feature_scene.dart';
 
 enum MapReaderLens { omniscient, public, actor }
 
@@ -28,73 +29,88 @@ class _MapPageState extends ConsumerState<MapPage> {
   MapReaderLens _lens = MapReaderLens.omniscient;
   String? _actorId;
   final List<Offset> _draftPoints = [];
+  final TransformationController _viewportController =
+      TransformationController();
+
+  @override
+  void dispose() {
+    _viewportController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final maps = ref.watch(worldMapsProvider(widget.projectId));
-    return maps.when(
-      data: (items) {
-        final selected =
-            items.where((item) => item.id == _selectedMapId).firstOrNull ??
-            items.firstOrNull;
-        if (selected == null) return _EmptyMapPage(onCreate: _createMap);
-        if (_selectedMapId != selected.id) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) setState(() => _selectedMapId = selected.id);
-          });
-        }
-        final compact = MediaQuery.sizeOf(context).width < 760;
-        final mapList = _MapList(
-          maps: items,
-          selectedId: selected.id,
-          onSelected: (id) => setState(() {
-            _selectedMapId = id;
-            _selectedLayerId = null;
-            _draftPoints.clear();
-          }),
-          onCreate: _createMap,
-        );
-        final studio = _MapStudio(
-          projectId: widget.projectId,
-          map: selected,
-          selectedLayerId: _selectedLayerId,
-          tool: _tool,
-          lens: _lens,
-          actorId: _actorId,
-          draftPoints: _draftPoints,
-          onLayerSelected: (id) => setState(() => _selectedLayerId = id),
-          onToolChanged: (value) => setState(() {
-            _tool = value;
-            _draftPoints.clear();
-          }),
-          onLensChanged: (lens, actorId) => setState(() {
-            _lens = lens;
-            _actorId = actorId;
-          }),
-          onDraftPoint: (point) => setState(() => _draftPoints.add(point)),
-          onDraftCleared: () => setState(_draftPoints.clear),
-          onImportBackground: () => _importBackground(selected),
-        );
-        if (compact) {
-          return Column(
+    return WWWorkspaceFeatureScene(
+      kind: WorkspaceFeatureKind.map,
+      title: '互动地图',
+      subtitle: '在全知、公开与角色视角之间切换，让地点、路线和区域随世界一起演化。',
+      child: maps.when(
+        data: (items) {
+          final selected =
+              items.where((item) => item.id == _selectedMapId).firstOrNull ??
+              items.firstOrNull;
+          if (selected == null) return _EmptyMapPage(onCreate: _createMap);
+          if (_selectedMapId != selected.id) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _selectedMapId = selected.id);
+            });
+          }
+          final compact = MediaQuery.sizeOf(context).width < 760;
+          final mapList = _MapList(
+            maps: items,
+            selectedId: selected.id,
+            onSelected: (id) => setState(() {
+              _selectedMapId = id;
+              _selectedLayerId = null;
+              _draftPoints.clear();
+              _viewportController.value = Matrix4.identity();
+            }),
+            onCreate: _createMap,
+          );
+          final studio = _MapStudio(
+            projectId: widget.projectId,
+            map: selected,
+            selectedLayerId: _selectedLayerId,
+            tool: _tool,
+            lens: _lens,
+            actorId: _actorId,
+            draftPoints: _draftPoints,
+            viewportController: _viewportController,
+            onLayerSelected: (id) => setState(() => _selectedLayerId = id),
+            onToolChanged: (value) => setState(() {
+              _tool = value;
+              _draftPoints.clear();
+            }),
+            onLensChanged: (lens, actorId) => setState(() {
+              _lens = lens;
+              _actorId = actorId;
+            }),
+            onDraftPoint: (point) => setState(() => _draftPoints.add(point)),
+            onDraftCleared: () => setState(_draftPoints.clear),
+            onImportBackground: () => _importBackground(selected),
+          );
+          if (compact) {
+            return Column(
+              children: [
+                SizedBox(height: 74, child: mapList),
+                Expanded(child: studio),
+              ],
+            );
+          }
+          return Row(
             children: [
-              SizedBox(height: 74, child: mapList),
+              SizedBox(width: 238, child: mapList),
+              VerticalDivider(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
               Expanded(child: studio),
             ],
           );
-        }
-        return Row(
-          children: [
-            SizedBox(width: 238, child: mapList),
-            VerticalDivider(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            Expanded(child: studio),
-          ],
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => Center(child: AppText(error.toString())),
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(child: AppText(error.toString())),
+      ),
     );
   }
 
@@ -302,6 +318,7 @@ class _MapStudio extends ConsumerWidget {
     required this.lens,
     required this.actorId,
     required this.draftPoints,
+    required this.viewportController,
     required this.onLayerSelected,
     required this.onToolChanged,
     required this.onLensChanged,
@@ -317,6 +334,7 @@ class _MapStudio extends ConsumerWidget {
   final MapReaderLens lens;
   final String? actorId;
   final List<Offset> draftPoints;
+  final TransformationController viewportController;
   final ValueChanged<String> onLayerSelected;
   final ValueChanged<String> onToolChanged;
   final void Function(MapReaderLens lens, String? actorId) onLensChanged;
@@ -412,6 +430,7 @@ class _MapStudio extends ConsumerWidget {
               activeLayer: activeLayer,
               tool: tool,
               draftPoints: draftPoints,
+              viewportController: viewportController,
               onDraftPoint: onDraftPoint,
               onCreateMarker: activeLayer == null
                   ? null
@@ -787,6 +806,7 @@ class _InteractiveMapCanvas extends StatelessWidget {
     required this.activeLayer,
     required this.tool,
     required this.draftPoints,
+    required this.viewportController,
     required this.onDraftPoint,
     required this.onCreateMarker,
     required this.onMoveMarker,
@@ -798,6 +818,7 @@ class _InteractiveMapCanvas extends StatelessWidget {
   final MapLayerRecord? activeLayer;
   final String tool;
   final List<Offset> draftPoints;
+  final TransformationController viewportController;
   final ValueChanged<Offset> onDraftPoint;
   final ValueChanged<Offset>? onCreateMarker;
   final void Function(MapFeatureRecord, Offset) onMoveMarker;
@@ -810,6 +831,7 @@ class _InteractiveMapCanvas extends StatelessWidget {
       builder: (context, viewport) {
         final canvasSize = Size(map.width.toDouble(), map.height.toDouble());
         return InteractiveViewer(
+          transformationController: viewportController,
           minScale: 0.2,
           maxScale: 8,
           constrained: false,

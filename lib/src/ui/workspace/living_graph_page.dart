@@ -11,6 +11,7 @@ import '../../domain/models.dart';
 import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
 import '../entity_relation_graph.dart';
+import 'workspace_feature_scene.dart';
 
 enum LivingGraphMode { relations, knowledge, causality, family }
 
@@ -64,113 +65,118 @@ class _LivingGraphPageState extends ConsumerState<LivingGraphPage> {
         ? const <WorldEventRecord>[]
         : ref.watch(branchEventsProvider(project.currentBranchId)).value ??
               const [];
-    return Column(
-      children: [
-        Container(
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedButton<LivingGraphMode>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: LivingGraphMode.relations,
-                      icon: Icon(Icons.hub_outlined),
-                      label: AppText('关系'),
-                    ),
-                    ButtonSegment(
-                      value: LivingGraphMode.knowledge,
-                      icon: Icon(Icons.visibility_outlined),
-                      label: AppText('认知'),
-                    ),
-                    ButtonSegment(
-                      value: LivingGraphMode.causality,
-                      icon: Icon(Icons.account_tree_outlined),
-                      label: AppText('因果'),
-                    ),
-                    ButtonSegment(
-                      value: LivingGraphMode.family,
-                      icon: Icon(Icons.family_restroom_outlined),
-                      label: AppText('家族'),
-                    ),
-                  ],
-                  selected: {_mode},
-                  onSelectionChanged: (value) =>
-                      setState(() => _mode = value.first),
-                ),
-              ),
-              if (_mode == LivingGraphMode.knowledge)
-                DropdownButton<String>(
-                  value: entities.any((item) => item.id == _actorId)
-                      ? _actorId
-                      : null,
-                  hint: const AppText('选择观察者'),
-                  items: [
-                    for (final entity in entities)
-                      DropdownMenuItem(
-                        value: entity.id,
-                        child: AppText(entity.name),
+    return WWWorkspaceFeatureScene(
+      kind: WorkspaceFeatureKind.graph,
+      title: '活世界图谱',
+      subtitle: '同一批世界事实，在关系、认知、因果与家族四种结构中重新显影。',
+      child: Column(
+        children: [
+          Container(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<LivingGraphMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: LivingGraphMode.relations,
+                        icon: Icon(Icons.hub_outlined),
+                        label: AppText('关系'),
                       ),
-                  ],
-                  onChanged: (value) => setState(() => _actorId = value),
+                      ButtonSegment(
+                        value: LivingGraphMode.knowledge,
+                        icon: Icon(Icons.visibility_outlined),
+                        label: AppText('认知'),
+                      ),
+                      ButtonSegment(
+                        value: LivingGraphMode.causality,
+                        icon: Icon(Icons.account_tree_outlined),
+                        label: AppText('因果'),
+                      ),
+                      ButtonSegment(
+                        value: LivingGraphMode.family,
+                        icon: Icon(Icons.family_restroom_outlined),
+                        label: AppText('家族'),
+                      ),
+                    ],
+                    selected: {_mode},
+                    onSelectionChanged: (value) =>
+                        setState(() => _mode = value.first),
+                  ),
                 ),
-              AppText(
-                switch (_mode) {
-                  LivingGraphMode.relations => '拖动节点整理人物与势力关系',
-                  LivingGraphMode.knowledge => '查看角色知道、误解和尚未发现的事实',
-                  LivingGraphMode.causality => '追踪行动、协商和正式事件之间的因果链',
-                  LivingGraphMode.family => '从既有亲属、婚姻、继承与宣称关系派生，不复制事实',
-                },
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                if (_mode == LivingGraphMode.knowledge)
+                  DropdownButton<String>(
+                    value: entities.any((item) => item.id == _actorId)
+                        ? _actorId
+                        : null,
+                    hint: const AppText('选择观察者'),
+                    items: [
+                      for (final entity in entities)
+                        DropdownMenuItem(
+                          value: entity.id,
+                          child: AppText(entity.name),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _actorId = value),
+                  ),
+                AppText(
+                  switch (_mode) {
+                    LivingGraphMode.relations => '拖动节点整理人物与势力关系',
+                    LivingGraphMode.knowledge => '查看角色知道、误解和尚未发现的事实',
+                    LivingGraphMode.causality => '追踪行动、协商和正式事件之间的因果链',
+                    LivingGraphMode.family => '从既有亲属、婚姻、继承与宣称关系派生，不复制事实',
+                  },
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: switch (_mode) {
-              LivingGraphMode.relations => EntityRelationGraph(
-                projectId: widget.projectId,
-                database: ref.watch(databaseProvider),
-                entities: entities
-                    .map(entityFromRecord)
-                    .toList(growable: false),
-                relations: relations
-                    .map(relationFromRecord)
-                    .toList(growable: false),
-                onEntityTap: (_) {},
-                onRelationTap: (_) {},
-              ),
-              LivingGraphMode.knowledge => _KnowledgeGraph(
-                entities: entities,
-                knowledge: knowledge,
-                actorId: _actorId ?? entities.firstOrNull?.id,
-              ),
-              LivingGraphMode.causality => _CausalityGraph(
-                actions: actions,
-                interactions: interactions,
-                events: events,
-                entities: entities,
-              ),
-              LivingGraphMode.family => _FamilyGraph(
-                entities: entities,
-                relations: relations,
-                visualBindings: visualBindings,
-                attachments: attachments,
-              ),
-            },
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: switch (_mode) {
+                LivingGraphMode.relations => EntityRelationGraph(
+                  projectId: widget.projectId,
+                  database: ref.watch(databaseProvider),
+                  entities: entities
+                      .map(entityFromRecord)
+                      .toList(growable: false),
+                  relations: relations
+                      .map(relationFromRecord)
+                      .toList(growable: false),
+                  onEntityTap: (_) {},
+                  onRelationTap: (_) {},
+                ),
+                LivingGraphMode.knowledge => _KnowledgeGraph(
+                  entities: entities,
+                  knowledge: knowledge,
+                  actorId: _actorId ?? entities.firstOrNull?.id,
+                ),
+                LivingGraphMode.causality => _CausalityGraph(
+                  actions: actions,
+                  interactions: interactions,
+                  events: events,
+                  entities: entities,
+                ),
+                LivingGraphMode.family => _FamilyGraph(
+                  entities: entities,
+                  relations: relations,
+                  visualBindings: visualBindings,
+                  attachments: attachments,
+                ),
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
