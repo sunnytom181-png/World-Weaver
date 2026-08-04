@@ -35,3 +35,23 @@
 - 内容：删除图片前统计视觉槽位与自定义图片字段引用；确认删除后同步解除字段引用并清理透明衍生图。
 - 归档：`E:\CodexData\world-weaver\archives\2026-08-05-theme-engine-v1-postfix\`
 - 产物：当前源码 ZIP、完整 Git bundle、Windows x64 Release 便携包、Android arm64 Debug APK、离屏布局基线及 SHA-256 清单。
+
+## 2026-08-05 · 四主题换皮版（保留的失败节点）
+
+- 分支起点：`feature/four-theme-system`
+- 提交：`f37a748cab6d7828c85ac905be35ebd55d61a7b4`
+- 标签：`ui-history/four-theme-skin-v1`
+- 外部归档：`E:\CodexData\world-weaver\archives\2026-08-05-four-theme-skin-v1\`
+- 源码 ZIP SHA-256：`41FECB72963737DFB1F2C1036FDD171D88B6353EF0A7E28AA81BB5A595F8118E`
+- Git bundle SHA-256：`612B1A0F4AD1D80370E041DC40186D58323C0170A35CD2B644A8F383F775813C`
+- Android Debug APK SHA-256：`38AF0A9775ED2CE11114377B8503BF3F4AD1A0FAA16C45D72806D37A434EFA86`
+- 状态：四套主题只有换色和少量背景装饰，仍共享同一四宫格仪表盘。本节点明确记录为视觉纠偏的起点，不作为四主题完成版。
+
+## 2026-08-05 · 四主题旗舰构图视觉门禁
+
+- 工作分支：`feature/four-theme-visual-correction`
+- 首页：地图档案、电影编年、蓝电剪贴和书册跨页四种独立构图。
+- 档案：人物/国家使用四种独立场景，保留完全一致的图片、模型、编辑、AI 丰富和删除操作。
+- 实际证据：`test/goldens/*_world_home_{desktop,mobile}.png` 与 `test/goldens/*_entity_dossier_{desktop,mobile}.png`，共 16 张。
+- 对照证据：`test/design_qa/*_comparison.png` 与根目录 `design-qa.md`。
+- 状态：1440×900、412×915 视觉门禁及定向测试通过；发布包、完整测试和最终 `ui-history/four-theme-v1` 归档待完成。

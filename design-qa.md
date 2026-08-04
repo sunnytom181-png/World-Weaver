@@ -1,63 +1,111 @@
-# World Weaver 设计 QA
+# World Weaver 四主题视觉纠偏 Design QA
 
-## 对照目标
+## 比较目标与证据
 
-- source visual truth path: `docs/design/cartographers-desk-refined.png`
-- implementation screenshot path: `docs/design/implementation-entities-windows.jpg`
-- full-view comparison evidence: `docs/design/design-qa-comparison.jpg`
-- focused region comparison evidence: `docs/design/design-qa-focused.jpg`
-- viewport: Windows 原生窗口，1268 × 714 px
-- state: “冷战”世界 → 人物与政权 → 卡片视图 → 已选择“华约”；右栏显示三条重要关系和实体上下文 AI 输入
+- 状态：固定“瓦洛里亚王国”示例世界；同一分支、人物、地图、关系、事件和指标。
+- 桌面实现视口：1440×900 CSS 像素，devicePixelRatio 1，截图 1440×900。
+- 手机实现视口：412×915 CSS 像素，devicePixelRatio 1，截图 412×915。
+- 源参考图：均为 1487×1058；比较时使用等比裁切归一化到 1440×900。没有比较浏览器或窗口外壳。
+- 实现截图：Flutter widget-test 直接渲染主题场景；通过同步预加载生产图片、测试人物图片、中日韩字体和 Material Icons 后截图。
 
-源图是 1488 × 1058 px 的宽屏概念稿；实现截图是 Windows 原生窗口 1268 × 714 px，均按 1× 图像密度检查。完整对照把源图等比缩放并居中放入 1268 × 714 的对照单元，没有拉伸；实现保持原生尺寸。因为源图与用户当前显示器的纵横比不同，本次只比较可验证的结构、层级、密度、颜色和组件关系，不把纵向可见内容量差异当作像素误差。聚焦对照另行裁取了主文档与右侧上下文栏，以检查标题、正文、分隔线、关系标签和 AI 输入区域。
+### 源视觉真值
 
-## Findings
+- 苍绿图志：`docs/design/four-theme-references/atlas-parchment.png`
+- 暗夜编年：`docs/design/four-theme-references/midnight-chronicle.png`
+- 蓝电宣言：`docs/design/four-theme-references/kinetic-editorial.png`
+- 鎏金秘典：`docs/design/four-theme-references/illuminated-codex.png`
 
-没有可执行的 P0、P1 或 P2 问题。
+### 桌面实现截图
 
-- [P3] 无模型配置时不显示源图中的“待审核草稿”卡片
-  - Location: 人物与政权 / 右侧 AI 助手栏
-  - Evidence: 源图处于已有 AI 草稿的审核状态；实现截图处于尚未生成草稿的初始状态，只显示上下文输入和“AI 不会直接修改正式内容”的安全提示。点击“AI 生成政权 / 角色”后会打开完整审核对话框。
-  - Impact: 不阻塞主要任务；属于状态差异，不是布局缺失。
-  - Fix: 后续若要进一步贴近概念稿，可把最近一次未处理的提案同步为右栏内联卡片；当前保留对话框审核以避免两套草稿状态源。
+- `test/goldens/atlasParchment_world_home_desktop.png`
+- `test/goldens/midnightChronicle_world_home_desktop.png`
+- `test/goldens/kineticEditorial_world_home_desktop.png`
+- `test/goldens/illuminatedCodex_world_home_desktop.png`
 
-## 必查表面
+### 同图并排比较证据
 
-- Fonts and typography: 大标题使用 Windows 宋体/中文衬线回退，正文和 UI 使用中文无衬线回退；字重、行高和层级与源图一致。1268 px 窗口下正文更大一些，属于低高度窗口的可读性取舍，无截断或异常换行。
-- Spacing and layout rhythm: 窄主导航、240 px 分组索引、主文档、296 px 关系/AI 栏的结构稳定；分隔线、内边距、留白和弱阴影保持源图的纸张式节奏。工具栏在较窄窗口中更紧凑，但主要操作仍完整可见。
-- Colors and visual tokens: 暖白纸张、近黑墨色、松绿主色、矿物蓝辅助按钮和低对比描边均与源图设计语言一致；选中、聚焦和禁用状态保持可辨识。
-- Image quality and asset fidelity: 该界面没有照片、插画、品牌图像或非标准可视资产；图标全部使用同一 Material 图标族，没有 emoji、占位图、手绘 SVG 或 CSS/代码绘图替代物。
-- Copy and content: “人物与政权”“重要关系”“AI 助手·背景”“仅参考当前世界设定”等文案独立可读，并明确 AI 只生成待审核草稿。
-- Accessibility and resilience: 主要点击目标不小于 48 px；焦点态清晰；动效尊重系统减少动态效果；既有 390 × 844 和 200% 字号测试继续通过。
+- `test/design_qa/atlasParchment_world_home_desktop_comparison.png`
+- `test/design_qa/midnightChronicle_world_home_desktop_comparison.png`
+- `test/design_qa/kineticEditorial_world_home_desktop_comparison.png`
+- `test/design_qa/illuminatedCodex_world_home_desktop_comparison.png`
 
-## 交互与运行检查
+### 档案页与手机补充证据
 
-- 已在 Windows 原生窗口验证世界志 / 人物与政权切换。
-- 已验证实体卡片选择与主文档、关系栏联动。
-- 已验证卡片 / 列表 / 关系图切换；关系图可显示真实节点和关系。
-- 已验证 AI 共创入口及“先草稿、后审核”的安全说明；无模型时正确引导到控制页。
-- 已验证顶部快捷命令面板可打开并显示全部主要工作区。
-- 原生应用未出现错误对话框、渲染异常或持久控件溢出；`flutter analyze` 为 0 问题，完整 99 项测试通过。
+- `test/design_qa/four_theme_entity_dossier_contact_sheet.png`
+- `test/goldens/*_world_home_mobile.png`
+- `test/goldens/*_entity_dossier_mobile.png`
 
-## Comparison History
+手机端没有一一对应的源参考稿，因此只把它作为响应式、信息顺序和可操作性验证，不伪称像素级复刻。
 
-### Pass 1
+## 全图比较结论
 
-- earlier P0/P1/P2 findings: 无。
-- fixes made in response: 无；首轮对照已达到可交付门槛。衬线标题回退、响应式三栏比例和 AI 安全状态在截图前已经实现并通过原生检查。
-- post-fix visual evidence: `docs/design/design-qa-comparison.jpg` 与 `docs/design/design-qa-focused.jpg`
+- 苍绿图志保持约 45/55 的地图—档案分屏，地图、徽记、统治者、分支、态势、情报和因果事件均进入首屏；不再是四宫格仪表盘。
+- 暗夜编年以暗色地图作为整页底层，大幅人物肖像、目标、指标、关系弧线和事件因果叠加呈现；构图不依赖苍绿页的位置规则。
+- 蓝电宣言形成地图窄栏、蓝色世界切片、巨型标题、大幅人物图、公开/秘密情报与横向因果链的编辑式版面。
+- 鎏金秘典使用真实离线书册纹理形成跨页结构，左页关系谱、右页人物主张/盟友/反对者/事件及底部操作区明确分栏。
+- 四套人物/国家档案场景继续使用相同的五个操作 ID，视觉编排不同但业务结果一致。
 
-## Implementation Checklist
+## 必查视觉面
 
-- [x] 宽屏工作台外壳与窄导航
-- [x] 分组实体索引、主文档、关系/AI 上下文栏
-- [x] 世界文档对应三栏工作区
-- [x] 90–260 ms 分级动效、按压反馈与减少动态效果支持
-- [x] 卡片 / 列表 / 关系图、AI 共创与快捷命令交互
-- [x] 静态分析、完整测试、Windows 原生构建与视觉对照
+### 字体与排版
 
-## Follow-up Polish
+- 中文正文使用系统中文字体栈，主题展示标题分别采用宋体取向、电影式衬线、粗黑编辑体和手稿衬线层级。
+- 1440×900 与 412×915 实拍未出现正文溢出；苍绿手机标题改为两行自适应，不再沿用桌面字号。
+- 金图最初缺少 Material Icons 字体，按钮图标显示方框；现已加载 Flutter 自带 Material Icons 字体并重新生成全部 16 张金图。
 
-- 可在未来把“未处理 AI 草稿”持久化到右栏，形成与源图完全一致的内联审核状态。
+### 间距与布局节奏
+
+- 四套首屏轮廓互不相同；首要视觉对象分别是地图、肖像、蓝色世界切片和书册跨页。
+- 手机端使用纵向章节顺序，而不是按比例压缩桌面。所有场景已通过无 RenderFlex overflow 的 412×915 实测。
+- 桌面场景保留足够的操作热区，主要操作始终在首屏或首屏末端。
+
+### 颜色与视觉令牌
+
+- 苍绿使用纸张、松绿与铜金；暗夜使用深蓝黑、青绿与琥珀；蓝电使用高饱和蓝、黑、米白与警示红；秘典使用羊皮纸、蓝金与封蜡红。
+- 状态色在四套主题中保持语义一致，不以颜色作为唯一信息载体。
+
+### 图片质量与资产一致性
+
+- 地图、书册、人物和徽记均为离线光栅资产，不使用占位框、emoji、手绘 SVG 或网页渐变伪造素材。
+- 人物主图在四套首页和档案页均成为主要画面；裁切由同一个视觉资产绑定控制。
+- 参考图含多名独立角色插画，而测试数据只提供一张真实人物图；实现对未提供的关联人物不虚构肖像，使用明确的主题空状态。这是产品数据约束，不是遗漏。
+
+### 文案与内容
+
+- 界面固定文案均使用 World Weaver 的分支、认知、因果、公开/秘密与推演语义，没有复制参考图的品牌文本。
+- 示例世界中的附件审计事件会如实显示；正式产品数据会展示用户世界的实际叙事。
+
+## 交互与可访问性
+
+- 首页的主要操作、地图、关系/因果入口均保留稳定 key 和回调。
+- 档案页的图片、模型、编辑、AI 丰富、删除五个操作在每个主题中均存在且映射到相同结果。
+- 动效遵守系统 `disableAnimations`；关闭动效时直接显示，开启时主要入场不超过 520ms。
+- 手机操作按钮最小高度使用 Material 按钮约束；滚动内容不会遮住关闭或关键操作。
+
+## 比较历史
+
+### 第 1 次比较 — blocked
+
+- [P2] 金图中的 Material 图标显示为方框。
+  - 证据：第一轮四套首页与档案金图中的关闭、地图、操作按钮图标均不可读。
+  - 影响：对照图会把测试字体问题误判为真实产品图标缺失，且无法检查图标风格和按钮可读性。
+  - 修复：在两套视觉捕获测试中显式加载 Flutter SDK 的 `MaterialIcons-Regular.otf`，并重新渲染全部桌面/手机金图。
+  - 修复后证据：`test/goldens/kineticEditorial_entity_dossier_desktop.png` 及全部更新后的 `test/goldens/*`。
+
+### 第 2 次比较 — passed
+
+- 先前 P2 已消除；关闭、地图、编辑、上传、AI、删除及因果箭头均显示真实 Material 图标。
+- 未发现仍会破坏主要构图、隐藏操作、造成响应式溢出或让四套主题退化为同一页面的 P0/P1/P2 问题。
+
+## Focused region 检查
+
+- 检查区域：蓝电宣言的巨型标题—人物肖像—公开/秘密情报交界；鎏金秘典的人物主张—盟友/反对者—底部操作区。
+- 这些区域在 1440×900 原尺寸金图中可清楚读取，无需额外放大裁切。人物裁切清晰，标题未压住脸部，信息栏和操作栏边界明确。
+
+## Follow-up polish（P3，不阻塞）
+
+- 苍绿地图与档案之间可在后续加入更明显的纸张缺口轮廓。
+- 暗夜地图可在地图编辑里存在真实势力区域后增加分支色域，而不在缺少数据时伪造。
+- 鎏金秘典在关联实体也上传肖像后，可把当前空状态圆章替换成各自的版画化头像。
 
 final result: passed

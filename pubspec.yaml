@@ -46,3 +46,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/models/modnet_photographic_portrait_matting.onnx
+    - assets/themes/atlas-world-map.png
+    - assets/themes/illuminated-codex-spread.png

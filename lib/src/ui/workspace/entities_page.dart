@@ -22,6 +22,7 @@ import '../seat_model_binding_dialog.dart';
 import '../visual_asset_dialog.dart';
 import '../world_weaver_theme.dart';
 import '../worldbuilding_assistant_dialog.dart';
+import 'entity_dossier_scenes.dart';
 
 class EntitiesPage extends ConsumerWidget {
   const EntitiesPage({
@@ -739,6 +740,40 @@ class EntitiesPage extends ConsumerWidget {
     final stateValues = Map<String, Object?>.from(entity.values)
       ..remove(factionMembershipIdsKey);
     if (!context.mounted) return;
+    final useFlagshipDossier = MediaQuery.sizeOf(context).width > 0;
+    if (useFlagshipDossier) {
+      final action = await showGeneralDialog<String>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: '关闭人物与国家档案',
+        barrierColor: const Color(0xD9000000),
+        transitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (dialogContext, _, _) => SafeArea(
+          child: Center(
+            child: EntityDossierScene(
+              projection: dossier,
+              entity: entity,
+              portrait: portrait,
+              portraitBinding: portraitBinding,
+              factionNames: factionNames,
+              stateValues: stateValues,
+              onClose: () => Navigator.pop(dialogContext),
+              onAction: (value) => Navigator.pop(dialogContext, value),
+            ),
+          ),
+        ),
+      );
+      if (!context.mounted) return;
+      await _handleDossierAction(
+        context,
+        ref,
+        action: action,
+        entity: entity,
+        record: record,
+        typeRecord: typeRecord,
+      );
+      return;
+    }
     final action = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -1017,6 +1052,48 @@ class EntitiesPage extends ConsumerWidget {
         ),
       ),
     );
+    if (action == 'visual' && context.mounted) {
+      await showVisualAssetDialog(
+        context,
+        projectId: projectId,
+        ownerKind: AttachmentOwnerKind.entity,
+        ownerId: entity.id,
+        ownerLabel: entity.name,
+      );
+    } else if (action == 'model' && context.mounted) {
+      await showSeatModelBindingDialog(context, ref, record);
+    } else if (action == 'edit' && context.mounted) {
+      await _editEntity(context, ref, entity, typeRecord);
+    } else if (action == 'enrich' && context.mounted) {
+      final typeName = typeRecord?.name ?? '';
+      await showDialog<void>(
+        context: context,
+        builder: (context) => WorldbuildingAssistantDialog(
+          projectId: projectId,
+          initialFocus:
+              typeName.contains('角色') ||
+                  typeName.toLowerCase().contains('character')
+              ? WorldbuildingFocus.characters
+              : WorldbuildingFocus.governments,
+          initialBrief:
+              '只丰富现有${typeName.isEmpty ? '实体' : typeName}“${entity.name}”，'
+              '保留名称、既有事实、立场和关系，补足背景、目标、能力、矛盾、秘密及结构化详情；'
+              '不要创建其他新实体。',
+        ),
+      );
+    } else if (action == 'delete' && context.mounted) {
+      await _deleteEntity(context, ref, entity);
+    }
+  }
+
+  Future<void> _handleDossierAction(
+    BuildContext context,
+    WidgetRef ref, {
+    required String? action,
+    required WorldEntity entity,
+    required WorldEntityRecord record,
+    required EntityTypeRecord? typeRecord,
+  }) async {
     if (action == 'visual' && context.mounted) {
       await showVisualAssetDialog(
         context,
