@@ -50,8 +50,15 @@
 ## 2026-08-05 · 四主题旗舰构图视觉门禁
 
 - 工作分支：`feature/four-theme-visual-correction`
+- 实现提交：`c63db7e5cd87d8a39ca7dc893fe50d9a677d3352`
+- 历史标签：`ui-history/four-theme-visual-correction-v1`
 - 首页：地图档案、电影编年、蓝电剪贴和书册跨页四种独立构图。
 - 档案：人物/国家使用四种独立场景，保留完全一致的图片、模型、编辑、AI 丰富和删除操作。
 - 实际证据：`test/goldens/*_world_home_{desktop,mobile}.png` 与 `test/goldens/*_entity_dossier_{desktop,mobile}.png`，共 16 张。
 - 对照证据：`test/design_qa/*_comparison.png` 与根目录 `design-qa.md`。
-- 状态：1440×900、412×915 视觉门禁及定向测试通过；发布包、完整测试和最终 `ui-history/four-theme-v1` 归档待完成。
+- 外部归档：`E:\CodexData\world-weaver\archives\2026-08-05-four-theme-visual-correction-v1\`
+- 源码 ZIP SHA-256：`7D8E9CA5C25040BCF741D704FFF9D6ADC0E47741DF39C8E5D71FFA50F60C5506`
+- Git bundle SHA-256：`AABA85FEF3EB34B5FB6D5A97341A12F6E23EE03D7EAE8B130E50E7EE1B34A823`
+- Windows x64 Debug ZIP SHA-256：`24DF745C05458FC816349DA2B7659D4E2FF6874C1460D07CA5AF1D5625950DE1`
+- Android arm64 Debug APK SHA-256：`A02FABC14E8A84AD2FD8EE83BC581B61C0547C2A7611C3ACEAAEDD3EE50E1D59`
+- 状态：1440×900、412×915 视觉门禁、定向测试、Windows/Android 构建和历史归档均已完成；按快速迭代约定，本节点未运行耗时的完整 Flutter 测试套件。

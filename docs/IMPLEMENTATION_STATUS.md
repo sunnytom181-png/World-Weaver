@@ -10,7 +10,7 @@
 
 人物与国家详情不再以普通底部表单作为主入口。四套主题现分别打开地图档案、电影式情报叠层、编辑式剪贴版面和跨页关系谱；图片、模型、编辑、AI 丰富和删除五个操作在所有主题中使用相同操作 ID 与原有业务处理。人物肖像、徽记和地图继续读取现有本地视觉资产绑定，未上传图片时提供明确上传入口，不虚构角色资料。
 
-视觉门禁使用固定“瓦洛里亚王国”数据生成四套主题各 1440×900 与 412×915 的世界首页和档案页，共 16 张实际 Flutter 金图。金图测试同步加载中文字体、Material Icons、地图、书册、肖像和徽记；四套手机构图无 RenderFlex overflow，五个档案操作入口一致。参考图与实际图已在 `test/design_qa/` 生成同尺寸并排比较，设计 QA 记录见根目录 `design-qa.md`，最终结果为 `passed`。本批次静态分析、外观/披露定向测试和两套视觉捕获测试通过；Windows x64 Debug 与 Android arm64 Debug 已构建成功。遵循快速迭代约定，未运行完整 Flutter 测试套件；源码、构建产物与视觉证据的最终归档正在生成。
+视觉门禁使用固定“瓦洛里亚王国”数据生成四套主题各 1440×900 与 412×915 的世界首页和档案页，共 16 张实际 Flutter 金图。金图测试同步加载中文字体、Material Icons、地图、书册、肖像和徽记；四套手机构图无 RenderFlex overflow，五个档案操作入口一致。参考图与实际图已在 `test/design_qa/` 生成同尺寸并排比较，设计 QA 记录见根目录 `design-qa.md`，最终结果为 `passed`。本批次静态分析、外观/披露定向测试和两套视觉捕获测试通过；Windows x64 Debug 与 Android arm64 Debug 已构建成功。遵循快速迭代约定，未运行完整 Flutter 测试套件。代码标签为 `ui-history/four-theme-visual-correction-v1`，源码、完整 Git bundle、Windows 包、Android APK、16 张金图、6 张视觉对照图和 SHA-256 清单已归档至 `E:\CodexData\world-weaver\archives\2026-08-05-four-theme-visual-correction-v1\`。
 
 ## 四套平级主题与可自定义视觉资产：功能实现完成，待安装包人工验收
 
