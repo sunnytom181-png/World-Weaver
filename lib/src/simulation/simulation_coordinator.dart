@@ -6,8 +6,10 @@ import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
 import '../data/mappers.dart';
 import '../domain/models.dart';
-import 'rule_engine.dart';
+import 'actor_participation_policy.dart';
 import 'long_term_memory_service.dart';
+import 'private_outcome_memory.dart';
+import 'rule_engine.dart';
 import 'rule_trigger_runner.dart';
 
 class StrategicConflict {
@@ -669,7 +671,18 @@ class SimulationCoordinator {
           projectId: run.projectId,
           observerId: action.actorId,
           factKey: 'turn:${run.id}:action:${action.id}',
-          content: action.intent,
+          content: buildPrivateOutcomeMemory(
+            action: action,
+            approved: adjudication.actionDecisions[action.id] ?? true,
+            adjudicationNarrative: adjudicationNotes[action.id]?.trim() ?? '',
+            publicNarrative:
+                (actionSummaries
+                        .where((summary) => summary['actionId'] == action.id)
+                        .firstOrNull?['publicNarrative']
+                    as String?) ??
+                '',
+            stateChanged: stateDiff.containsKey(action.actorId),
+          ),
           confidence: 1,
           visibility: VisibilityLevel.private,
           discoveredAt: now,
@@ -987,10 +1000,37 @@ class SimulationCoordinator {
     String projectId,
     List<String> participantIds,
   ) async {
+    final project = await database.findProject(projectId);
+    if (project == null) throw StateError('推演所属世界不存在');
     final entities = await database.loadEntities(projectId);
-    final existing = entities.map((entity) => entity.id).toSet();
-    if (!participantIds.every(existing.contains)) {
+    final entitiesById = {for (final entity in entities) entity.id: entity};
+    if (!participantIds.every(entitiesById.containsKey)) {
       throw StateError('至少一个推演参与者不存在');
+    }
+    final typeNames = {
+      for (final type in await database.loadEntityTypes(projectId))
+        type.id: type.name,
+    };
+    final preferences = WorldPreferences.fromSettings(
+      decodeJsonMap(project.settingsJson),
+    );
+    final invalidNames = participantIds
+        .map((id) => entitiesById[id]!)
+        .where((record) {
+          final entity = entityFromRecord(record);
+          return !isEligibleSimulationParticipant(
+            entity: entity,
+            typeName: typeNames[entity.typeId] ?? '',
+            gameType: preferences.gameType,
+          );
+        })
+        .map((record) => record.name)
+        .toList(growable: false);
+    if (invalidNames.isNotEmpty) {
+      throw StateError(
+        '当前模式下不能让这些对象直接行动：${invalidNames.join('、')}。'
+        '阵营/派系只能作为归属容器；国策本默认由政权行动，个人本默认由角色行动。',
+      );
     }
   }
 }

@@ -54,6 +54,11 @@ void main() {
     expect(translateEnglish('更新于 07月26日 15:15'), 'Updated 07月26日 15:15');
     expect(translateEnglish(r'输入 $1.2500 / 100万'), r'Input $1.2500 / 1M');
     expect(translateEnglish(r'输出 $3.5000 / 100万'), r'Output $3.5000 / 1M');
+    expect(translateEnglish('世界脉搏'), 'World pulse');
+    expect(translateEnglish('互动地图'), 'Interactive maps');
+    expect(translateEnglish('写作空间'), 'Writing studio');
+    expect(translateEnglish('认知'), 'Knowledge');
+    expect(translateEnglish('事件 #12'), 'Event #12');
   });
 
   testWidgets('simple mode keeps one world and can reveal advanced tools', (

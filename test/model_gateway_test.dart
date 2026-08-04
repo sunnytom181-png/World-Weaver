@@ -57,9 +57,14 @@ void main() {
       'request-1.repair.2',
     ]);
     expect(adapter.requests[1].temperature, 0);
+    expect(adapter.requests[1].systemPrompt, contains('严禁用 Hello'));
     expect(
       adapter.requests[1].messages.single.content,
       contains('必须符合的 JSON Schema'),
+    );
+    expect(
+      adapter.requests[1].messages.single.content,
+      allOf(contains('submit action'), contains('行动')),
     );
   });
 

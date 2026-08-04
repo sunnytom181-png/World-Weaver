@@ -158,6 +158,14 @@ class AttachmentService {
                 ))
                 .getSingleOrNull() !=
             null,
+      AttachmentOwnerKind.worldMap =>
+        await (database.select(database.worldMapRecords)..where(
+                  (row) =>
+                      row.id.equals(ownerId) &
+                      row.projectId.equals(attachment.projectId),
+                ))
+                .getSingleOrNull() !=
+            null,
     };
     if (!belongs) {
       throw const AttachmentException('附件所有者不存在或不属于当前世界');

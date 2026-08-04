@@ -118,6 +118,14 @@ class FactionsPage extends ConsumerWidget {
                         typeRecords: typeRecords,
                         record: record,
                       ),
+                      onDelete: (record) =>
+                          _deleteFaction(context, ref, record),
+                      onEnrich: (record) => _generateFactions(
+                        context,
+                        ref,
+                        providerProfiles,
+                        enrichTarget: record,
+                      ),
                     ),
                   ),
                 );
@@ -135,9 +143,14 @@ class FactionsPage extends ConsumerWidget {
   Future<void> _generateFactions(
     BuildContext context,
     WidgetRef ref,
-    List<ProviderProfileRecord> profiles,
-  ) async {
-    final brief = TextEditingController();
+    List<ProviderProfileRecord> profiles, {
+    WorldEntityRecord? enrichTarget,
+  }) async {
+    final brief = TextEditingController(
+      text: enrichTarget == null
+          ? ''
+          : '只丰富“${enrichTarget.name}”的起源、理念、组织、利益、内部争议、资源、秘密与剧情钩子。',
+    );
     var profileId = profiles.first.id;
     var running = false;
     var applying = false;
@@ -163,6 +176,7 @@ class FactionsPage extends ConsumerWidget {
                     projectId: projectId,
                     providerProfileId: profileId,
                     brief: brief.text,
+                    enrichFactionId: enrichTarget?.id,
                     cancellation: operation!.cancellation,
                   );
               if (!context.mounted) return;
@@ -198,6 +212,10 @@ class FactionsPage extends ConsumerWidget {
                     projectId: projectId,
                     proposal: current,
                     selectedIndexes: selected,
+                    enrichExistingNames: {
+                      if (enrichTarget != null)
+                        enrichTarget.name.trim().toLowerCase(),
+                    },
                   );
               if (context.mounted) Navigator.pop(dialogContext, summary);
             } on Object catch (error) {
@@ -212,7 +230,13 @@ class FactionsPage extends ConsumerWidget {
 
           final current = proposal;
           return AlertDialog(
-            title: AppText(current == null ? 'AI 规划阵营树' : '审核阵营与下级派系'),
+            title: AppText(
+              current == null
+                  ? enrichTarget == null
+                        ? 'AI 规划阵营树'
+                        : 'AI 丰富 ${enrichTarget.name}'
+                  : '审核阵营与下级派系',
+            ),
             content: SizedBox(
               width: 760,
               height: 620,
@@ -553,6 +577,80 @@ class FactionsPage extends ConsumerWidget {
       );
     });
   }
+
+  Future<void> _deleteFaction(
+    BuildContext context,
+    WidgetRef ref,
+    WorldEntityRecord record,
+  ) async {
+    final entity = entityFromRecord(record);
+    var matches = false;
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          icon: Icon(
+            Icons.warning_amber_rounded,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          title: AppText('删除阵营“${entity.name}”？'),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppText('删除后会清理成员归属、上下级引用和相关关系；历史事件仍会保留。'),
+                const SizedBox(height: 14),
+                AppText('请输入完整名称“${entity.name}”确认删除。'),
+                const SizedBox(height: 10),
+                TextField(
+                  autofocus: true,
+                  onChanged: (value) =>
+                      setDialogState(() => matches = value == entity.name),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const AppText('取消'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: matches
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const AppText('永久删除'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true) return;
+    ref.read(modelRequestCoordinatorProvider).cancelAll();
+    try {
+      await ref
+          .read(databaseProvider)
+          .deleteEntity(projectId: projectId, entityId: entity.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: AppText('已删除阵营 ${entity.name}')));
+      }
+    } on Object catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: AppText('删除失败：$error')));
+      }
+    }
+  }
 }
 
 class _FactionNode {
@@ -630,6 +728,8 @@ class _FactionBranch extends StatelessWidget {
     required this.members,
     required this.onAddChild,
     required this.onEdit,
+    required this.onDelete,
+    required this.onEnrich,
     this.depth = 0,
   });
 
@@ -637,6 +737,8 @@ class _FactionBranch extends StatelessWidget {
   final List<WorldEntityRecord> members;
   final ValueChanged<String> onAddChild;
   final ValueChanged<WorldEntityRecord> onEdit;
+  final ValueChanged<WorldEntityRecord> onDelete;
+  final ValueChanged<WorldEntityRecord> onEnrich;
   final int depth;
 
   @override
@@ -740,11 +842,31 @@ class _FactionBranch extends StatelessWidget {
                       onAddChild(node.record.id);
                     } else if (value == 'edit') {
                       onEdit(node.record);
+                    } else if (value == 'delete') {
+                      onDelete(node.record);
+                    } else if (value == 'enrich') {
+                      onEnrich(node.record);
                     }
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'child', child: AppText('添加下级派系')),
-                    PopupMenuItem(value: 'edit', child: AppText('编辑')),
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'child',
+                      child: AppText('添加下级派系'),
+                    ),
+                    const PopupMenuItem(value: 'edit', child: AppText('编辑')),
+                    const PopupMenuItem(
+                      value: 'enrich',
+                      child: AppText('AI 丰富资料'),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: AppText(
+                        '删除',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -758,6 +880,8 @@ class _FactionBranch extends StatelessWidget {
                 members: members,
                 onAddChild: onAddChild,
                 onEdit: onEdit,
+                onDelete: onDelete,
+                onEnrich: onEnrich,
                 depth: depth + 1,
               ),
               const SizedBox(height: 9),

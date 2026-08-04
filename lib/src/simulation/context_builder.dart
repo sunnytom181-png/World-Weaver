@@ -63,7 +63,7 @@ class ContextBuilder {
         (item) => item.id != actor.id,
       )) {
         buffer.writeln(
-          '- ${entity.name}'
+          '- ${entity.name}（实体 ID：${entity.id}）'
           '${entity.summary.isEmpty ? '' : '：${entity.summary}'}'
           '${entity.values.isEmpty ? '' : '；已知资料：${entity.values}'}',
         );
@@ -117,7 +117,8 @@ class ContextBuilder {
       systemPrompt:
           '${actor.seat.systemPrompt}\n'
           '你只能基于提供的信息行动。不要声明行动已经成功，'
-          '只提交行动提案并说明理由、目标、资源与保密等级。',
+          '只提交行动提案并说明理由、目标、资源与保密等级。'
+          'targetIds 只能填写其他行动者的实体 ID，绝不能填写当前身份自身的 ID。',
       context: buffer.toString(),
       allowedActionSchema: const {
         'type': 'object',
@@ -138,7 +139,10 @@ class ContextBuilder {
           },
           'targetIds': {
             'type': 'array',
-            'items': {'type': 'string'},
+            'items': {
+              'type': 'string',
+              'description': '目标行动者的实体 ID，不得使用当前身份自身的 ID',
+            },
           },
           'requestedResources': {'type': 'object'},
           'visibility': {

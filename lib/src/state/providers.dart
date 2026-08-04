@@ -5,6 +5,7 @@ import '../domain/models.dart';
 import '../models/credential_store.dart';
 import '../simulation/auto_run_controller.dart';
 import '../simulation/actor_view_service.dart';
+import '../simulation/immersive_host_controller.dart';
 import '../simulation/model_request_coordinator.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -39,6 +40,16 @@ final autoRunControllerProvider = Provider<AutoRunController>((ref) {
   );
   ref.onDispose(controller.dispose);
   return controller;
+});
+
+final immersiveHostControllerProvider = Provider<ImmersiveHostController>((
+  ref,
+) {
+  return ImmersiveHostController(
+    database: ref.watch(databaseProvider),
+    credentials: ref.watch(credentialStoreProvider),
+    requestCoordinator: ref.watch(modelRequestCoordinatorProvider),
+  );
 });
 
 final projectsProvider = StreamProvider<List<ProjectRecord>>((ref) {
@@ -153,6 +164,48 @@ final memorySummariesProvider =
 final attachmentsProvider =
     StreamProvider.family<List<AttachmentRecord>, String>((ref, projectId) {
       return ref.watch(databaseProvider).watchAttachments(projectId);
+    });
+
+final projectActionsProvider =
+    StreamProvider.family<List<ActionProposalRecord>, String>((ref, projectId) {
+      return ref.watch(databaseProvider).watchProjectActions(projectId);
+    });
+
+final projectKnowledgeProvider =
+    StreamProvider.family<List<KnowledgeRecord>, String>((ref, projectId) {
+      return ref.watch(databaseProvider).watchProjectKnowledge(projectId);
+    });
+
+final worldMapsProvider = StreamProvider.family<List<WorldMapRecord>, String>((
+  ref,
+  projectId,
+) {
+  return ref.watch(databaseProvider).watchWorldMaps(projectId);
+});
+
+final mapLayersProvider = StreamProvider.family<List<MapLayerRecord>, String>((
+  ref,
+  mapId,
+) {
+  return ref.watch(databaseProvider).watchMapLayers(mapId);
+});
+
+final mapFeaturesProvider =
+    StreamProvider.family<List<MapFeatureRecord>, String>((ref, mapId) {
+      return ref.watch(databaseProvider).watchMapFeatures(mapId);
+    });
+
+final manuscriptsProvider =
+    StreamProvider.family<List<ManuscriptRecord>, String>((ref, projectId) {
+      return ref.watch(databaseProvider).watchManuscripts(projectId);
+    });
+
+final manuscriptSectionsProvider =
+    StreamProvider.family<List<ManuscriptSectionRecord>, String>((
+      ref,
+      manuscriptId,
+    ) {
+      return ref.watch(databaseProvider).watchManuscriptSections(manuscriptId);
     });
 
 final simulationRunsProvider =

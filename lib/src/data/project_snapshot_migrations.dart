@@ -14,7 +14,7 @@ class ProjectSnapshotMigration {
 
 abstract final class ProjectSnapshotMigrations {
   static const oldestSupportedVersion = 1;
-  static const currentVersion = 5;
+  static const currentVersion = 7;
 
   static const steps = <ProjectSnapshotMigration>[
     ProjectSnapshotMigration(
@@ -36,6 +36,16 @@ abstract final class ProjectSnapshotMigrations {
       fromVersion: 4,
       toVersion: 5,
       name: 'drafts-social-and-interactions',
+    ),
+    ProjectSnapshotMigration(
+      fromVersion: 5,
+      toVersion: 6,
+      name: 'living-world-maps',
+    ),
+    ProjectSnapshotMigration(
+      fromVersion: 6,
+      toVersion: 7,
+      name: 'manuscripts-and-reader-projections',
     ),
   ];
 
@@ -64,6 +74,15 @@ abstract final class ProjectSnapshotMigrations {
         copied.putIfAbsent('chatMessages', () => <Object?>[]);
         copied.putIfAbsent('interactions', () => <Object?>[]);
         version = 5;
+      } else if (version == 5) {
+        copied.putIfAbsent('worldMaps', () => <Object?>[]);
+        copied.putIfAbsent('mapLayers', () => <Object?>[]);
+        copied.putIfAbsent('mapFeatures', () => <Object?>[]);
+        version = 6;
+      } else if (version == 6) {
+        copied.putIfAbsent('manuscripts', () => <Object?>[]);
+        copied.putIfAbsent('manuscriptSections', () => <Object?>[]);
+        version = 7;
       } else {
         throw const FormatException('项目快照缺少迁移路径');
       }

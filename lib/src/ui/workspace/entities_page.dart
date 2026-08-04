@@ -79,14 +79,28 @@ class EntitiesPage extends ConsumerWidget {
             onCreateRelation: visibleItems.length < 2
                 ? null
                 : () => _editRelation(context, entityModels),
-            onAssist: (brief) => showDialog<void>(
-              context: context,
-              builder: (context) => WorldbuildingAssistantDialog(
-                projectId: projectId,
-                initialFocus: WorldbuildingFocus.governments,
-                initialBrief: brief,
-              ),
-            ),
+            onAssist: (brief) {
+              final target = visibleItems
+                  .where((entity) => brief.contains('“${entity.name}”'))
+                  .firstOrNull;
+              final targetTypeName = target == null
+                  ? ''
+                  : typeMap[target.typeId]?.name.toLowerCase() ?? '';
+              showDialog<void>(
+                context: context,
+                builder: (context) => WorldbuildingAssistantDialog(
+                  projectId: projectId,
+                  initialFocus:
+                      targetTypeName.contains('角色') ||
+                          targetTypeName.contains('character')
+                      ? WorldbuildingFocus.characters
+                      : WorldbuildingFocus.governments,
+                  initialBrief: target == null
+                      ? brief
+                      : '$brief\n只丰富这个现有对象，返回其精确原名，不要创建其他新实体。',
+                ),
+              );
+            },
             onOpenEntity: (record) =>
                 _showEntity(context, ref, record, typeMap[record.typeId]),
             onOpenRelation: (relation) =>
@@ -778,6 +792,13 @@ class EntitiesPage extends ConsumerWidget {
                       icon: const Icon(Icons.edit_outlined),
                       label: const AppText('编辑资料'),
                     ),
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext, 'enrich');
+                      },
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const AppText('AI 丰富资料'),
+                    ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         foregroundColor: Theme.of(
@@ -802,6 +823,23 @@ class EntitiesPage extends ConsumerWidget {
       await showSeatModelBindingDialog(context, ref, record);
     } else if (action == 'edit' && context.mounted) {
       await _editEntity(context, ref, entity, typeRecord);
+    } else if (action == 'enrich' && context.mounted) {
+      final typeName = typeRecord?.name ?? '';
+      await showDialog<void>(
+        context: context,
+        builder: (context) => WorldbuildingAssistantDialog(
+          projectId: projectId,
+          initialFocus:
+              typeName.contains('角色') ||
+                  typeName.toLowerCase().contains('character')
+              ? WorldbuildingFocus.characters
+              : WorldbuildingFocus.governments,
+          initialBrief:
+              '只丰富现有${typeName.isEmpty ? '实体' : typeName}“${entity.name}”，'
+              '保留名称、既有事实、立场和关系，补足背景、目标、能力、矛盾、秘密及结构化详情；'
+              '不要创建其他新实体。',
+        ),
+      );
     } else if (action == 'delete' && context.mounted) {
       await _deleteEntity(context, ref, entity);
     }

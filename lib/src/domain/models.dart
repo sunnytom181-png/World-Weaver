@@ -71,7 +71,7 @@ enum RuleConditionMode { all, any }
 
 enum MemorySummaryKind { stage, handoff }
 
-enum AttachmentOwnerKind { project, canonDocument, entity, event }
+enum AttachmentOwnerKind { project, canonDocument, entity, event, worldMap }
 
 enum RuleOperator {
   equals,

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
 import 'package:world_weaver/src/data/project_snapshot.dart';
 import 'package:world_weaver/src/domain/models.dart';
+import 'package:world_weaver/src/simulation/immersive_host_controller.dart';
 
 void main() {
   test('entity-bound perspective is audited, replayed, and remapped', () async {
@@ -150,6 +151,71 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'takeover stores the selected AI host and restores human authority',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(name: '自动主持世界');
+      await database.saveEntity(
+        WorldEntity(
+          id: 'country',
+          projectId: projectId,
+          typeId: 'government',
+          name: '测试国',
+          summary: '',
+          values: const {},
+          tags: const {},
+          seat: const AgentSeat(mode: ControllerMode.human),
+        ),
+      );
+
+      await database.commitPerspectiveChange(
+        projectId: projectId,
+        perspective: PerspectiveMode.immersive,
+        immersiveEntityId: 'country',
+        immersiveHost: const ImmersiveHostConfig(
+          enabled: true,
+          providerProfileId: 'host-profile',
+          actionsPerSeat: 3,
+        ).toJson(),
+      );
+
+      var project = (await database.findProject(projectId))!;
+      var settings = decodeJsonMap(project.settingsJson);
+      final host = ImmersiveHostConfig.fromSettings(settings);
+      final authority = HostAuthority.fromJson(
+        (settings['hostAuthority'] as Map<Object?, Object?>).map(
+          (key, value) => MapEntry(key.toString(), value),
+        ),
+      );
+      expect(host.enabled, isTrue);
+      expect(host.providerProfileId, 'host-profile');
+      expect(host.actionsPerSeat, 3);
+      expect(
+        HostAuthorityKind.values.map(authority.controllerFor),
+        everyElement(AuthorityController.ai),
+      );
+
+      await database.commitPerspectiveChange(
+        projectId: projectId,
+        perspective: PerspectiveMode.creator,
+      );
+      project = (await database.findProject(projectId))!;
+      settings = decodeJsonMap(project.settingsJson);
+      expect(ImmersiveHostConfig.fromSettings(settings).enabled, isFalse);
+      final restoredAuthority = HostAuthority.fromJson(
+        (settings['hostAuthority'] as Map<Object?, Object?>).map(
+          (key, value) => MapEntry(key.toString(), value),
+        ),
+      );
+      expect(
+        HostAuthorityKind.values.map(restoredAuthority.controllerFor),
+        everyElement(AuthorityController.human),
+      );
+    },
+  );
 }
 
 Future<({PerspectiveMode mode, String? entityId})> _perspective(

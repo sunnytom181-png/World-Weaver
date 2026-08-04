@@ -79,7 +79,7 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
 
   @override
   Future<StructuredModelResult> generateStructured(ModelRequest request) async {
-    if (request.responseSchema == null || !_shouldPlan()) {
+    if (request.responseSchema == null || !_shouldPlan(request.model)) {
       return delegate.generateStructured(_directRequest(request));
     }
 
@@ -91,6 +91,15 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
     await for (final delta in delegate.streamText(planningRequest)) {
       planningBuffer.write(delta.text);
       nativeReasoningBuffer.write(delta.reasoningText);
+      request.onProgress?.call(
+        ModelGenerationProgress(
+          phase: ModelGenerationPhase.thinking,
+          outputCharacters: delta.text.runes.length,
+          reasoningCharacters: delta.reasoningText.runes.length,
+          usage: delta.usage,
+          done: delta.done,
+        ),
+      );
       if (delta.usage != null) planningUsage = delta.usage;
       if (delta.finishReason != null) finishReason = delta.finishReason;
     }
@@ -121,7 +130,7 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
 
   @override
   Future<ModelUsage> estimateUsage(ModelRequest request) async {
-    if (request.responseSchema == null || !_shouldPlan()) {
+    if (request.responseSchema == null || !_shouldPlan(request.model)) {
       return delegate.estimateUsage(_directRequest(request));
     }
     final planning = await delegate.estimateUsage(_planningRequest(request));
@@ -139,12 +148,21 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
       ..cancel('$requestId.final');
   }
 
-  bool _shouldPlan() {
+  bool _shouldPlan(String model) {
     return switch (strategy) {
       StructuredReasoningStrategy.deliberate => true,
       StructuredReasoningStrategy.direct => false,
-      StructuredReasoningStrategy.automatic => providerKind == 'deepseek',
+      StructuredReasoningStrategy.automatic =>
+        providerKind == 'deepseek' && !_isFastDirectModel(model),
     };
+  }
+
+  bool _isFastDirectModel(String model) {
+    final normalized = model.trim().toLowerCase();
+    return normalized.contains('flash') ||
+        normalized.contains('chat') ||
+        normalized.contains('lite') ||
+        normalized.contains('turbo');
   }
 
   ModelRequest _directRequest(ModelRequest request) {
@@ -160,6 +178,7 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
       maxOutputTokens: request.maxOutputTokens,
       responseSchema: request.responseSchema,
       reasoningMode: ModelReasoningMode.disabled,
+      onProgress: request.onProgress,
     );
   }
 
@@ -178,6 +197,7 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
       temperature: request.temperature,
       maxOutputTokens: planningTokens,
       reasoningMode: ModelReasoningMode.enabled,
+      onProgress: request.onProgress,
     );
   }
 
@@ -201,6 +221,7 @@ class StructuredReasoningAdapter implements ModelProviderAdapter {
       maxOutputTokens: request.maxOutputTokens,
       responseSchema: request.responseSchema,
       reasoningMode: ModelReasoningMode.disabled,
+      onProgress: request.onProgress,
     );
   }
 }

@@ -103,7 +103,17 @@ void main() {
       expect(mainPayload['ruleEvaluations'], isA<List<Object?>>());
       expect(mainPayload['adjudicationNarrative'], '预算充足，工程获批；财政储备因此减少二十。');
       expect(await database.watchPendingActions(projectId).first, isEmpty);
-      expect(knowledge.single.content, '修建一座港口');
+      expect(knowledge.single.content, contains('【本方行动结算】'));
+      expect(knowledge.single.content, contains('本方原行动：修建一座港口'));
+      expect(knowledge.single.content, contains('主持判词：预算充足，工程获批；财政储备因此减少二十。'));
+      expect(knowledge.single.content, contains('情报边界'));
+      expect(
+        await database.loadKnowledge(
+          projectId: projectId,
+          observerId: 'another-country',
+        ),
+        isEmpty,
+      );
       expect(knowledge.single.sourceEventId, history.first.id);
     },
   );

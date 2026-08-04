@@ -25,14 +25,249 @@ final Map<String, String> _englishTranslations = {
   '文游': 'Play',
   '世界': 'World',
   '世界志': 'World Bible',
+  '首页': 'Home',
+  '世界首页': 'World home',
+  '创作': 'Create',
+  '世界创作': 'World creation',
+  '推演与时间线': 'Simulation & timeline',
+  '更多': 'More',
+  '规则与控制': 'Rules & control',
+  '世界脉搏': 'World pulse',
+  '最近内容': 'Recent content',
+  '继续完善世界': 'Continue building',
+  '继续上次推演': 'Continue simulation',
+  '继续创造': 'Keep creating',
+  '正在打开世界…': 'Opening world…',
+  '一眼看清这个世界此刻正在发生什么。': 'See what is happening in this world at a glance.',
+  '这个世界正在等待第一段历史。先写下背景与行动者，再让它开始演化。':
+      'This world is waiting for its first history. Add its setting and actors, then let it evolve.',
+  '尚未开始演化': 'Not evolving yet',
+  '正式事件': 'Canon events',
+  '等待第一个事件': 'Waiting for the first event',
+  '进行中推演': 'Active simulations',
+  '当前没有运行任务': 'No active runs',
+  '等待回应': 'Awaiting replies',
+  '需要另一方明确回复': 'Needs an explicit reply from the other party',
+  '通讯往来已处理': 'Communications are up to date',
+  '时间分支': 'Timeline branches',
+  '主时间线': 'Main timeline',
+  '最近活动': 'Recent activity',
+  '快速创建': 'Quick create',
+  '三步建好第一个可玩的世界，每一步都可以先写一点。':
+      'Build your first playable world in three small steps.',
+  '设定、人物、事件与作品在这里汇合。': 'Lore, characters, events, and manuscripts meet here.',
+  '创建第一份设定后，它会出现在这里。': 'Your first piece of lore will appear here.',
+  '把灵感放进正确的位置，之后的推演会自然使用它。':
+      'Put each idea in the right place so simulations can use it naturally.',
+  '互动地图': 'Interactive maps',
+  '写作': 'Writing',
+  '写作空间': 'Writing studio',
+  '活世界图谱': 'Living world graph',
+  '关系、认知与因果': 'Relations, knowledge & causality',
+  '组织世界中的力量': 'Organize the powers in this world',
+  '可用于公开阅读': 'Available in public reading',
+  '完整工作台': 'Full workspace',
+  '运行': 'Run',
+  '分支': 'Branches',
+  '切换': 'Switch',
+  '从时间线中的正式事件创建新分支；在这里切换并比较已经存在的世界线。':
+      'Create branches from canon events, then switch between and compare existing timelines here.',
+  '地图册': 'Atlas',
+  '创建互动地图': 'Create an interactive map',
+  '让世界拥有可以探索的地理': 'Give your world explorable geography',
+  '导入一张底图，放置地点、区域和路线。之后可以用公开、全知或指定角色的视角查看。':
+      'Import a base map, then place locations, regions, and routes. View it publicly, omnisciently, or through a character.',
+  '创建第一张地图': 'Create first map',
+  '地图名称': 'Map name',
+  '例如：北境政治地图': 'For example: Northern political map',
+  '导入底图': 'Import base map',
+  '更换底图': 'Replace base map',
+  '导入底图，或长按空白处放置地点':
+      'Import a base map, or long-press empty space to place a location',
+  '地点': 'Location',
+  '区域': 'Region',
+  '路线': 'Route',
+  '选择图层': 'Choose layer',
+  '添加图层': 'Add layer',
+  '添加地图图层': 'Add map layer',
+  '隐藏当前图层': 'Hide current layer',
+  '显示当前图层': 'Show current layer',
+  '锁定当前图层': 'Lock current layer',
+  '解锁当前图层': 'Unlock current layer',
+  '全知视角': 'Omniscient view',
+  '公开视角': 'Public view',
+  '角色视角': 'Character view',
+  '选择角色': 'Choose character',
+  '放置地点': 'Place location',
+  '可见范围': 'Visibility',
+  '熟悉者可见': 'Visible when familiar',
+  '秘密': 'Secret',
+  '创建区域': 'Create region',
+  '创建路线': 'Create route',
+  '作品': 'Manuscript',
+  '章节大纲': 'Chapter outline',
+  '添加作品': 'Add manuscript',
+  '添加章节': 'Add chapter',
+  '把活世界写成作品': 'Turn a living world into a manuscript',
+  '在章节中引用人物、地点和已经发生的推演事件。写作内容不会因为切换分支而丢失。':
+      'Reference characters, locations, and simulated events. Your writing remains intact when branches change.',
+  '创建第一部作品': 'Create first manuscript',
+  '新建作品': 'New manuscript',
+  '作品名称': 'Manuscript title',
+  '未命名作品': 'Untitled manuscript',
+  '新章节': 'New chapter',
+  '章节标题': 'Chapter title',
+  '第一章': 'Chapter one',
+  '阅读与发布': 'Read & publish',
+  '大纲': 'Outline',
+  '正文': 'Draft',
+  '预览': 'Preview',
+  '已保存': 'Saved',
+  '等待保存…': 'Waiting to save…',
+  '正在保存…': 'Saving…',
+  '引用人物': 'Reference character',
+  '引用推演事件': 'Reference simulated event',
+  '离线 HTML': 'Offline HTML',
+  'Markdown 文件夹': 'Markdown folder',
+  '当前视角没有可以阅读的公开内容。': 'There is no readable content for this view.',
+  '关系': 'Relations',
+  '认知': 'Knowledge',
+  '因果': 'Causality',
+  '拖动节点整理人物与势力关系': 'Drag nodes to arrange people and powers',
+  '查看角色知道、误解和尚未发现的事实':
+      'See what a character knows, misunderstands, and has not discovered',
+  '追踪行动、协商和正式事件之间的因果链':
+      'Trace causal chains between actions, negotiations, and canon events',
+  '观察者': 'Observer',
+  '选择观察者': 'Choose observer',
+  '选择一名角色后查看其认知网络。': 'Choose a character to inspect their knowledge network.',
+  '正式行动与事件出现后，因果链会显示在这里。':
+      'Causal chains appear here after formal actions and events occur.',
+  r'$documents 份文档': r'$documents documents',
+  r'$entities 个行动者': r'$entities actors',
+  r'$maps 张地图': r'$maps maps',
+  r'$manuscripts 部作品': r'$manuscripts manuscripts',
+  r'事件 #${latestEvent!.sequence}': r'Event #${latestEvent!.sequence}',
+  r'最近：${events.last.eventType}': r'Latest: ${events.last.eventType}',
+  r'从事件序号 ${branch.forkSequence ?? 0} 分出':
+      r'Forked from event ${branch.forkSequence ?? 0}',
+  r'完成（$draftPointCount 点）': r'Finish ($draftPointCount points)',
   '实体': 'Entities',
   '人物与政权': 'Characters & Governments',
+  '资料完整度提示': 'Dossier completeness',
+  '模型正在规划': 'The model is planning',
+  '正在接收正文': 'Receiving generated text',
+  '正在修复结构': 'Repairing response structure',
+  '当前请求已完成': 'Current request complete',
+  '正在等待模型响应': 'Waiting for the model',
+  '生成已停止': 'Generation stopped',
   '阵营': 'Factions',
   '阵营与派系': 'Factions & Groups',
   '推演': 'Simulation',
   '时间线': 'Timeline',
+  '剧情时间线': 'Story timeline',
+  '接管工作台': 'Takeover workspace',
+  '行动台': 'Action desk',
+  '身份与目标': 'Identity & goals',
+  '情报与关系': 'Intel & relations',
+  '简报与历史': 'Briefings & history',
+  '仅显示该身份可知信息': 'Only information known to this identity is shown',
+  '本轮行动台': 'Current action desk',
+  '先生成或填写行动，审阅无误后再送交主持裁定。':
+      'Generate or write an action, review it, then send it to the host.',
+  '查看自己的完整设定、正式状态和当前目标。':
+      'Review your full profile, canon status, and current goals.',
+  '这里只呈现当前身份已经获知的事实与可见关系。':
+      'Only facts and relations known to this identity appear here.',
+  '交接内容和公开剧情集中放在这里，不再占据行动台。':
+      'Handoff notes and public story history are kept here, away from the action desk.',
+  'AI 行动建议 · 等待审阅': 'AI action suggestion · Awaiting review',
+  '审阅、修改并提交': 'Review, edit & submit',
+  '重新生成': 'Regenerate',
+  '上次建议没有完成': 'The previous suggestion did not finish',
+  '生成已中断，没有把任何内容提交到正式行动队列。':
+      'Generation was interrupted. Nothing was submitted to the formal action queue.',
+  '重新生成建议': 'Regenerate suggestion',
+  '准备行动': 'Prepare an action',
+  'AI 生成的内容只会保存为草稿，不会替你直接提交。':
+      'AI-generated content is saved as a draft and is never submitted for you.',
+  '自己填写行动': 'Write action manually',
+  '当前身份还没有配置模型，可以先自己填写行动。':
+      'No model is assigned to this identity yet. You can still write an action manually.',
+  '已提交 · 等待主持裁定': 'Submitted · Awaiting host ruling',
+  '下一步：前往通讯': 'Next: Open communications',
+  '继续补充行动': 'Add another action',
+  'AI 建议正在启动': 'Starting AI suggestion',
+  '停止': 'Stop',
+  'AI 建议已生成，请审阅后再提交。':
+      'The AI suggestion is ready. Review it before submitting.',
+  '行动已提交。下一步可以等待裁定或前往通讯。':
+      'Action submitted. You can wait for the ruling or open communications.',
+  '只呈现已经进入世界的剧情、公开裁决与重要进展。':
+      'Follow the story, public rulings, and major developments that have entered canon.',
+  '系统记录': 'System log',
+  '系统记录与历史分支': 'System log & branches',
+  '创建、编辑、配置与分支审计都保存在这里。':
+      'Creation, edits, configuration, and branch audits are kept here.',
+  '全部剧情': 'All story',
+  '回合与裁决': 'Turns & rulings',
+  '外交与关系': 'Diplomacy & relations',
+  '世界事件': 'World events',
+  '还没有进入剧情的事件': 'No story events yet',
+  '完成一次推演并结算后，公开裁决、回合结果和重要世界变化会按剧情顺序出现在这里。':
+      'Finish and resolve a simulation turn to see public rulings, turn outcomes, and major world changes here in story order.',
+  '尚无系统记录': 'No system records yet',
+  '当前分支': 'Current branch',
+  '切换到此分支': 'Switch to this branch',
+  '比较分支': 'Compare branches',
+  '从这里建立分支': 'Create branch from here',
+  '人物场景结算': 'Character scene resolved',
+  '外交行动': 'Diplomatic action',
+  '贸易与协商': 'Trade & negotiation',
+  '情报行动': 'Intelligence operation',
+  '军事行动': 'Military action',
+  '经济行动': 'Economic action',
+  '宣传行动': 'Information campaign',
+  '关系变化': 'Relationship change',
+  '重要世界事件': 'Major world event',
+  '这一剧情节点已进入世界状态，详细过程可在推演记录中查看。':
+      'This story beat is now part of the world state. See the simulation log for the full process.',
+  r'世界时间 · 第 $step $unit': r'World time · $unit $step',
+  r'剧情节点 #$sequence': r'Story beat #$sequence',
+  r'本回合已完成结算，共处理 $actionCount 项行动。':
+      r'This turn resolved $actionCount actions.',
+  r'本回合已完成结算，共处理 $actionCount 项行动与 $conflictCount 项冲突。':
+      r'This turn resolved $actionCount actions and $conflictCount conflicts.',
   '控制': 'Control',
   '控制台': 'Control',
+  '批量配置': 'Bulk setup',
+  '批量配置 AI 模型': 'Bulk AI model setup',
+  '可以批量配装模型，也可以继续逐个调整目标、提示词、备用模型和创造度。':
+      'Assign models in bulk, while keeping individual controls for goals, prompts, fallbacks, and creativity.',
+  '批量操作只替换主模型配置。每个实体原有的目标、身份提示词、创造度、Token 上限和备用模型都会保留。':
+      'Bulk setup only replaces the primary model. Existing goals, identity prompts, creativity, token limits, and fallback models are preserved.',
+  '同时调整控制方式': 'Also change control mode',
+  '保持每个实体当前控制方式': 'Keep each entity’s current control mode',
+  '统一设为 AI 建议，人类确认': 'Set all to AI assist with human approval',
+  '统一设为 AI 自动控制': 'Set all to automatic AI control',
+  '统一设为暂停': 'Pause all selected entities',
+  '只配模型不会自动启用暂停席位；处于“暂停”或“人类控制”的实体不会出现在 AI 提案数量中。':
+      'Assigning a model alone does not activate paused seats. Paused or human-controlled entities are not counted as AI proposal seats.',
+  '选中的实体会立即成为 AI 辅助席位，可以在推演中生成行动，结果仍需你确认。':
+      'Selected entities become AI-assist seats immediately. They can propose actions, while you still approve the results.',
+  '选中的实体会交给 AI 自动控制；有限自动运行时会自行推进。':
+      'Selected entities are handed to automatic AI control and can advance during bounded auto-run.',
+  '选中的实体会暂停，不会生成 AI 行动。':
+      'Selected entities are paused and will not generate AI actions.',
+  '仅未配置': 'Unconfigured only',
+  '仅政权': 'Governments only',
+  '仅角色': 'Characters only',
+  '全部实体': 'All entities',
+  '选择当前列表': 'Select current list',
+  '清空': 'Clear',
+  '当前筛选下没有实体。': 'No entities match this filter.',
+  '默认使用该服务的默认模型': 'Uses this provider’s default model by default',
+  '尚未配置模型': 'No model configured',
   '新手教程': 'Beginner tour',
   '重新开始教程': 'Restart tutorial',
   '创建空白世界': 'Create a blank world',
@@ -89,10 +324,20 @@ final Map<String, String> _englishTranslations = {
       r'② Ask AI for proposals ($eligibleAgents seats)',
   r'③ 审阅并裁定（${pendingItems.length}）':
       r'③ Review and adjudicate (${pendingItems.length})',
+  r'③ 裁定 / AI 生成判词（${pendingItems.length}）':
+      r'③ Adjudicate / AI verdicts (${pendingItems.length})',
   '自己补充行动': 'Add an action yourself',
   '裁定并提交场景事件': 'Adjudicate and submit the scene event',
   '判词模型': 'Adjudication model',
   'AI 起草判词': 'Draft verdict with AI',
+  'AI 批量生成判词（推荐）': 'Generate verdicts with AI (recommended)',
+  '选择模型后，AI 会按国家逐项起草判词；沉浸模式每项以 1200–1800 字为目标。生成结果仍需你审核。':
+      'Choose a model to draft each actor’s verdict. Immersive mode targets '
+      '1,200–1,800 Chinese characters per verdict. You still review every result.',
+  '✨ 为所有国家生成判词': '✨ Generate verdicts for every actor',
+  r'判词生成进度：$_draftCompleted/$_draftTotal':
+      r'Verdict progress: $_draftCompleted/$_draftTotal',
+  r'正在裁定 $_draftActorName': r'Adjudicating $_draftActorName',
   '尚未配置模型；你仍可手动填写判词。':
       'No model is configured. You can still write the verdict yourself.',
   '主持判词': 'Host verdict',
@@ -120,11 +365,27 @@ final Map<String, String> _englishTranslations = {
       r'Generate ${eligibleAgents * actionsPerSeat} proposals',
   r'正在让 $eligibleAgents 个 AI 席位分别准备 $acceptedCount 项行动…':
       r'Asking $eligibleAgents AI seats to prepare $acceptedCount actions each…',
+  'AI 提案正在启动': 'Starting AI proposals',
+  r'AI 提案进度 · ${progress.completed}/${progress.total} 席':
+      r'AI proposal progress · ${progress.completed}/${progress.total} seats',
+  '正在整理席位与上下文…': 'Preparing seats and context…',
+  '正在等待下一批席位…': 'Waiting for the next batch of seats…',
+  r"正在生成：${active.join('、')}": r"Generating: ${active.join('、')}",
+  r'${progress.warningCount} 项篇幅不足但已保留':
+      r'${progress.warningCount} short proposals kept',
+  r'${progress.failed} 席失败': r'${progress.failed} seats failed',
+  r'已等待 ${elapsed < 0 ? 0 : elapsed} 秒':
+      r'Waiting ${elapsed < 0 ? 0 : elapsed} seconds',
+  '停止生成': 'Stop generation',
   r'AI 提案完成 · 共 $proposalCount 项': r'AI proposals ready · $proposalCount total',
   r'$succeeded 个 AI 席位成功提交。所有行动仍需你确认后才会结算。':
       r'$succeeded AI seats submitted successfully. All actions still require '
       'your confirmation before resolution.',
   '进入主持裁定': 'Open host adjudication',
+  '按行动者判定': 'Adjudicate by actor',
+  r'${entry.value.length} 项行动': r'${entry.value.length} actions',
+  '涉及冲突': 'Conflicts involved',
+  '有待处理问题': 'Issues need attention',
   '建立场景并选择参与者': 'Create a scene and choose its participants',
   '建立一个新的宏观回合': 'Create a new strategic turn',
   '请先配置 AI 席位，或自己补充行动': 'Configure AI seats first, or add actions yourself',
@@ -193,9 +454,28 @@ final Map<String, String> _englishTranslations = {
       r'Awaiting batch adjudication · ${_visibilityLabel(action.visibility)}',
   '请点击上方“③ 审阅并裁定”统一处理':
       'Use “③ Review and adjudicate” above to process them together',
+  '请点击上方“③ 裁定 / AI 生成判词”统一处理':
+      'Use “③ Adjudicate / AI verdicts” above to process them together',
   '裁定队首': 'Adjudicate next',
   '等待前序行动': 'Waiting for the previous action',
   '宏观回合结算': 'Strategic turn resolved',
+  '沉浸式查看本轮判词': 'Read this turn’s verdicts',
+  '沉浸式判词阅读': 'Immersive verdict reader',
+  r'$verdictCount/${actions.length} 项已有判词':
+      r'$verdictCount/${actions.length} verdicts available',
+  '本轮没有可阅读的行动。': 'No actions are available for this turn.',
+  '原行动': 'Original action',
+  '裁定通过': 'Approved',
+  '裁定驳回': 'Rejected',
+  '未保存原行动正文。': 'The original action text was not saved.',
+  '本项行动在结算时没有生成或填写详细判词。公开结算词不能代替主持判词。':
+      'No detailed verdict was generated or entered for this action. '
+      'The public resolution does not replace a host verdict.',
+  '本轮未生成详细主持判词，只保存了公开结算结果。':
+      'No detailed host verdicts were generated; only the public resolution was saved.',
+  r'本轮已保存 $verdictCount/$actionCount 项详细判词，请点击“沉浸式查看本轮判词”阅读。':
+      r'$verdictCount/$actionCount detailed verdicts were saved. '
+      'Open the immersive verdict reader to read them.',
   '人物场景结束': 'Character scene ended',
   '长期记忆已整理': 'Long-term memory organized',
   '角色控制配置已更新': 'Seat control updated',
@@ -261,6 +541,27 @@ final Map<String, String> _englishTranslations = {
       'formal proposal and only take effect after the other side responds.',
   '新建群聊': 'New group chat',
   '让 AI 闲聊': 'Let AI chat',
+  'AI 闲聊仍在后台生成，离开本页后返回也会继续显示状态。':
+      'AI chat is still generating in the background. Its status will remain '
+      'visible if you leave and return.',
+  'AI 正在组织回应': 'AI participants are preparing replies',
+  r'${replyOperations.length} 组 AI 正在回应':
+      r'${replyOperations.length} AI reply chains are running',
+  '停止回应': 'Stop replies',
+  r'$actorName 正在阅读对话': r'$actorName is reading the conversation',
+  '这个频道里没有可回应的 AI 成员。':
+      'There are no AI-controlled members available to reply in this channel.',
+  'AI 成员本次没有成功生成回应，请检查其模型配置。':
+      'The AI members could not generate a reply. Check their model settings.',
+  '没有可用的 AI 参演者，或本次没有人想发言。':
+      'No AI participants are available, or nobody chose to speak this time.',
+  r'$invitedActors 位参演者参与，$messageCount 条消息会按对话顺序错开出现。':
+      r'$invitedActors participants joined. $messageCount messages will appear '
+      'in conversational order.',
+  r'$invitedActors 位参演者参与，$messageCount 条消息会按对话顺序错开出现。其中有人根据当前局势新建了 $channelCount 个私聊或群聊。':
+      r'$invitedActors participants joined. $messageCount messages will appear '
+      r'in conversational order. Participants also created $channelCount '
+      'private or group chats in response to the current situation.',
   '发起正式协商': 'Start formal negotiation',
   '群聊名称': 'Group name',
   '公开频道': 'Public channel',
@@ -270,6 +571,8 @@ final Map<String, String> _englishTranslations = {
   '尚无正式协商。交易和谈判不会被默认判定成功。':
       'No formal negotiations yet. Trades and negotiations are never assumed '
       'to succeed.',
+  r'${thread.length} 轮往来': r'${thread.length} rounds',
+  '等待你的决定': 'Waiting for your decision',
   '交易': 'Trade',
   '结盟': 'Alliance',
   '谈判': 'Negotiation',
@@ -435,6 +738,55 @@ final Map<String, String> _englishTranslations = {
   r'状态对比 · ${entity.name}': r'State comparison · ${entity.name}',
   r'自动 ${currentAutoRun.completedSteps}/${currentAutoRun.maxSteps}':
       r'Auto ${currentAutoRun.completedSteps}/${currentAutoRun.maxSteps}',
+  r'第 $currentStage/$totalStages 阶段 · $stageLabel':
+      r'Stage $currentStage/$totalStages · $stageLabel',
+  r'$phaseLabel。长文本首个数据块可能需要等待一段时间。':
+      r'$phaseLabel. Long responses can take a while before the first chunk arrives.',
+  r'已接收 $outputCharacters 字符': r'Received $outputCharacters characters',
+  r'规划 $reasoningCharacters 字符': r'Planning $reasoningCharacters characters',
+  r'输出约 $outputTokens Token': r'About $outputTokens output tokens',
+  r'已选择 ${selectedIds.length} 个实体': r'${selectedIds.length} entities selected',
+  r'应用到 ${selectedIds.length} 个实体': r'Apply to ${selectedIds.length} entities',
+  r'已为 $count 个实体配置 ${result.model}':
+      r'Configured ${result.model} for $count entities',
+  r'启用已配模型（${configuredPausedActors.length}）':
+      r'Activate configured models (${configuredPausedActors.length})',
+  r'已启用 $count 个 AI 辅助席位': r'Activated $count AI-assist seats',
+  '接管一个参演者': 'Take over a participant',
+  '接管后，你只负责所选身份。AI 主持会接替你原来的工作：宣布每名参演者本轮可提交多少项行动、收齐其他人的行动、统一生成判词并推进回合。':
+      'After taking over, you only play the selected participant. The AI host takes over your former duties: announcing the action quota, collecting everyone’s actions, producing rulings, and advancing the round.',
+  '你和其他 AI 仍然只能看到各自应当知道的信息；秘密行动不会因为启用 AI 主持而向其他参演者公开。':
+      'You and the other AIs still see only what each participant should know. Enabling the AI host does not reveal secret actions to other participants.',
+  '你要扮演谁': 'Who do you want to play?',
+  '还没有可用的模型配置。请先在“模型与成本”中添加并选择默认模型。':
+      'No usable model configuration is available. Add one under Models & Cost and choose its default model first.',
+  '去配置': 'Configure',
+  '接替主持工作的模型': 'Model taking over host duties',
+  '这里只显示你已经添加并选好默认模型的 API 配置。':
+      'Only API configurations you added and assigned a default model are shown.',
+  '每名参演者每回合行动数': 'Actions per participant each round',
+  'AI 主持会先宣布这个数量，收齐后才开始裁定。':
+      'The AI host announces this quota and waits for everyone before ruling.',
+  r'$count 项行动': r'$count actions',
+  '结算后自动开始下一回合': 'Start the next round after resolution',
+  '关闭后，AI 主持完成裁定便停下，等待你决定是否继续。':
+      'When off, the AI host stops after the ruling and waits for you to continue.',
+  '确认接管': 'Confirm takeover',
+  'AI 主持已接管': 'AI host is in control',
+  '所选主持模型暂时不可用': 'The selected host model is unavailable',
+  r'本轮每名参演者可提交 $actionsPerSeat 项行动。所有人交齐后，AI 主持会自动生成判词并结算。':
+      r'Each participant may submit $actionsPerSeat actions this round. Once everyone is ready, the AI host automatically produces rulings and resolves the round.',
+  r'$completed/$total · $labels': r'$completed/$total · $labels',
+  '重试 AI 主持': 'Retry AI host',
+  '其他参演者行动中': 'Other participants are acting',
+  '正在裁定': 'Ruling',
+  '本轮已结算': 'Round resolved',
+  '已暂停': 'Paused',
+  '需要处理': 'Needs attention',
+  '正在启动': 'Starting',
+  '你的行动已经交齐。AI 主持会在所有参演者提交后自动裁定并推进回合。':
+      'Your actions are complete. The AI host will rule and advance the round once every participant has submitted.',
+  '本轮行动已交齐': 'Round actions complete',
 };
 
 final List<_TranslationPattern> _translationPatterns = _englishTranslations

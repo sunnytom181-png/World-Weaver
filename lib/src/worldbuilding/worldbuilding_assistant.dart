@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:uuid/uuid.dart';
 
 import '../data/app_database.dart';
@@ -7,6 +9,7 @@ import '../models/credential_store.dart';
 import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
 import '../simulation/model_call_budget.dart';
+import '../factions/faction_schema.dart';
 import 'faction_assistant.dart';
 
 enum WorldbuildingFocus {
@@ -343,6 +346,7 @@ class WorldbuildingProposal {
     this.relations = const [],
     this.factions = const [],
     this.grounding = WorldbuildingGrounding.empty,
+    this.qualityWarnings = const [],
   });
 
   final String summary;
@@ -354,6 +358,7 @@ class WorldbuildingProposal {
   final List<SuggestedRelation> relations;
   final List<SuggestedFactionDraft> factions;
   final WorldbuildingGrounding grounding;
+  final List<String> qualityWarnings;
 
   Map<String, Object?> toJson() => {
     'summary': summary,
@@ -375,6 +380,7 @@ class WorldbuildingProposal {
         .map((faction) => faction.toJson())
         .toList(growable: false),
     'grounding': grounding.toJson(),
+    'qualityWarnings': qualityWarnings,
   };
 
   factory WorldbuildingProposal.fromJson(Map<String, Object?> json) {
@@ -412,6 +418,9 @@ class WorldbuildingProposal {
               rawGrounding.map((key, value) => MapEntry(key.toString(), value)),
             )
           : WorldbuildingGrounding.empty,
+      qualityWarnings: (json['qualityWarnings'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
     );
   }
 }
@@ -651,6 +660,7 @@ class WorldbuildingAssistant {
     bool includeFactions = true,
     String? contextDocumentId,
     AgentTurnCancellation? cancellation,
+    void Function(ModelGenerationProgress progress)? onProgress,
   }) async {
     cancellation?.throwIfCancelled();
     final project = await database.findProject(projectId);
@@ -688,11 +698,44 @@ class WorldbuildingAssistant {
     final entityTypes = (await database.loadEntityTypes(
       projectId,
     )).map(entityTypeFromRecord).toList(growable: false);
-    final currentEntities = entityRecords
+    final factionTypeIds = entityTypes
+        .where((type) => type.name == factionTypeName)
+        .map((type) => type.id)
+        .toSet();
+    final allEntities = entityRecords
+        .map(entityFromRecord)
+        .toList(growable: false);
+    final existingFactions = allEntities
+        .where((entity) => factionTypeIds.contains(entity.typeId))
+        .toList(growable: false);
+    final regularEntities = allEntities
+        .where((entity) => !factionTypeIds.contains(entity.typeId))
+        .toList(growable: false);
+    final currentEntities = regularEntities
         .map(
           (entity) =>
               '- ${entity.name}${entity.summary.isEmpty ? '' : '：${entity.summary}'}',
         )
+        .join('\n');
+    final existingFactionNames = {
+      for (final faction in existingFactions) faction.id: faction.name,
+    };
+    final existingFactionContext = existingFactions
+        .map((faction) {
+          final parentId = factionParentIdFromValues(faction.values);
+          final members = regularEntities
+              .where(
+                (entity) =>
+                    factionIdsFromValues(entity.values).contains(faction.id),
+              )
+              .map((entity) => entity.name)
+              .join('、');
+          return '- key=${_existingFactionKey(faction.id)}；'
+              '名称=${faction.name}；'
+              '上级=${existingFactionNames[parentId] ?? '无'}；'
+              '现有成员=${members.isEmpty ? '暂无' : members}；'
+              '简介=${faction.summary}';
+        })
         .join('\n');
     final availableEntitySchemas = entityTypes
         .map(
@@ -717,13 +760,29 @@ class WorldbuildingAssistant {
               '可以建议少量支撑背景的政权或角色，并在 relations 中给出有叙事作用的有向关系。'
               '关系端点必须精确使用当前已有实体或本次 entities 中的名称；避免重复现有同类关系。'
         : '用户选择不让 AI 规划关系图；relations 必须返回空数组。';
-    final factionInstruction = includeFactions
-        ? '用户要求规划阵营与派系。'
-              '当 focus 为综合规划、政权与势力或关系与阵营时，factions 同时规划顶层大阵营'
-              '和下级派系；顶层 parentKey 返回空字符串，下级派系用 parentKey 引用本次唯一 key。'
-              'memberNames 只能精确引用已有实体、本次 entities，或补充构想明确列出的候选实体名称。'
-              '其他 focus 的 factions 返回空数组。'
-        : '用户本阶段不要求规划阵营；factions 必须返回空数组。';
+    final canCreateFactions =
+        includeFactions &&
+        (focus == WorldbuildingFocus.mixed ||
+            focus == WorldbuildingFocus.connections);
+    final canReuseExistingFactions =
+        includeFactions &&
+        (focus == WorldbuildingFocus.governments ||
+            focus == WorldbuildingFocus.characters) &&
+        existingFactions.isNotEmpty;
+    final factionInstruction = canCreateFactions
+        ? '本次允许规划阵营与派系，但必须先逐项检查“当前已有阵营树”。'
+              '只要已有阵营在理念、利益、组织关系、地缘或剧情定位上适合，就必须沿用它的'
+              'existing_ key 与精确原名，并通过 memberNames 补充成员；不得创建名称近似、'
+              '上下位概念重叠或成员范围基本相同的新条目。只有确认没有合适的已有阵营时才可新建。'
+              '不得创建与任何政权或角色同名的阵营。顶层 parentKey 返回空字符串，下级派系用'
+              'parentKey 引用本次返回的唯一 key。memberNames 只能精确引用已有实体、本次 entities，'
+              '或补充构想明确列出的候选实体名称。'
+        : canReuseExistingFactions
+        ? '本次只生成${focus == WorldbuildingFocus.governments ? '政权' : '角色'}，绝对不得新建任何阵营或派系。'
+              '可以判断新实体是否适合“当前已有阵营树”：适合时，factions 只返回对应已有条目，'
+              '必须沿用其 existing_ key、精确原名，并把新实体精确名称加入 memberNames；'
+              '不适合时 factions 返回空数组。不得改写已有阵营简介，不得自行造一个新归属。'
+        : '本阶段不允许规划或创建阵营；factions 必须返回空数组。';
     final projectSettings = decodeJsonMap(project.settingsJson);
     final preferences = WorldPreferences.fromSettings(projectSettings);
     final immersive =
@@ -741,17 +800,10 @@ class WorldbuildingAssistant {
               '状态：${focusDocument.status}\n'
               '正文：\n${focusDocument.body}';
     final profileInstruction = immersive
-        ? projectSettings['contentLanguage'] == 'en'
-              ? 'This world uses immersive dossiers. A primary playable entity should total '
-                    'roughly 3,500–5,500 English words across summary, identity, lists, and details; '
-                    'a secondary entity should total 1,200–2,000 words. Background documents should '
-                    'be 1,300–2,600 words each. Use details to fill every relevant built-in schema key.'
-              : '当前世界使用沉浸资料。主要参演实体的 summary、identity、各列表与 details 合计'
-                    '必须达到 5000–8000 个中文字符；次要实体达到 1800–3000 字。'
-                    '其中总览写 800–1200 字，每个核心 details 分区写 400–800 字。'
-                    '世界背景每篇写 2000–4000 字；若本次专门生成背景，应以多篇文档组成'
-                    ' 8000–15000 字的完整设定。details 必须按下方内置模板的 key 逐项填写，'
-                    '不得只写几句标签式概括。大阵营写 2000–3500 字，下级派系写 1000–2000 字。'
+        ? _immersiveOutputContract(
+            focus: focus,
+            english: projectSettings['contentLanguage'] == 'en',
+          )
         : projectSettings['contentLanguage'] == 'en'
         ? 'Keep dossiers compact but concrete. Use details for every field needed to run a turn.'
         : '当前世界使用简洁资料。仍需逐项填写与推演直接相关的模板字段，避免只写一句空泛简介。';
@@ -763,6 +815,10 @@ class WorldbuildingAssistant {
           '识别缺失信息和已有矛盾，输出可以逐项审核的草案。'
           '不要假设固定题材，不要把建议写成已经发生的正式事实。'
           '政权和角色必须彼此有可用于叙事或推演的差异，避免空泛套话。'
+          '这是增量补充，不是重建世界。通常 entities 只能返回尚不存在的新政权或新角色，'
+          '不得复制或重新创建“当前已有实体”中的同名对象；需要连接已有对象时，'
+          '直接在 relations 中精确引用其现有名称。只有用户在补充构想中明确要求丰富某个'
+          '现有对象时，才返回该对象的精确原名，并只扩写它的资料。'
           '政权和角色会使用应用内置实体类型，不要在 entityTypes 中重复建议“政权”或“角色”。'
           '世界名称、创建简介、当前重点文档和正式设定是必须遵守的基础锚点。'
           '除非用户在本次补充构想中明确提出修改，否则不得更换时代、题材、地理形态、'
@@ -793,6 +849,8 @@ class WorldbuildingAssistant {
               '${currentCanon.isEmpty ? '（目前为空）' : currentCanon}\n\n'
               '当前已有实体：\n'
               '${currentEntities.isEmpty ? '（目前为空）' : currentEntities}\n\n'
+              '当前已有阵营树（existing_ key 表示只能复用的现有条目）：\n'
+              '${existingFactionContext.isEmpty ? '（目前为空）' : existingFactionContext}\n\n'
               '可用内置实体模板（details.key 必须从这些 key 中选择）：\n'
               '${availableEntitySchemas.isEmpty ? '（暂无）' : availableEntitySchemas}\n\n'
               '当前已有关系：\n'
@@ -802,6 +860,7 @@ class WorldbuildingAssistant {
       responseSchema: responseSchema,
       temperature: 0.55,
       maxOutputTokens: immersive ? 14000 : 5200,
+      onProgress: onProgress,
     );
 
     Object? lastError;
@@ -814,12 +873,13 @@ class WorldbuildingAssistant {
               model: request.model,
               systemPrompt:
                   '${request.systemPrompt}\n'
-                  '上一次输出不符合 JSON 结构、基础锚点或本世界的资料字数要求。'
-                  '务必只输出一个有效 JSON 对象，并把不足的正文扩写到指定长度。',
+                  '上一次输出不符合 JSON 结构或基础锚点要求。'
+                  '务必只输出一个有效 JSON 对象，并准确保留世界名称、创建简介与当前文档锚点。',
               messages: request.messages,
               responseSchema: responseSchema,
               temperature: 0.4,
               maxOutputTokens: request.maxOutputTokens,
+              onProgress: onProgress,
             );
       try {
         cancellation?.register(
@@ -828,19 +888,49 @@ class WorldbuildingAssistant {
         );
         final result = await runtime.adapter.generateStructured(attemptRequest);
         cancellation?.throwIfCancelled();
-        final proposal = WorldbuildingProposal.fromJson(result.value);
+        final proposal = _constrainFactionDrafts(
+          proposal: WorldbuildingProposal.fromJson(result.value),
+          focus: focus,
+          includeFactions: includeFactions,
+          existingFactions: existingFactions,
+          regularEntities: regularEntities,
+        );
         _validateGrounding(
           proposal: proposal,
           project: project,
           focusDocument: focusDocument,
         );
-        _validateNarrativeDepth(
+        final assessed = _withNarrativeWarnings(
           proposal: proposal,
           preferences: preferences,
           focus: focus,
           english: projectSettings['contentLanguage'] == 'en',
         );
-        return proposal;
+        if (!immersive || assessed.qualityWarnings.isEmpty) return assessed;
+        try {
+          return await _expandImmersiveProposal(
+            proposal: assessed,
+            adapter: runtime.adapter,
+            model: request.model,
+            originalSystemPrompt: request.systemPrompt,
+            focus: focus,
+            english: projectSettings['contentLanguage'] == 'en',
+            project: project,
+            focusDocument: focusDocument,
+            preferences: preferences,
+            includeFactions: includeFactions,
+            existingFactions: existingFactions,
+            regularEntities: regularEntities,
+            cancellation: cancellation,
+            onProgress: onProgress,
+            maxOutputTokens: request.maxOutputTokens,
+          );
+        } on AgentTurnCancelled {
+          rethrow;
+        } on Object {
+          // 扩写失败时保留第一版可审核草案，不让一次补写失败吞掉已有内容。
+          return assessed;
+        }
       } on AgentTurnCancelled {
         rethrow;
       } on Object catch (error) {
@@ -850,6 +940,368 @@ class WorldbuildingAssistant {
       }
     }
     throw FormatException('模型两次未返回有效世界观草案：$lastError');
+  }
+
+  static String _existingFactionKey(String id) =>
+      'existing_${id.replaceAll('-', '_')}';
+
+  WorldEntity? _matchingExistingFaction(
+    SuggestedFactionDraft draft,
+    List<WorldEntity> existingFactions,
+  ) {
+    final directKey = draft.key.trim();
+    final normalizedName = normalizedFactionName(draft.name);
+    return existingFactions
+            .where(
+              (faction) =>
+                  _existingFactionKey(faction.id) == directKey ||
+                  normalizedFactionName(faction.name) == normalizedName,
+            )
+            .firstOrNull ??
+        existingFactions
+            .where(
+              (faction) =>
+                  factionNamesLikelyEquivalent(faction.name, draft.name),
+            )
+            .firstOrNull;
+  }
+
+  WorldbuildingProposal _constrainFactionDrafts({
+    required WorldbuildingProposal proposal,
+    required WorldbuildingFocus focus,
+    required bool includeFactions,
+    required List<WorldEntity> existingFactions,
+    required List<WorldEntity> regularEntities,
+  }) {
+    final allowNew =
+        includeFactions &&
+        (focus == WorldbuildingFocus.mixed ||
+            focus == WorldbuildingFocus.connections);
+    final reuseOnly =
+        includeFactions &&
+        (focus == WorldbuildingFocus.governments ||
+            focus == WorldbuildingFocus.characters);
+    if ((!allowNew && !reuseOnly) || proposal.factions.isEmpty) {
+      return _replaceFactions(proposal, const []);
+    }
+
+    final entityNames = {
+      ...regularEntities.map((entity) => normalizedFactionName(entity.name)),
+      ...proposal.entities.map((entity) => normalizedFactionName(entity.name)),
+    };
+    final existingByKey = {
+      for (final faction in existingFactions)
+        _existingFactionKey(faction.id): faction,
+    };
+    final resolvedKeyByOriginal = <String, String>{};
+    final matchesByOriginal = <String, WorldEntity?>{};
+    final accepted = <SuggestedFactionDraft>[];
+    for (final draft in proposal.factions) {
+      final originalKey = draft.key.trim();
+      final name = draft.name.trim();
+      if (originalKey.isEmpty || name.isEmpty) continue;
+      final existing = _matchingExistingFaction(draft, existingFactions);
+      if (reuseOnly && existing == null) continue;
+      if (existing == null &&
+          entityNames.contains(normalizedFactionName(name))) {
+        continue;
+      }
+      resolvedKeyByOriginal[originalKey] = existing == null
+          ? originalKey
+          : _existingFactionKey(existing.id);
+      matchesByOriginal[originalKey] = existing;
+      accepted.add(draft);
+    }
+
+    final merged = <String, SuggestedFactionDraft>{};
+    void addOrMerge(SuggestedFactionDraft draft) {
+      final previous = merged[draft.key];
+      if (previous == null) {
+        merged[draft.key] = draft;
+        return;
+      }
+      merged[draft.key] = SuggestedFactionDraft(
+        key: previous.key,
+        name: previous.name,
+        summary: previous.summary,
+        parentKey: previous.parentKey ?? draft.parentKey,
+        memberNames: _uniqueStrings([
+          ...previous.memberNames,
+          ...draft.memberNames,
+        ]),
+      );
+    }
+
+    for (final draft in accepted) {
+      final originalKey = draft.key.trim();
+      final existing = matchesByOriginal[originalKey];
+      final rawParentKey = draft.parentKey?.trim();
+      final resolvedParentKey = existing != null || rawParentKey == null
+          ? null
+          : resolvedKeyByOriginal[rawParentKey] ??
+                (existingByKey.containsKey(rawParentKey) ? rawParentKey : null);
+      addOrMerge(
+        SuggestedFactionDraft(
+          key: resolvedKeyByOriginal[originalKey]!,
+          name: existing?.name ?? draft.name.trim(),
+          summary: existing?.summary ?? draft.summary.trim(),
+          parentKey: resolvedParentKey,
+          memberNames: _uniqueStrings(
+            draft.memberNames.where((name) => name.trim().isNotEmpty),
+          ),
+        ),
+      );
+      if (resolvedParentKey != null &&
+          existingByKey.containsKey(resolvedParentKey)) {
+        final parent = existingByKey[resolvedParentKey]!;
+        addOrMerge(
+          SuggestedFactionDraft(
+            key: resolvedParentKey,
+            name: parent.name,
+            summary: parent.summary,
+            parentKey: null,
+            memberNames: const [],
+          ),
+        );
+      }
+    }
+
+    var removedInvalidParent = true;
+    while (removedInvalidParent) {
+      removedInvalidParent = false;
+      final keys = merged.keys.toSet();
+      final invalidKeys = merged.entries
+          .where(
+            (entry) =>
+                entry.value.parentKey != null &&
+                !keys.contains(entry.value.parentKey),
+          )
+          .map((entry) => entry.key)
+          .toList(growable: false);
+      if (invalidKeys.isNotEmpty) {
+        removedInvalidParent = true;
+        for (final key in invalidKeys) {
+          merged.remove(key);
+        }
+      }
+    }
+    return _replaceFactions(proposal, merged.values.toList(growable: false));
+  }
+
+  WorldbuildingProposal _replaceFactions(
+    WorldbuildingProposal proposal,
+    List<SuggestedFactionDraft> factions,
+  ) {
+    return WorldbuildingProposal(
+      summary: proposal.summary,
+      questions: proposal.questions,
+      documents: proposal.documents,
+      entityTypes: proposal.entityTypes,
+      entities: proposal.entities,
+      relations: proposal.relations,
+      factions: factions,
+      conflicts: proposal.conflicts,
+      grounding: proposal.grounding,
+      qualityWarnings: proposal.qualityWarnings,
+    );
+  }
+
+  String _immersiveOutputContract({
+    required WorldbuildingFocus focus,
+    required bool english,
+  }) {
+    if (english) {
+      return switch (focus) {
+        WorldbuildingFocus.background =>
+          'IMMERSIVE OUTPUT CONTRACT: return exactly 3 background documents, each 1,300–1,700 '
+              'English words. Keep entities empty unless explicitly requested. Give each document '
+              'clear sections covering causes, institutions, daily consequences, active tensions, '
+              'and usable story hooks. Count words before returning JSON; do not submit a shorter draft.',
+        WorldbuildingFocus.governments || WorldbuildingFocus.characters =>
+          'IMMERSIVE OUTPUT CONTRACT: return exactly 2 entities. The first is the primary dossier '
+              'with 3,500–4,200 English words in total; the second has 1,200–1,600 words. Use summary '
+              '(500–700 words), identity, goals, strengths, conflicts, secrets, and 5–8 details '
+              'sections (300–500 words each) instead of short labels. Return at most one supporting '
+              'document. Count words before returning JSON and do not pad with repetition.',
+        WorldbuildingFocus.connections =>
+          'IMMERSIVE OUTPUT CONTRACT: return one top-level faction of 1,300–1,700 English words and '
+              'no more than two child factions of 650–900 words each. Explain ideology, interests, '
+              'internal divisions, methods, resources, and relations. Do not create new entities.',
+        WorldbuildingFocus.mixed =>
+          'IMMERSIVE OUTPUT CONTRACT: one background document of 1,300–1,700 English words and no '
+              'more than 2 entities. The first entity is the primary dossier with 3,500–4,200 words; '
+              'the optional second has 1,200–1,600 words. Do not create 3 or more shallow entities. '
+              'Use 5–8 substantial details sections and count words before returning JSON.',
+      };
+    }
+    return switch (focus) {
+      WorldbuildingFocus.background =>
+        '【沉浸模式硬性输出合同】documents 必须正好返回 3 篇背景文档，每篇正文 2600–3200 个中文字符，'
+            '合计不得少于 8000 字；除非用户明确要求，否则 entities 为空。每篇用明确小标题写清成因、制度、'
+            '普通人的生活后果、正在发酵的矛盾和可供推演的钩子。返回 JSON 前逐篇统计字符数；不足时先继续写，'
+            '禁止用重复句、同义改写或空泛列表凑字数。',
+      WorldbuildingFocus.governments || WorldbuildingFocus.characters =>
+        '【沉浸模式硬性输出合同】entities 正好返回 2 个。第一个是主要参演实体，summary、identity、'
+            '各列表和 details 正文合计 5000–6000 个中文字符；第二个为次要实体，合计 2000–2400 字。'
+            '主要实体的 summary 写 800–1200 字，另设 5–8 个 details 分区，每区 450–700 字；目标、优势、'
+            '矛盾和秘密必须写出原因、代价与可执行影响，不得只写标签。最多附带 1 篇 2000–2600 字的背景文档。'
+            '返回 JSON 前按实体逐一统计字符数，不足就继续写，禁止重复灌水。',
+      WorldbuildingFocus.connections =>
+        '【沉浸模式硬性输出合同】只返回 1 个 2200–2800 字的顶层大阵营，以及最多 2 个各 1100–1500 字的'
+            '下级派系。必须写清理念、利益、内部裂缝、手段、资源、公开关系与隐秘关系，不得新建实体。'
+            '返回 JSON 前逐项统计字符数，不足就继续写。',
+      WorldbuildingFocus.mixed =>
+        '【沉浸模式硬性输出合同】只返回 1 篇 2200–2800 字的背景文档，以及最多 2 个实体；禁止一次创建'
+            ' 3 个以上但每个只有几句话的浅资料。第一个实体为主要参演实体，完整资料 5000–6000 字；'
+            '可选的第二个实体为次要实体，完整资料 2000–2400 字。主要实体 summary 写 800–1200 字，'
+            '并设置 5–8 个各 450–700 字的 details 分区。返回 JSON 前分别统计文档和实体字符数；'
+            '任何一项不足时先继续扩写，禁止重复灌水。',
+    };
+  }
+
+  Future<WorldbuildingProposal> _expandImmersiveProposal({
+    required WorldbuildingProposal proposal,
+    required ModelProviderAdapter adapter,
+    required String model,
+    required String originalSystemPrompt,
+    required WorldbuildingFocus focus,
+    required bool english,
+    required ProjectRecord project,
+    required CanonDocumentRecord? focusDocument,
+    required WorldPreferences preferences,
+    required bool includeFactions,
+    required List<WorldEntity> existingFactions,
+    required List<WorldEntity> regularEntities,
+    required AgentTurnCancellation? cancellation,
+    required void Function(ModelGenerationProgress progress)? onProgress,
+    required int maxOutputTokens,
+  }) async {
+    final requestId = _uuid.v4();
+    final expansionRequest = ModelRequest(
+      requestId: requestId,
+      model: model,
+      systemPrompt:
+          '$originalSystemPrompt\n'
+          '${english ? 'The previous draft is structurally valid but too short. Rewrite the complete JSON object, preserving every grounding anchor and all useful facts. Expand the deficient sections to satisfy the contract. Never shorten a section that already meets its target.' : '上一版草案结构正确，但资料篇幅不足。请重写完整 JSON 对象，保留全部 grounding 锚点、名称和已有可用事实，只扩写不足部分。已达标的部分不得缩短。'}\n'
+          '${_immersiveOutputContract(focus: focus, english: english)}',
+      messages: [
+        ModelMessage(
+          role: ModelRole.user,
+          content:
+              '${english ? 'Measured deficits in the previous draft:' : '上一版草案的实测缺口：'}\n'
+              '${_immersiveDeficitReport(proposal, focus: focus, english: english)}\n\n'
+              '${english ? 'Previous valid draft JSON (return a complete replacement, not a patch):' : '上一版有效草案 JSON（必须返回完整替代稿，不要只返回补丁）：'}\n'
+              '${jsonEncode(proposal.toJson())}',
+        ),
+      ],
+      responseSchema: responseSchema,
+      temperature: 0.42,
+      maxOutputTokens: maxOutputTokens,
+      reasoningMode: ModelReasoningMode.disabled,
+      onProgress: onProgress,
+    );
+    cancellation?.throwIfCancelled();
+    cancellation?.register(requestId, () => adapter.cancel(requestId));
+    try {
+      final result = await adapter.generateStructured(expansionRequest);
+      cancellation?.throwIfCancelled();
+      final expanded = _constrainFactionDrafts(
+        proposal: WorldbuildingProposal.fromJson(result.value),
+        focus: focus,
+        includeFactions: includeFactions,
+        existingFactions: existingFactions,
+        regularEntities: regularEntities,
+      );
+      _validateGrounding(
+        proposal: expanded,
+        project: project,
+        focusDocument: focusDocument,
+      );
+      final assessed = _withNarrativeWarnings(
+        proposal: expanded,
+        preferences: preferences,
+        focus: focus,
+        english: english,
+      );
+      return _proposalNarrativeScore(assessed, english: english) >
+              _proposalNarrativeScore(proposal, english: english)
+          ? assessed
+          : proposal;
+    } finally {
+      cancellation?.unregister(requestId);
+    }
+  }
+
+  String _immersiveDeficitReport(
+    WorldbuildingProposal proposal, {
+    required WorldbuildingFocus focus,
+    required bool english,
+  }) {
+    final lines = <String>[
+      for (final document in proposal.documents)
+        '${english ? 'Document' : '文档'} “${document.title}”: '
+            '${_narrativeLength(document.body, english: english)} '
+            '${english ? 'words' : '字'}',
+      for (var index = 0; index < proposal.entities.length; index++)
+        '${index == 0 ? (english ? 'Primary entity' : '主要实体') : (english ? 'Secondary entity' : '次要实体')} '
+            '“${proposal.entities[index].name}”: '
+            '${_entityDossierLength(proposal.entities[index], english: english)} '
+            '${english ? 'words' : '字'}',
+      for (final faction in proposal.factions)
+        '${faction.parentKey == null ? (english ? 'Top-level faction' : '顶层阵营') : (english ? 'Child faction' : '下级派系')} '
+            '“${faction.name}”: ${_narrativeLength(faction.summary, english: english)} '
+            '${english ? 'words' : '字'}',
+    ];
+    if (lines.isEmpty) {
+      lines.add(
+        english
+            ? 'No substantive item was returned; create the items required by the contract.'
+            : '没有返回可用的正文项目；请按输出合同补齐。',
+      );
+    }
+    return lines.join('\n');
+  }
+
+  int _proposalNarrativeScore(
+    WorldbuildingProposal proposal, {
+    required bool english,
+  }) {
+    return proposal.documents.fold<int>(
+          0,
+          (sum, item) => sum + _narrativeLength(item.body, english: english),
+        ) +
+        proposal.entities.fold<int>(
+          0,
+          (sum, item) => sum + _entityDossierLength(item, english: english),
+        ) +
+        proposal.factions.fold<int>(
+          0,
+          (sum, item) => sum + _narrativeLength(item.summary, english: english),
+        );
+  }
+
+  int _entityDossierLength(SuggestedWorldEntity item, {required bool english}) {
+    return _narrativeLength(
+      [
+        item.summary,
+        item.identity,
+        item.affiliation,
+        ...item.goals,
+        ...item.strengths,
+        ...item.conflicts,
+        ...item.secrets,
+        ...item.details.map((detail) => detail.body),
+      ].join('\n'),
+      english: english,
+    );
+  }
+
+  int _narrativeLength(String value, {required bool english}) {
+    return english
+        ? RegExp(r"\b[\w'-]+\b").allMatches(value).length
+        : value.runes
+              .where((rune) => String.fromCharCode(rune).trim().isNotEmpty)
+              .length;
   }
 
   Future<WorldbuildingProposal> generateCompleteWorld({
@@ -865,8 +1317,17 @@ class WorldbuildingAssistant {
       String label,
     )?
     onStage,
+    void Function(int stage, int total, String label)? onStageStarted,
+    void Function(
+      int stage,
+      int total,
+      String label,
+      ModelGenerationProgress progress,
+    )?
+    onProgress,
   }) async {
     const total = 4;
+    onStageStarted?.call(1, total, '世界背景');
     final background = await generate(
       projectId: projectId,
       providerProfileId: providerProfileId,
@@ -876,6 +1337,7 @@ class WorldbuildingAssistant {
       includeFactions: false,
       contextDocumentId: contextDocumentId,
       cancellation: cancellation,
+      onProgress: (progress) => onProgress?.call(1, total, '世界背景', progress),
     );
     await onStage?.call(background, 1, total, '世界背景');
 
@@ -883,6 +1345,7 @@ class WorldbuildingAssistant {
         '$brief\n\n以下内容是同一轮尚未写入世界的背景草案，请据此继续，不要另起世界：\n'
         '${background.summary}\n'
         '${background.documents.map((item) => '《${item.title}》：${_excerpt(item.body, 800)}').join('\n')}';
+    onStageStarted?.call(2, total, '政权与势力');
     final governments = await generate(
       projectId: projectId,
       providerProfileId: providerProfileId,
@@ -892,6 +1355,7 @@ class WorldbuildingAssistant {
       includeFactions: false,
       contextDocumentId: contextDocumentId,
       cancellation: cancellation,
+      onProgress: (progress) => onProgress?.call(2, total, '政权与势力', progress),
     );
     await onStage?.call(
       _mergeProposals([background, governments]),
@@ -903,6 +1367,7 @@ class WorldbuildingAssistant {
     final governmentContext =
         '$backgroundContext\n\n以下政权也是同一轮候选资料，角色必须与它们处于同一个世界：\n'
         '${governments.entities.map((item) => '${item.name}：${_excerpt(item.summary, 900)}').join('\n')}';
+    onStageStarted?.call(3, total, '角色与人物');
     final characters = await generate(
       projectId: projectId,
       providerProfileId: providerProfileId,
@@ -912,6 +1377,7 @@ class WorldbuildingAssistant {
       includeFactions: false,
       contextDocumentId: contextDocumentId,
       cancellation: cancellation,
+      onProgress: (progress) => onProgress?.call(3, total, '角色与人物', progress),
     );
     await onStage?.call(
       _mergeProposals([background, governments, characters]),
@@ -925,6 +1391,7 @@ class WorldbuildingAssistant {
         '$brief\n\n以下实体是同一轮已经生成、尚未写入世界的候选实体。'
         '只能使用这些精确名称规划跨实体关系、顶层阵营和下级派系，不要创造新实体：\n'
         '${allCandidates.map((item) => '- ${item.name}（${item.kind.label}）：${_excerpt(item.summary, 360)}').join('\n')}';
+    onStageStarted?.call(4, total, '关系与阵营');
     final connections = await generate(
       projectId: projectId,
       providerProfileId: providerProfileId,
@@ -934,6 +1401,7 @@ class WorldbuildingAssistant {
       includeFactions: true,
       contextDocumentId: contextDocumentId,
       cancellation: cancellation,
+      onProgress: (progress) => onProgress?.call(4, total, '关系与阵营', progress),
     );
     final complete = _mergeProposals([
       background,
@@ -978,6 +1446,9 @@ class WorldbuildingAssistant {
         proposals.expand((proposal) => proposal.conflicts),
       ),
       grounding: proposals.first.grounding,
+      qualityWarnings: _uniqueStrings(
+        proposals.expand((proposal) => proposal.qualityWarnings),
+      ),
     );
   }
 
@@ -1004,18 +1475,17 @@ class WorldbuildingAssistant {
     return '${String.fromCharCodes(runes.take(length))}…';
   }
 
-  void _validateNarrativeDepth({
+  WorldbuildingProposal _withNarrativeWarnings({
     required WorldbuildingProposal proposal,
     required WorldPreferences preferences,
     required WorldbuildingFocus focus,
     required bool english,
   }) {
-    if (preferences.narrativeDensity != NarrativeDensity.immersive) return;
-    int length(String value) => english
-        ? RegExp(r"\b[\w'-]+\b").allMatches(value).length
-        : value.runes
-              .where((rune) => String.fromCharCode(rune).trim().isNotEmpty)
-              .length;
+    if (preferences.narrativeDensity != NarrativeDensity.immersive) {
+      return proposal;
+    }
+    final warnings = <String>[...proposal.qualityWarnings];
+    int length(String value) => _narrativeLength(value, english: english);
     final isBackground =
         focus == WorldbuildingFocus.background ||
         focus == WorldbuildingFocus.mixed;
@@ -1025,22 +1495,30 @@ class WorldbuildingAssistant {
         (sum, item) => sum + length(item.body),
       );
       final minimumPerDocument = english ? 1100 : 2000;
-      if (proposal.documents.isEmpty ||
-          proposal.documents.any(
-            (item) => length(item.body) < minimumPerDocument,
-          )) {
-        throw FormatException(
+      if (proposal.documents.isEmpty) {
+        warnings.add(
           english
-              ? 'Each immersive background document must contain at least 1,100 words.'
-              : '沉浸模式的每篇背景文档必须至少达到 2000 字。',
+              ? 'This draft did not include a background document. You can keep the usable sections and expand the background separately.'
+              : '本次草案没有生成背景文档。可以先保留可用部分，再单独扩写背景。',
         );
+      } else {
+        final shortDocuments = proposal.documents
+            .where((item) => length(item.body) < minimumPerDocument)
+            .length;
+        if (shortDocuments > 0) {
+          warnings.add(
+            english
+                ? '$shortDocuments background documents are shorter than the immersive target of $minimumPerDocument words. They remain available for review.'
+                : '有 $shortDocuments 篇背景文档短于沉浸目标的 $minimumPerDocument 字，草案仍已保留，可审核后继续扩写。',
+          );
+        }
       }
       final minimumTotal = english ? 4500 : 8000;
       if (focus == WorldbuildingFocus.background && total < minimumTotal) {
-        throw FormatException(
+        warnings.add(
           english
-              ? 'The complete background set must contain at least 4,500 words.'
-              : '沉浸模式的整套背景文档必须至少达到 8000 字。',
+              ? 'The background set contains about $total words, below the $minimumTotal-word immersive target. It remains available for review.'
+              : '整套背景约 $total 字，低于 $minimumTotal 字的沉浸目标；草案仍已保留。',
         );
       }
     }
@@ -1049,28 +1527,26 @@ class WorldbuildingAssistant {
         focus == WorldbuildingFocus.characters ||
         focus == WorldbuildingFocus.mixed;
     if (isEntityStage && proposal.entities.isNotEmpty) {
-      int dossierLength(SuggestedWorldEntity item) => length(
-        [
-          item.summary,
-          item.identity,
-          item.affiliation,
-          ...item.goals,
-          ...item.strengths,
-          ...item.conflicts,
-          ...item.secrets,
-          ...item.details.map((detail) => detail.body),
-        ].join('\n'),
-      );
-
-      final lengths = proposal.entities.map(dossierLength).toList();
+      final lengths = proposal.entities
+          .map((item) => _entityDossierLength(item, english: english))
+          .toList();
       final secondaryMinimum = english ? 1000 : 1800;
       final primaryMinimum = english ? 3000 : 5000;
-      if (lengths.any((value) => value < secondaryMinimum) ||
-          lengths.every((value) => value < primaryMinimum)) {
-        throw FormatException(
+      final shortEntities = lengths
+          .where((value) => value < secondaryMinimum)
+          .length;
+      if (shortEntities > 0) {
+        warnings.add(
           english
-              ? 'Immersive dossiers need at least 1,000 words each and one primary dossier of at least 3,000 words.'
-              : '沉浸模式的实体资料每个至少 1800 字，并且至少一个主要实体达到 5000 字。',
+              ? '$shortEntities entity dossiers are shorter than the $secondaryMinimum-word immersive target.'
+              : '有 $shortEntities 份实体资料短于 $secondaryMinimum 字的沉浸目标。',
+        );
+      }
+      if (lengths.every((value) => value < primaryMinimum)) {
+        warnings.add(
+          english
+              ? 'No primary dossier reached the $primaryMinimum-word immersive target.'
+              : '本次没有主要实体达到 $primaryMinimum 字的沉浸目标，可在审核后选择重点实体继续扩写。',
         );
       }
     }
@@ -1080,14 +1556,26 @@ class WorldbuildingAssistant {
             ? (english ? 1300 : 2000)
             : (english ? 650 : 1000);
         if (length(faction.summary) < minimum) {
-          throw FormatException(
+          warnings.add(
             english
-                ? 'Immersive faction dossiers are shorter than required.'
-                : '沉浸模式的阵营或下级派系资料短于规定字数。',
+                ? 'The faction “${faction.name}” is shorter than its immersive target.'
+                : '阵营“${faction.name}”短于沉浸目标，草案仍已保留。',
           );
         }
       }
     }
+    return WorldbuildingProposal(
+      summary: proposal.summary,
+      questions: proposal.questions,
+      documents: proposal.documents,
+      entityTypes: proposal.entityTypes,
+      entities: proposal.entities,
+      conflicts: proposal.conflicts,
+      relations: proposal.relations,
+      factions: proposal.factions,
+      grounding: proposal.grounding,
+      qualityWarnings: _uniqueStrings(warnings),
+    );
   }
 
   void _validateGrounding({
@@ -1139,6 +1627,7 @@ class WorldbuildingAssistant {
     required WorldbuildingProposal proposal,
     required Set<int> selectedDocuments,
     required Set<int> selectedEntityTypes,
+    WorldbuildingFocus? focus,
     Set<int> selectedEntities = const {},
     Set<int> selectedRelations = const {},
     Set<int> selectedFactions = const {},
@@ -1187,11 +1676,6 @@ class WorldbuildingAssistant {
       if (!proposedNames.add(normalized)) {
         throw const FormatException('政权或角色草案中存在重名实体');
       }
-      if (existingIdsByName.containsKey(normalized)) {
-        throw FormatException(
-          '实体“${proposal.entities[index].name}”已经存在；请取消该实体草案或修改名称后重试',
-        );
-      }
     }
     final availableNames = {...existingIdsByName.keys, ...proposedNames};
     for (final index in selectedRelations) {
@@ -1224,9 +1708,7 @@ class WorldbuildingAssistant {
           id: _uuid.v4(),
           projectId: projectId,
           title: document.title,
-          body:
-              '${document.body}\n\n'
-              '> AI 建议理由：${document.reason}',
+          body: document.body,
           status: CanonStatus.draft,
           sortOrder: sortOrder++,
         );
@@ -1283,6 +1765,37 @@ class WorldbuildingAssistant {
       final entityIdsByName = Map<String, String>.from(existingIdsByName);
       for (final index in selectedEntities.toList()..sort()) {
         final entity = proposal.entities[index];
+        final existingId = existingIdsByName[_normalizeEntityName(entity.name)];
+        if (existingId != null) {
+          final existingRecord = existingEntities
+              .where((record) => record.id == existingId)
+              .first;
+          final existing = entityFromRecord(existingRecord);
+          final generatedValues = _valuesFor(entity);
+          await database.commitEntityChange(
+            existing.copyWith(
+              summary:
+                  entity.summary.runes.length > existing.summary.runes.length
+                  ? entity.summary
+                  : existing.summary,
+              values: Map<String, Object?>.from(existing.values)
+                ..addAll(
+                  generatedValues.map(
+                    (key, value) => MapEntry(
+                      key,
+                      value is String && value.trim().isEmpty
+                          ? existing.values[key] ?? value
+                          : value,
+                    ),
+                  ),
+                ),
+              tags: {...existing.tags, ...entity.tags},
+            ),
+            eventType: 'entity.enriched',
+          );
+          entityIdsByName[_normalizeEntityName(entity.name)] = existingId;
+          continue;
+        }
         final entityId = _uuid.v4();
         await database.commitEntityChange(
           WorldEntity(
@@ -1290,9 +1803,7 @@ class WorldbuildingAssistant {
             projectId: projectId,
             typeId: typeIds[entity.kind]!,
             name: entity.name,
-            summary:
-                '${entity.summary}\n\n'
-                'AI 建议理由：${entity.reason}',
+            summary: entity.summary,
             values: _valuesFor(entity),
             tags: {...entity.tags, 'AI草稿'},
             seat: const AgentSeat(mode: ControllerMode.inactive),
@@ -1315,8 +1826,6 @@ class WorldbuildingAssistant {
             values: {
               if (relation.description.trim().isNotEmpty)
                 'description': relation.description.trim(),
-              if (relation.reason.trim().isNotEmpty)
-                'aiReason': relation.reason.trim(),
               'source': 'AI草稿审核',
             },
           ),
@@ -1346,6 +1855,9 @@ class WorldbuildingAssistant {
               ],
             ),
             selectedIndexes: selectedFactions,
+            allowCreate:
+                focus != WorldbuildingFocus.governments &&
+                focus != WorldbuildingFocus.characters,
           );
     return WorldbuildingApplySummary(
       documentCount: selectedDocuments.length,
