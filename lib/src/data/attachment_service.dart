@@ -104,7 +104,21 @@ class AttachmentService {
       if (attachment == null || attachment.projectId != projectId) {
         throw const AttachmentException('附件不存在或不属于当前世界');
       }
+      final bindings = await database.loadVisualAssetBindings(projectId);
+      final derivedAttachmentIds = bindings
+          .where((binding) => binding.sourceAttachmentId == attachmentId)
+          .map((binding) => binding.derivedAttachmentId)
+          .whereType<String>()
+          .where((id) => id != attachmentId)
+          .toSet();
+      await database.clearAttachmentFieldReferences(
+        projectId: projectId,
+        attachmentId: attachmentId,
+      );
       await database.deleteAttachment(attachmentId);
+      for (final derivedId in derivedAttachmentIds) {
+        await database.deleteAttachment(derivedId);
+      }
       await database.appendEvent(
         SimulationEvent(
           id: _uuid.v4(),

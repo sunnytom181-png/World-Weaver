@@ -188,11 +188,22 @@ class AttachmentLibraryDialog extends ConsumerWidget {
     WidgetRef ref,
     AttachmentRecord attachment,
   ) async {
+    final impact = await ref
+        .read(databaseProvider)
+        .inspectAttachmentReferences(
+          projectId: projectId,
+          attachmentId: attachment.id,
+        );
+    if (!context.mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const AppText('删除资源附件？'),
-        content: AppText('将从当前世界删除“${attachment.fileName}”。历史事件仅保留名称、大小和哈希审计。'),
+        content: AppText(
+          '将从当前世界删除“${attachment.fileName}”。'
+          '${impact.hasReferences ? '同时解除 ${impact.visualBindingCount} 个视觉槽位和 ${impact.entityFieldCount} 个图片字段引用。' : ''}'
+          '历史事件仅保留名称、大小和哈希审计。',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),

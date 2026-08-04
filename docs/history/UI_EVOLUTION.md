@@ -29,3 +29,9 @@
 - `ui-history/four-theme-v1`：四主题通过桌面、手机、明暗、中英文、文字放大、减少动态效果和完全断网矩阵后创建。
 
 每个节点至少保存源码包、Git bundle、校验文件和代表截图；主题引擎、默认主题及最终四主题节点额外保存 Windows 包与 Android APK。人工截图只能由用户自行操作或明确允许后补入，自动化过程不控制用户屏幕。
+
+## 2026-08-05 · 主题引擎 v1 引用清理补丁
+
+- 内容：删除图片前统计视觉槽位与自定义图片字段引用；确认删除后同步解除字段引用并清理透明衍生图。
+- 归档：`E:\CodexData\world-weaver\archives\2026-08-05-theme-engine-v1-postfix\`
+- 产物：当前源码 ZIP、完整 Git bundle、Windows x64 Release 便携包、Android arm64 Debug APK、离屏布局基线及 SHA-256 清单。

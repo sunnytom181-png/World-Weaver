@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
+import 'package:world_weaver/src/data/attachment_service.dart';
 import 'package:world_weaver/src/data/local_publish_service.dart';
 import 'package:world_weaver/src/data/reader_projection.dart';
 import 'package:world_weaver/src/domain/appearance.dart';
@@ -96,4 +98,96 @@ void main() {
       expect(html, contains('animation:none!important'));
     }
   });
+
+  test(
+    'deleting an image clears field and derived visual references',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(
+        name: '图片引用测试',
+        gameType: GameType.character,
+      );
+      await database.saveEntityType(
+        EntityTypeDefinition(
+          id: 'character',
+          projectId: projectId,
+          name: '人物',
+          icon: 'person',
+          fields: const [],
+        ),
+      );
+      const entityId = 'character-1';
+      await database.saveEntity(
+        WorldEntity(
+          id: entityId,
+          projectId: projectId,
+          typeId: 'character',
+          name: '测试人物',
+          summary: '',
+          values: const {},
+          tags: const {},
+          seat: const AgentSeat(mode: ControllerMode.inactive),
+        ),
+      );
+      final attachments = AttachmentService(database);
+      final sourceId = await attachments.add(
+        projectId: projectId,
+        fileName: 'portrait.bin',
+        mediaType: 'application/octet-stream',
+        bytes: const [1, 2, 3],
+        ownerKind: AttachmentOwnerKind.entity,
+        ownerId: entityId,
+      );
+      final derivedId = await attachments.add(
+        projectId: projectId,
+        fileName: 'portrait-derived.bin',
+        mediaType: 'application/octet-stream',
+        bytes: const [4, 5, 6],
+        ownerKind: AttachmentOwnerKind.entity,
+        ownerId: entityId,
+      );
+      await database.saveEntity(
+        WorldEntity(
+          id: entityId,
+          projectId: projectId,
+          typeId: 'character',
+          name: '测试人物',
+          summary: '',
+          values: {'customImage': sourceId},
+          tags: const {},
+          seat: const AgentSeat(mode: ControllerMode.inactive),
+        ),
+      );
+      await database.saveVisualAssetBinding(
+        VisualAssetBindingRecordsCompanion.insert(
+          id: 'binding-1',
+          projectId: projectId,
+          ownerKind: AttachmentOwnerKind.entity.name,
+          ownerId: const Value(entityId),
+          slot: VisualAssetSlot.portrait.name,
+          sourceAttachmentId: sourceId,
+          derivedAttachmentId: Value(derivedId),
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
+
+      final impact = await database.inspectAttachmentReferences(
+        projectId: projectId,
+        attachmentId: sourceId,
+      );
+      expect(impact.visualBindingCount, 1);
+      expect(impact.entityFieldCount, 1);
+
+      await attachments.remove(projectId: projectId, attachmentId: sourceId);
+      expect(await database.findAttachment(sourceId), isNull);
+      expect(await database.findAttachment(derivedId), isNull);
+      expect(await database.loadVisualAssetBindings(projectId), isEmpty);
+      final restored = (await database.findEntity(entityId))!;
+      expect(
+        decodeJsonMap(restored.valuesJson),
+        isNot(contains('customImage')),
+      );
+    },
+  );
 }

@@ -45,6 +45,18 @@ class EntityDeletionImpact {
   final int attachmentCount;
 }
 
+class AttachmentReferenceImpact {
+  const AttachmentReferenceImpact({
+    required this.visualBindingCount,
+    required this.entityFieldCount,
+  });
+
+  final int visualBindingCount;
+  final int entityFieldCount;
+
+  bool get hasReferences => visualBindingCount > 0 || entityFieldCount > 0;
+}
+
 class ProjectRecords extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -4867,6 +4879,53 @@ class AppDatabase extends _$AppDatabase {
           '${attachment.mediaType} ${attachment.ownerKind.name} '
           '${attachment.sha256}',
     );
+  }
+
+  Future<AttachmentReferenceImpact> inspectAttachmentReferences({
+    required String projectId,
+    required String attachmentId,
+  }) async {
+    final bindings =
+        await (select(visualAssetBindingRecords)..where(
+              (row) =>
+                  row.projectId.equals(projectId) &
+                  (row.sourceAttachmentId.equals(attachmentId) |
+                      row.derivedAttachmentId.equals(attachmentId)),
+            ))
+            .get();
+    final entities = await loadEntities(projectId);
+    var fieldCount = 0;
+    for (final entity in entities) {
+      fieldCount += decodeJsonMap(
+        entity.valuesJson,
+      ).values.where((value) => value == attachmentId).length;
+    }
+    return AttachmentReferenceImpact(
+      visualBindingCount: bindings.length,
+      entityFieldCount: fieldCount,
+    );
+  }
+
+  Future<void> clearAttachmentFieldReferences({
+    required String projectId,
+    required String attachmentId,
+  }) async {
+    final entities = await loadEntities(projectId);
+    for (final record in entities) {
+      final values = decodeJsonMap(record.valuesJson);
+      final removedKeys = values.entries
+          .where((entry) => entry.value == attachmentId)
+          .map((entry) => entry.key)
+          .toList(growable: false);
+      if (removedKeys.isEmpty) continue;
+      for (final key in removedKeys) {
+        values.remove(key);
+      }
+      await commitEntityChange(
+        _worldEntityFromRecord(record).copyWith(values: values),
+        eventType: 'entity.attachment_reference.cleaned',
+      );
+    }
   }
 
   Future<void> deleteAttachment(String attachmentId) async {
