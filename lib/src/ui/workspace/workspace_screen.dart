@@ -5,10 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/models.dart';
+import '../../domain/appearance.dart';
 import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
 import '../motion.dart';
+import '../app_theme.dart';
+import '../world_weaver_theme.dart';
 import '../project_transfer.dart';
+import '../themed_surfaces.dart';
 import '../workspace_guided_tour.dart';
 import 'creation_hub_page.dart';
 import 'control_page.dart';
@@ -245,6 +249,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final appearance = ref.watch(
+      effectiveProjectAppearanceProvider(widget.projectId),
+    );
     final project = ref.watch(projectProvider(widget.projectId));
     final projectRecord = project.value;
     final settings = projectRecord == null
@@ -417,95 +424,109 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     }
 
     final workspace = Scaffold(
-      body: SafeArea(
-        child: Row(
-          children: [
-            if (isWide) ...[
-              KeyedSubtree(
-                key: _navigationTourKey,
-                child: NavigationRail(
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: selectDestination,
-                  leading: Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 12),
-                    child: _AppMark(onPressed: () => context.go('/')),
+      body: WWThemedBackdrop(
+        child: SafeArea(
+          child: Row(
+            children: [
+              if (isWide) ...[
+                KeyedSubtree(
+                  key: _navigationTourKey,
+                  child: NavigationRail(
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: selectDestination,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 12),
+                      child: _AppMark(onPressed: () => context.go('/')),
+                    ),
+                    destinations: [
+                      for (final destination in destinations)
+                        NavigationRailDestination(
+                          icon: Tooltip(
+                            message: appText(context, destination.label),
+                            child: Icon(destination.icon),
+                          ),
+                          selectedIcon: Tooltip(
+                            message: appText(context, destination.label),
+                            child: Icon(destination.selectedIcon),
+                          ),
+                          label: AppText(destination.label),
+                        ),
+                    ],
                   ),
-                  destinations: [
-                    for (final destination in destinations)
-                      NavigationRailDestination(
-                        icon: Tooltip(
-                          message: appText(context, destination.label),
-                          child: Icon(destination.icon),
-                        ),
-                        selectedIcon: Tooltip(
-                          message: appText(context, destination.label),
-                          child: Icon(destination.selectedIcon),
-                        ),
-                        label: AppText(destination.label),
+                ),
+                VerticalDivider(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ],
+              Expanded(
+                child: Column(
+                  children: [
+                    const WWThemeEdge(),
+                    _WorkspaceLocationBar(
+                      projectName: project.when(
+                        data: (value) => value?.name ?? '世界工作台',
+                        loading: () => '正在打开世界…',
+                        error: (error, stackTrace) => '世界工作台',
                       ),
+                      sectionName: destinations[selectedIndex].sectionLabel,
+                      compact: width < 760 || textScale > 1.35,
+                      showSearch: width >= 1120 && textScale <= 1.25,
+                      activeOperationCount: activeOperations.length,
+                      workspaceMode: immersive ? null : workspaceMode,
+                      onBack: () => context.go('/'),
+                      onModeChanged: immersive ? null : _setWorkspaceMode,
+                      onSearch: () => _showCommandPalette(
+                        context,
+                        destinations,
+                        selectedIndex,
+                        selectDestination,
+                      ),
+                      onExport: immersive || projectRecord == null
+                          ? null
+                          : () => ProjectTransfer.exportProject(
+                              context,
+                              ref,
+                              projectRecord,
+                            ),
+                      onCancelOperations: activeOperations.isEmpty
+                          ? null
+                          : () {
+                              final count = ref
+                                  .read(modelRequestCoordinatorProvider)
+                                  .cancelAll();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: AppText('已请求取消 $count 个模型操作。'),
+                                ),
+                              );
+                            },
+                      onLeaveImmersive: !immersive || projectRecord == null
+                          ? null
+                          : () => ref
+                                .read(databaseProvider)
+                                .commitPerspectiveChange(
+                                  projectId: widget.projectId,
+                                  perspective: PerspectiveMode.creator,
+                                ),
+                    ),
+                    Divider(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    Expanded(
+                      child: _DestinationReveal(
+                        destination: destinations[selectedIndex].id,
+                        profile: appearance,
+                        child: IndexedStack(
+                          index: selectedIndex,
+                          children: pages,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              VerticalDivider(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
             ],
-            Expanded(
-              child: Column(
-                children: [
-                  _WorkspaceLocationBar(
-                    projectName: project.when(
-                      data: (value) => value?.name ?? '世界工作台',
-                      loading: () => '正在打开世界…',
-                      error: (error, stackTrace) => '世界工作台',
-                    ),
-                    sectionName: destinations[selectedIndex].sectionLabel,
-                    compact: width < 760 || textScale > 1.35,
-                    showSearch: width >= 1120 && textScale <= 1.25,
-                    activeOperationCount: activeOperations.length,
-                    workspaceMode: immersive ? null : workspaceMode,
-                    onBack: () => context.go('/'),
-                    onModeChanged: immersive ? null : _setWorkspaceMode,
-                    onSearch: () => _showCommandPalette(
-                      context,
-                      destinations,
-                      selectedIndex,
-                      selectDestination,
-                    ),
-                    onExport: immersive || projectRecord == null
-                        ? null
-                        : () => ProjectTransfer.exportProject(
-                            context,
-                            ref,
-                            projectRecord,
-                          ),
-                    onCancelOperations: activeOperations.isEmpty
-                        ? null
-                        : () {
-                            final count = ref
-                                .read(modelRequestCoordinatorProvider)
-                                .cancelAll();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: AppText('已请求取消 $count 个模型操作。')),
-                            );
-                          },
-                    onLeaveImmersive: !immersive || projectRecord == null
-                        ? null
-                        : () => ref
-                              .read(databaseProvider)
-                              .commitPerspectiveChange(
-                                projectId: widget.projectId,
-                                perspective: PerspectiveMode.creator,
-                              ),
-                  ),
-                  Divider(color: Theme.of(context).colorScheme.outlineVariant),
-                  Expanded(
-                    child: IndexedStack(index: selectedIndex, children: pages),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
       bottomNavigationBar: isWide
@@ -529,28 +550,53 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               ),
             ),
     );
-    if (!_tourActive || immersive) return workspace;
+    Widget themedChild = workspace;
     final steps = _activeTourSteps;
-    if (steps.isEmpty) return workspace;
-    return Stack(
-      children: [
-        workspace,
-        Positioned.fill(
-          child: WorkspaceGuidedTour(
-            step: steps[_tourStep],
-            stepIndex: _tourStep,
-            stepCount: steps.length,
-            onPrevious: _tourStep == 0
-                ? null
-                : () => _moveTourTo(_tourStep - 1),
-            onNext: _tourStep == steps.length - 1
-                ? _finishTour
-                : () => _moveTourTo(_tourStep + 1),
-            onExit: _exitTour,
+    if (_tourActive && !immersive && steps.isNotEmpty) {
+      themedChild = Stack(
+        children: [
+          workspace,
+          Positioned.fill(
+            child: WorkspaceGuidedTour(
+              step: steps[_tourStep],
+              stepIndex: _tourStep,
+              stepCount: steps.length,
+              onPrevious: _tourStep == 0
+                  ? null
+                  : () => _moveTourTo(_tourStep - 1),
+              onNext: _tourStep == steps.length - 1
+                  ? _finishTour
+                  : () => _moveTourTo(_tourStep + 1),
+              onExit: _exitTour,
+            ),
           ),
-        ),
-      ],
+        ],
+      );
+    }
+    final brightness = WorldWeaverThemeFactory.resolveBrightness(
+      appearance,
+      MediaQuery.platformBrightnessOf(context),
     );
+    return WorldWeaverThemeScope(
+      profile: appearance,
+      child: AnimatedTheme(
+        data: AppTheme.build(appearance, brightness),
+        duration: _themeTransitionDuration(appearance),
+        curve: AppMotion.easeOut,
+        child: themedChild,
+      ),
+    );
+  }
+
+  Duration _themeTransitionDuration(AppearanceProfile appearance) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion || appearance.motionLevel == MotionLevel.off) {
+      return Duration.zero;
+    }
+    return appearance.motionLevel == MotionLevel.showcase
+        ? AppMotion.deliberate
+        : AppMotion.standard;
   }
 
   Future<void> _showOnboarding() async {
@@ -697,6 +743,94 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             'simulationTab': _simulationIndex,
           },
         );
+  }
+}
+
+class _DestinationReveal extends StatefulWidget {
+  const _DestinationReveal({
+    required this.destination,
+    required this.profile,
+    required this.child,
+  });
+
+  final WorkspaceDestinationId destination;
+  final AppearanceProfile profile;
+  final Widget child;
+
+  @override
+  State<_DestinationReveal> createState() => _DestinationRevealState();
+}
+
+class _DestinationRevealState extends State<_DestinationReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(covariant _DestinationReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.destination != widget.destination) {
+      _play();
+    }
+  }
+
+  void _play() {
+    final disabled = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (disabled || widget.profile.motionLevel == MotionLevel.off) {
+      _controller.value = 1;
+      return;
+    }
+    _controller.duration = switch (widget.profile.motionLevel) {
+      MotionLevel.off => Duration.zero,
+      MotionLevel.subtle => const Duration(milliseconds: 140),
+      MotionLevel.standard => const Duration(milliseconds: 260),
+      MotionLevel.showcase => const Duration(milliseconds: 360),
+    };
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final value = CurvedAnimation(
+            parent: _controller,
+            curve: AppMotion.easeOut,
+          ).value;
+          final transformed = switch (widget.profile.themeId) {
+            WorldWeaverThemeId.atlasParchment => Transform.translate(
+              offset: Offset(0, (1 - value) * 9),
+              child: child,
+            ),
+            WorldWeaverThemeId.midnightChronicle => Transform.scale(
+              scale: 0.988 + value * 0.012,
+              alignment: Alignment.center,
+              child: child,
+            ),
+            WorldWeaverThemeId.kineticEditorial => Transform.translate(
+              offset: Offset((1 - value) * 22, 0),
+              child: child,
+            ),
+            WorldWeaverThemeId.illuminatedCodex => Transform.translate(
+              offset: Offset(0, (1 - value) * 6),
+              child: child,
+            ),
+          };
+          return Opacity(opacity: 0.72 + value * 0.28, child: transformed);
+        },
+      ),
+    );
   }
 }
 

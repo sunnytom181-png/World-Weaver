@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
+import '../../domain/appearance.dart';
 import '../../domain/models.dart';
 import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
 import '../motion.dart';
+import '../visual_asset_dialog.dart';
+import '../world_weaver_theme.dart';
 import 'workspace_destination.dart';
 import 'world_content.dart';
 
@@ -33,6 +36,16 @@ class WorldHomePage extends ConsumerWidget {
     final rules = ref.watch(rulesProvider(projectId)).value ?? const [];
     final attachments =
         ref.watch(attachmentsProvider(projectId)).value ?? const [];
+    final visualBindings =
+        ref
+            .watch(
+              visualAssetBindingsProvider((
+                projectId: projectId,
+                ownerId: null,
+              )),
+            )
+            .value ??
+        const [];
     final maps = ref.watch(worldMapsProvider(projectId)).value ?? const [];
     final manuscripts =
         ref.watch(manuscriptsProvider(projectId)).value ?? const [];
@@ -82,11 +95,42 @@ class WorldHomePage extends ConsumerWidget {
       manuscripts: manuscripts,
       currentBranchId: branchId,
     );
-    final colors = Theme.of(context).colorScheme;
+    final worldVisualBinding =
+        visualBindings
+            .where(
+              (binding) =>
+                  binding.ownerKind == AttachmentOwnerKind.project.name &&
+                  binding.ownerId == null &&
+                  {
+                    VisualAssetSlot.worldBackground.name,
+                    VisualAssetSlot.cover.name,
+                    VisualAssetSlot.loadingArtwork.name,
+                  }.contains(binding.slot),
+            )
+            .toList(growable: false)
+          ..sort((a, b) {
+            const priority = {
+              'worldBackground': 0,
+              'cover': 1,
+              'loadingArtwork': 2,
+            };
+            return (priority[a.slot] ?? 9).compareTo(priority[b.slot] ?? 9);
+          });
+    final worldVisual = worldVisualBinding.firstOrNull;
+    final worldVisualAttachment = worldVisual == null
+        ? null
+        : attachments
+              .where(
+                (attachment) =>
+                    attachment.id ==
+                    (worldVisual.derivedAttachmentId ??
+                        worldVisual.sourceAttachmentId),
+              )
+              .firstOrNull;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
 
     return ColoredBox(
-      color: colors.surface,
+      color: Colors.transparent,
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           MediaQuery.sizeOf(context).width < 600 ? 16 : 28,
@@ -107,6 +151,8 @@ class WorldHomePage extends ConsumerWidget {
                     branchName: currentBranch?.name ?? '主时间线',
                     latestEvent: events.lastOrNull,
                     worldReady: worldReady,
+                    visualBinding: worldVisual,
+                    visualAttachment: worldVisualAttachment,
                     onPrimary: () => onNavigate(
                       worldReady
                           ? WorkspaceDestinationId.simulate
@@ -255,6 +301,8 @@ class _WorldHero extends StatelessWidget {
     required this.branchName,
     required this.latestEvent,
     required this.worldReady,
+    required this.visualBinding,
+    required this.visualAttachment,
     required this.onPrimary,
   });
 
@@ -263,85 +311,245 @@ class _WorldHero extends StatelessWidget {
   final String branchName;
   final WorldEventRecord? latestEvent;
   final bool worldReady;
+  final VisualAssetBindingRecord? visualBinding;
+  final AttachmentRecord? visualAttachment;
   final VoidCallback onPrimary;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tokens = WorldWeaverThemeScope.tokensOf(context);
+    final radius = BorderRadius.circular(tokens.panelRadius);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(18),
+        color: tokens.panel,
+        border: Border.all(
+          color: tokens.hardEdges ? tokens.ink : tokens.border,
+          width: tokens.hardEdges ? 2 : 1,
+        ),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: colors.shadow.withValues(alpha: 0.05),
+            color: tokens.glow.withValues(
+              alpha: tokens.themeId == WorldWeaverThemeId.midnightChronicle
+                  ? 0.12
+                  : 0.05,
+            ),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 720;
-          final copy = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _MetaPill(icon: Icons.call_split, label: branchName),
-                  _MetaPill(
-                    icon: Icons.history,
-                    label: latestEvent == null
-                        ? '等待第一个事件'
-                        : '事件 #${latestEvent!.sequence}',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              AppText(name, style: Theme.of(context).textTheme.headlineLarge),
-              const SizedBox(height: 8),
-              AppText(
-                description.trim().isEmpty
-                    ? '这个世界正在等待第一段历史。先写下背景与行动者，再让它开始演化。'
-                    : description,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
-              ),
-            ],
-          );
-          final action = FilledButton.icon(
-            onPressed: onPrimary,
-            icon: Icon(
-              worldReady ? Icons.play_arrow : Icons.auto_stories_outlined,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _HeroThemePainter(tokens)),
             ),
-            label: AppText(worldReady ? '继续上次推演' : '继续完善世界'),
-          );
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [copy, const SizedBox(height: 20), action],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(child: copy),
-              const SizedBox(width: 24),
-              action,
-            ],
-          );
-        },
+            if (visualBinding != null && visualAttachment != null)
+              Positioned(
+                top: 0,
+                right: 0,
+                bottom: 0,
+                width: MediaQuery.sizeOf(context).width < 720
+                    ? double.infinity
+                    : 500,
+                child: Opacity(
+                  opacity: MediaQuery.sizeOf(context).width < 720 ? 0.18 : 0.58,
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (bounds) => LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: const [Colors.transparent, Colors.black],
+                      stops: const [0, 0.38],
+                    ).createShader(bounds),
+                    child: VisualAssetPreview(
+                      attachment: visualAttachment!,
+                      presentation: visualAssetPresentationFromBinding(
+                        visualBinding,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 720;
+                  final copy = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _MetaPill(icon: Icons.call_split, label: branchName),
+                          _MetaPill(
+                            icon: Icons.history,
+                            label: latestEvent == null
+                                ? '等待第一个事件'
+                                : '事件 #${latestEvent!.sequence}',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      AppText(
+                        name,
+                        style: Theme.of(context).textTheme.headlineLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      AppText(
+                        description.trim().isEmpty
+                            ? '这个世界正在等待第一段历史。先写下背景与行动者，再让它开始演化。'
+                            : description,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  );
+                  final action = FilledButton.icon(
+                    style: tokens.themeId == WorldWeaverThemeId.kineticEditorial
+                        ? FilledButton.styleFrom(
+                            backgroundColor: tokens.ink,
+                            foregroundColor: tokens.canvas,
+                          )
+                        : null,
+                    onPressed: onPrimary,
+                    icon: Icon(
+                      worldReady
+                          ? Icons.play_arrow
+                          : Icons.auto_stories_outlined,
+                    ),
+                    label: AppText(worldReady ? '继续上次推演' : '继续完善世界'),
+                  );
+                  if (compact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [copy, const SizedBox(height: 20), action],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: copy),
+                      const SizedBox(width: 24),
+                      action,
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _HeroThemePainter extends CustomPainter {
+  const _HeroThemePainter(this.tokens);
+
+  final WorldWeaverThemeTokens tokens;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    switch (tokens.themeId) {
+      case WorldWeaverThemeId.atlasParchment:
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = tokens.primary.withValues(alpha: 0.11);
+        final center = Offset(size.width * 0.84, size.height * 0.35);
+        for (var index = 0; index < 5; index++) {
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: center,
+              width: 110 + index * 44,
+              height: 64 + index * 30,
+            ),
+            paint,
+          );
+        }
+      case WorldWeaverThemeId.midnightChronicle:
+        canvas.drawRect(
+          Offset.zero & size,
+          Paint()
+            ..shader = LinearGradient(
+              colors: [
+                tokens.panel,
+                tokens.primary.withValues(alpha: 0.1),
+                tokens.panelStrong,
+              ],
+            ).createShader(Offset.zero & size),
+        );
+        canvas.drawLine(
+          Offset(size.width * 0.58, size.height - 2),
+          Offset(size.width, size.height - 2),
+          Paint()
+            ..strokeWidth = 2
+            ..color = tokens.accent.withValues(alpha: 0.8),
+        );
+      case WorldWeaverThemeId.kineticEditorial:
+        final path = Path()
+          ..moveTo(size.width * 0.68, 0)
+          ..lineTo(size.width, 0)
+          ..lineTo(size.width, size.height)
+          ..lineTo(size.width * 0.74, size.height)
+          ..lineTo(size.width * 0.7, size.height * 0.7)
+          ..lineTo(size.width * 0.76, size.height * 0.42)
+          ..close();
+        canvas.drawPath(path, Paint()..color = tokens.primary);
+        canvas.drawRect(
+          Rect.fromLTWH(size.width - 12, 0, 12, size.height * 0.36),
+          Paint()..color = tokens.danger,
+        );
+      case WorldWeaverThemeId.illuminatedCodex:
+        final frame = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = tokens.accent.withValues(alpha: 0.7);
+        canvas.drawRect(
+          Rect.fromLTWH(8, 8, size.width - 16, size.height - 16),
+          frame,
+        );
+        canvas.drawLine(
+          Offset(size.width * 0.52, 0),
+          Offset(size.width * 0.52, size.height),
+          Paint()
+            ..strokeWidth = 18
+            ..shader =
+                LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    tokens.ink.withValues(alpha: 0.035),
+                    Colors.transparent,
+                  ],
+                ).createShader(
+                  Rect.fromLTWH(
+                    size.width * 0.49,
+                    0,
+                    size.width * 0.06,
+                    size.height,
+                  ),
+                ),
+        );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeroThemePainter oldDelegate) =>
+      oldDelegate.tokens.themeId != tokens.themeId ||
+      oldDelegate.tokens.panel != tokens.panel ||
+      oldDelegate.tokens.primary != tokens.primary ||
+      oldDelegate.tokens.accent != tokens.accent ||
+      oldDelegate.tokens.danger != tokens.danger;
 }
 
 class _SectionHeading extends StatelessWidget {
@@ -493,6 +701,7 @@ class _QuickCreateGrid extends StatelessWidget {
       (Icons.map_outlined, '互动地图', '$maps 张地图', 3),
       (Icons.edit_note_outlined, '写作空间', '$manuscripts 部作品', 4),
       (Icons.hub_outlined, '活世界图谱', '关系、认知与因果', 5),
+      (Icons.dashboard_customize_outlined, '世界画布', '自由编排构思与引用', 6),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {

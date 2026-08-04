@@ -13,12 +13,16 @@ void main() {
       final projectId = await database.createProject(name: '快照迁移源');
       final current = await database.exportProjectSnapshot(projectId);
 
-      for (final version in [1, 2, 3, 4, 5, 6]) {
+      for (final version in [1, 2, 3, 4, 5, 6, 7]) {
         final legacy = Map<String, Object?>.from(current)
           ..['snapshotVersion'] = version;
         if (version < 7) {
           legacy.remove('manuscripts');
           legacy.remove('manuscriptSections');
+        }
+        if (version < 8) {
+          legacy.remove('projectPresentation');
+          legacy.remove('visualAssetBindings');
         }
         if (version < 6) {
           legacy.remove('worldMaps');
@@ -39,9 +43,11 @@ void main() {
         expect(migrated['attachments'], isA<List<Object?>>());
         expect(migrated['worldMaps'], isA<List<Object?>>());
         expect(migrated['manuscripts'], isA<List<Object?>>());
+        expect(migrated['projectPresentation'], isA<Map<String, Object?>>());
+        expect(migrated['visualAssetBindings'], isA<List<Object?>>());
         expect(await database.importProjectSnapshot(legacy), isNotEmpty);
       }
-      expect(await database.watchProjects().first, hasLength(7));
+      expect(await database.watchProjects().first, hasLength(8));
     },
   );
 

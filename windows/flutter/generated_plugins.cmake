@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   disk_usage
   file_selector_windows
+  flutter_onnxruntime
   flutter_secure_storage_windows
   share_plus
   sqlite3_flutter_libs

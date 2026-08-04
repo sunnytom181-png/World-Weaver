@@ -36,6 +36,7 @@ enum FieldKind {
   list,
   resource,
   dateTime,
+  imageReference,
 }
 
 enum ControllerMode { aiAuto, aiAssist, human, inactive }

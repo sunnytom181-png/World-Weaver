@@ -1,6 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../domain/appearance.dart';
+import 'world_weaver_theme.dart';
+
 abstract final class AppTheme {
   static const ink = Color(0xFF182019);
   static const alabaster = Color(0xFFF7F5EF);
@@ -9,71 +12,72 @@ abstract final class AppTheme {
   static const mineralBlue = Color(0xFF536F7E);
   static const copper = Color(0xFFA45732);
 
-  static ThemeData light() {
-    const scheme = ColorScheme.light(
-      primary: pine,
-      onPrimary: Color(0xFFFFFFFF),
-      primaryContainer: Color(0xFFE6ECE3),
-      onPrimaryContainer: Color(0xFF16341E),
-      secondary: mineralBlue,
-      onSecondary: Color(0xFFFFFFFF),
-      secondaryContainer: Color(0xFFE8EEF0),
-      onSecondaryContainer: Color(0xFF263B45),
-      tertiary: copper,
-      onTertiary: Color(0xFFFFFFFF),
-      tertiaryContainer: Color(0xFFF7E9E0),
-      onTertiaryContainer: Color(0xFF6B321C),
-      error: Color(0xFFB3261E),
-      onError: Color(0xFFFFFFFF),
-      surface: alabaster,
-      onSurface: ink,
-      surfaceContainerLowest: paper,
-      surfaceContainerLow: Color(0xFFF5F3ED),
-      surfaceContainer: Color(0xFFEFEDE6),
-      surfaceContainerHigh: Color(0xFFE8E6DF),
-      surfaceContainerHighest: Color(0xFFE0DED7),
-      onSurfaceVariant: Color(0xFF5F665F),
-      outline: Color(0xFF8D948C),
-      outlineVariant: Color(0xFFD8D8D0),
-      shadow: Color(0xFF101611),
-      scrim: Color(0xFF101611),
+  static ThemeData light() =>
+      build(AppearanceProfile.defaults, Brightness.light);
+
+  static ThemeData dark() => build(AppearanceProfile.defaults, Brightness.dark);
+
+  static ThemeData build(AppearanceProfile profile, Brightness brightness) {
+    final tokens = WorldWeaverThemeFactory.tokens(profile, brightness);
+    final dark = brightness == Brightness.dark;
+    final scheme = ColorScheme(
+      brightness: brightness,
+      primary: tokens.primary,
+      onPrimary: _contrast(tokens.primary),
+      primaryContainer: Color.alphaBlend(
+        tokens.primary.withValues(alpha: dark ? 0.32 : 0.14),
+        tokens.panel,
+      ),
+      onPrimaryContainer: tokens.ink,
+      secondary: tokens.mapMarker,
+      onSecondary: _contrast(tokens.mapMarker),
+      secondaryContainer: Color.alphaBlend(
+        tokens.mapMarker.withValues(alpha: dark ? 0.28 : 0.13),
+        tokens.panel,
+      ),
+      onSecondaryContainer: tokens.ink,
+      tertiary: tokens.accent,
+      onTertiary: _contrast(tokens.accent),
+      tertiaryContainer: Color.alphaBlend(
+        tokens.accent.withValues(alpha: dark ? 0.3 : 0.16),
+        tokens.panel,
+      ),
+      onTertiaryContainer: tokens.ink,
+      error: tokens.danger,
+      onError: _contrast(tokens.danger),
+      errorContainer: Color.alphaBlend(
+        tokens.danger.withValues(alpha: dark ? 0.28 : 0.13),
+        tokens.panel,
+      ),
+      onErrorContainer: tokens.ink,
+      surface: tokens.canvas,
+      onSurface: tokens.ink,
+      surfaceContainerLowest: tokens.panel,
+      surfaceContainerLow: Color.lerp(tokens.panel, tokens.panelStrong, 0.2)!,
+      surfaceContainer: Color.lerp(tokens.panel, tokens.panelStrong, 0.42)!,
+      surfaceContainerHigh: Color.lerp(tokens.panel, tokens.panelStrong, 0.65)!,
+      surfaceContainerHighest: tokens.panelStrong,
+      onSurfaceVariant: tokens.mutedInk,
+      outline: tokens.border,
+      outlineVariant: tokens.border.withValues(alpha: 0.58),
+      shadow: Colors.black,
+      scrim: Colors.black,
+      inverseSurface: tokens.ink,
+      onInverseSurface: tokens.canvas,
+      inversePrimary: tokens.glow,
+      surfaceTint: Colors.transparent,
     );
-    return _base(scheme);
+    return _base(scheme, tokens, profile);
   }
 
-  static ThemeData dark() {
-    const scheme = ColorScheme.dark(
-      primary: Color(0xFFA8D5B0),
-      onPrimary: Color(0xFF11391D),
-      primaryContainer: Color(0xFF234D2E),
-      onPrimaryContainer: Color(0xFFD7F4DC),
-      secondary: Color(0xFFABC9D7),
-      onSecondary: Color(0xFF19343F),
-      secondaryContainer: Color(0xFF304B57),
-      onSecondaryContainer: Color(0xFFD4EAF3),
-      tertiary: Color(0xFFE4AE8E),
-      onTertiary: Color(0xFF4D2513),
-      tertiaryContainer: Color(0xFF6D3A23),
-      onTertiaryContainer: Color(0xFFFFDBCA),
-      error: Color(0xFFFFB4AB),
-      onError: Color(0xFF690005),
-      surface: Color(0xFF111713),
-      onSurface: Color(0xFFE7EBE6),
-      surfaceContainerLowest: Color(0xFF0C120E),
-      surfaceContainerLow: Color(0xFF161D18),
-      surfaceContainer: Color(0xFF1B231D),
-      surfaceContainerHigh: Color(0xFF232C25),
-      surfaceContainerHighest: Color(0xFF2D3730),
-      onSurfaceVariant: Color(0xFFBFC8C0),
-      outline: Color(0xFF899289),
-      outlineVariant: Color(0xFF3E4840),
-      shadow: Color(0xFF000000),
-      scrim: Color(0xFF000000),
-    );
-    return _base(scheme);
-  }
+  static Color _contrast(Color color) =>
+      color.computeLuminance() > 0.45 ? const Color(0xFF101210) : Colors.white;
 
-  static ThemeData _base(ColorScheme scheme) {
+  static ThemeData _base(
+    ColorScheme scheme,
+    WorldWeaverThemeTokens tokens,
+    AppearanceProfile profile,
+  ) {
     final isDark = scheme.brightness == Brightness.dark;
     const sansFallback = <String>[
       'Microsoft YaHei UI',
@@ -150,18 +154,58 @@ abstract final class AppTheme {
             letterSpacing: 0.15,
           ),
         ).apply(
+          fontFamily: switch (profile.typographyPreset) {
+            TypographyPreset.manuscript => 'KaiTi',
+            TypographyPreset.atlasSerif => 'SimSun',
+            TypographyPreset.themeDefault ||
+            TypographyPreset.editorialSans => 'Microsoft YaHei UI',
+          },
           fontFamilyFallback: sansFallback,
           bodyColor: scheme.onSurface,
           displayColor: scheme.onSurface,
         );
+    final serifDisplay = {
+      WorldWeaverThemeId.atlasParchment,
+      WorldWeaverThemeId.illuminatedCodex,
+    }.contains(profile.themeId);
+    final displayFamily = switch (profile.typographyPreset) {
+      TypographyPreset.themeDefault =>
+        serifDisplay ? 'SimSun' : 'Microsoft YaHei UI',
+      TypographyPreset.editorialSans => 'Microsoft YaHei UI',
+      TypographyPreset.atlasSerif => 'SimSun',
+      TypographyPreset.manuscript => 'KaiTi',
+    };
+    final displayFallback = switch (profile.typographyPreset) {
+      TypographyPreset.atlasSerif ||
+      TypographyPreset.manuscript => serifFallback,
+      TypographyPreset.themeDefault =>
+        serifDisplay ? serifFallback : sansFallback,
+      TypographyPreset.editorialSans => sansFallback,
+    };
+    final displayWeight = _offsetWeight(
+      profile.themeId == WorldWeaverThemeId.kineticEditorial
+          ? FontWeight.w900
+          : FontWeight.w700,
+      profile.fontWeightOffset,
+    );
     final textTheme = baseTextTheme.copyWith(
       displaySmall: baseTextTheme.displaySmall?.copyWith(
-        fontFamily: 'SimSun',
-        fontFamilyFallback: serifFallback,
+        fontFamily: displayFamily,
+        fontFamilyFallback: displayFallback,
+        fontSize: 38 * profile.titleScale,
+        fontWeight: displayWeight,
+        letterSpacing: profile.themeId == WorldWeaverThemeId.kineticEditorial
+            ? -1.5
+            : -0.9,
       ),
       headlineLarge: baseTextTheme.headlineLarge?.copyWith(
-        fontFamily: 'SimSun',
-        fontFamilyFallback: serifFallback,
+        fontFamily: displayFamily,
+        fontFamilyFallback: displayFallback,
+        fontSize: 30 * profile.titleScale,
+        fontWeight: displayWeight,
+      ),
+      headlineMedium: baseTextTheme.headlineMedium?.copyWith(
+        fontSize: 23 * profile.titleScale,
       ),
     );
 
@@ -170,10 +214,15 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: scheme.brightness,
       colorScheme: scheme,
+      extensions: [tokens],
       scaffoldBackgroundColor: scheme.surface,
       canvasColor: scheme.surface,
       textTheme: textTheme,
-      visualDensity: VisualDensity.standard,
+      visualDensity: switch (profile.informationDensity) {
+        InformationDensity.compact => VisualDensity.compact,
+        InformationDensity.standard => VisualDensity.standard,
+        InformationDensity.spacious => VisualDensity.comfortable,
+      },
       materialTapTargetSize: MaterialTapTargetSize.padded,
       splashFactory: InkSparkle.splashFactory,
       focusColor: scheme.primary.withValues(alpha: 0.12),
@@ -200,7 +249,7 @@ abstract final class AppTheme {
         color: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(tokens.panelRadius),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
@@ -217,19 +266,19 @@ abstract final class AppTheme {
         ),
         helperStyle: TextStyle(color: scheme.onSurfaceVariant),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(tokens.radius),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(tokens.radius),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(tokens.radius),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(tokens.radius),
           borderSide: BorderSide(color: scheme.error),
         ),
       ),
@@ -240,7 +289,9 @@ abstract final class AppTheme {
             EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           ),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radius),
+            ),
           ),
           textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
           animationDuration: const Duration(milliseconds: 140),
@@ -253,7 +304,9 @@ abstract final class AppTheme {
             EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           ),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radius),
+            ),
           ),
           side: WidgetStatePropertyAll(
             BorderSide(color: scheme.outlineVariant),
@@ -266,7 +319,9 @@ abstract final class AppTheme {
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radius),
+            ),
           ),
           textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
           animationDuration: const Duration(milliseconds: 140),
@@ -277,7 +332,9 @@ abstract final class AppTheme {
           minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
           iconSize: const WidgetStatePropertyAll(20),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radius),
+            ),
           ),
           animationDuration: const Duration(milliseconds: 140),
         ),
@@ -286,7 +343,9 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.primaryContainer,
         side: BorderSide(color: scheme.outlineVariant),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radius),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         labelStyle: textTheme.labelMedium,
       ),
@@ -294,7 +353,9 @@ abstract final class AppTheme {
         dense: true,
         minTileHeight: 48,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radius),
+        ),
         iconColor: scheme.onSurfaceVariant,
         selectedColor: scheme.onPrimaryContainer,
         selectedTileColor: scheme.primaryContainer,
@@ -353,7 +414,7 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerLowest,
         indicatorColor: scheme.primaryContainer,
         indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(tokens.radius),
         ),
         selectedIconTheme: IconThemeData(color: scheme.primary, size: 22),
         unselectedIconTheme: IconThemeData(
@@ -376,7 +437,7 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: scheme.primaryContainer,
         indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(tokens.radius),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
@@ -390,7 +451,9 @@ abstract final class AppTheme {
         elevation: 10,
         color: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.panelRadius),
+        ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -423,4 +486,14 @@ abstract final class AppTheme {
       ),
     );
   }
+}
+
+FontWeight _offsetWeight(FontWeight base, int offset) {
+  final target = (base.value + offset).clamp(100, 900);
+  return FontWeight.values.reduce(
+    (closest, candidate) =>
+        (candidate.value - target).abs() < (closest.value - target).abs()
+        ? candidate
+        : closest,
+  );
 }

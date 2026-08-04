@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
+import '../../domain/appearance.dart';
 import '../../domain/models.dart';
 import '../../factions/faction_schema.dart';
 import '../../models/provider_catalog.dart';
@@ -13,6 +14,8 @@ import '../../simulation/immersive_host_controller.dart';
 import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
 import '../model_provider_settings_dialog.dart';
+import '../appearance_workshop.dart';
+import '../visual_asset_dialog.dart';
 
 class ControlPage extends ConsumerWidget {
   const ControlPage({
@@ -68,6 +71,41 @@ class ControlPage extends ConsumerWidget {
         const SizedBox(height: 4),
         const AppText('在这里分配角色控制权、主持权和模型。'),
         const SizedBox(height: 18),
+        _SectionCard(
+          title: '外观与主题',
+          subtitle: '四套平级主题共用相同功能；可设为全局默认，也可仅覆盖当前世界。',
+          child: Column(
+            children: [
+              AppearanceWorkshopSummary(projectId: projectId),
+              const Divider(height: 28),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  child: Icon(Icons.landscape_outlined),
+                ),
+                title: const AppText('世界视觉资产'),
+                subtitle: const AppText('上传世界封面、工作台背景与加载画面；原图和处理均保存在本地。'),
+                trailing: FilledButton.tonalIcon(
+                  onPressed: () => showVisualAssetDialog(
+                    context,
+                    projectId: projectId,
+                    ownerKind: AttachmentOwnerKind.project,
+                    ownerId: null,
+                    ownerLabel: project.name,
+                    slots: const [
+                      VisualAssetSlot.cover,
+                      VisualAssetSlot.worldBackground,
+                      VisualAssetSlot.loadingArtwork,
+                    ],
+                  ),
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: const AppText('管理图片'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         _SectionCard(
           title: '帮助与学习',
           subtitle: '忘了某个页面怎么用，可以重新打开教程。',

@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
+import '../data/appearance_service.dart';
+import '../data/portrait_matting_service.dart';
+import '../data/visual_asset_service.dart';
+import '../domain/appearance.dart';
 import '../domain/models.dart';
 import '../models/credential_store.dart';
 import '../simulation/auto_run_controller.dart';
@@ -13,6 +19,62 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(database.close);
   return database;
 });
+
+final appearanceServiceProvider = Provider<AppearanceService>((ref) {
+  return AppearanceService(ref.watch(databaseProvider));
+});
+
+final visualAssetServiceProvider = Provider<VisualAssetService>((ref) {
+  return VisualAssetService(ref.watch(databaseProvider));
+});
+
+final portraitMattingServiceProvider = Provider<PortraitMattingService>((ref) {
+  final service = PortraitMattingService();
+  ref.onDispose(() => unawaited(service.dispose()));
+  return service;
+});
+
+final visualAssetBindingsProvider =
+    StreamProvider.family<
+      List<VisualAssetBindingRecord>,
+      ({String projectId, String? ownerId})
+    >((ref, target) {
+      return ref
+          .watch(databaseProvider)
+          .watchVisualAssetBindings(
+            projectId: target.projectId,
+            ownerId: target.ownerId,
+          );
+    });
+
+final globalAppearanceProvider = StreamProvider<AppearanceProfile>((ref) {
+  return ref.watch(appearanceServiceProvider).watchGlobalProfile();
+});
+
+final customAppearancePresetsProvider = StreamProvider<List<AppearanceProfile>>(
+  (ref) {
+    return ref.watch(appearanceServiceProvider).watchCustomPresets();
+  },
+);
+
+final projectAppearanceSelectionProvider =
+    StreamProvider.family<ProjectAppearanceSelection, String>((ref, projectId) {
+      return ref
+          .watch(appearanceServiceProvider)
+          .watchProjectSelection(projectId);
+    });
+
+final effectiveProjectAppearanceProvider =
+    Provider.family<AppearanceProfile, String>((ref, projectId) {
+      final global =
+          ref.watch(globalAppearanceProvider).value ??
+          AppearanceProfile.defaults;
+      final selection = ref
+          .watch(projectAppearanceSelectionProvider(projectId))
+          .value;
+      if (selection == null || selection.followsGlobal) return global;
+      return selection.profile;
+    });
 
 final credentialStoreProvider = Provider<CredentialStore>((ref) {
   return SecureCredentialStore();

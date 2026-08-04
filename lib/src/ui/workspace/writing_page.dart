@@ -496,6 +496,9 @@ class _WritingPageState extends ConsumerState<WritingPage>
     final path = await const LocalPublishService().exportHtml(
       projection: projection,
       attachments: attachments,
+      appearance: ref.read(
+        effectiveProjectAppearanceProvider(widget.projectId),
+      ),
     );
     if (path != null && mounted) {
       ScaffoldMessenger.of(

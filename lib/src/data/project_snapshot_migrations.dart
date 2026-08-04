@@ -14,7 +14,7 @@ class ProjectSnapshotMigration {
 
 abstract final class ProjectSnapshotMigrations {
   static const oldestSupportedVersion = 1;
-  static const currentVersion = 7;
+  static const currentVersion = 8;
 
   static const steps = <ProjectSnapshotMigration>[
     ProjectSnapshotMigration(
@@ -46,6 +46,11 @@ abstract final class ProjectSnapshotMigrations {
       fromVersion: 6,
       toVersion: 7,
       name: 'manuscripts-and-reader-projections',
+    ),
+    ProjectSnapshotMigration(
+      fromVersion: 7,
+      toVersion: 8,
+      name: 'appearance-profiles-and-visual-assets',
     ),
   ];
 
@@ -83,6 +88,10 @@ abstract final class ProjectSnapshotMigrations {
         copied.putIfAbsent('manuscripts', () => <Object?>[]);
         copied.putIfAbsent('manuscriptSections', () => <Object?>[]);
         version = 7;
+      } else if (version == 7) {
+        copied.putIfAbsent('projectPresentation', () => <String, Object?>{});
+        copied.putIfAbsent('visualAssetBindings', () => <Object?>[]);
+        version = 8;
       } else {
         throw const FormatException('项目快照缺少迁移路径');
       }

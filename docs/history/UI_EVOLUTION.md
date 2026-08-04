@@ -1,0 +1,31 @@
+# World Weaver 界面演进记录
+
+本文记录重要视觉节点及可恢复产物。所有历史包只包含源码、构建产物与公开测试素材；模型凭据、个人路径配置和未授权内容不进入归档。
+
+## 2026-08-04 · 四主题改造前
+
+- 分支：`archive/pre-four-theme-2026-08-04`
+- 提交：`0e65256`
+- 标签：`ui-history/pre-four-theme-2026-08-04`
+- 源码 ZIP SHA-256：`0ECC2B583353F190C8BC5465129C17E7BDC8A92D7B5C3AA22753F4778EA672F6`
+- Git bundle SHA-256：`9DED5A51CE258C4C3FE950055498437B984A7B6C4008F5BF1695EAAD6620E155`
+- 外部归档：`E:\CodexData\world-weaver\archives\2026-08-04-pre-four-theme\`
+- 状态：Windows 基线包已保存；Android 基线构建在限定时间内未完成并已终止；遵守用户要求，没有操控窗口补截屏。
+
+## 2026-08-05 · 主题引擎 v1
+
+- 分支：`feature/four-theme-system`
+- 标签：`ui-history/theme-engine-v1`
+- 主题：苍绿图志、暗夜编年、蓝电宣言、鎏金秘典；功能完全平级。
+- 默认：蓝电宣言。
+- 内容：全局/单世界主题、主题工坊、视觉资产、世界主视觉、统一人物/国家档案、MG 语义动效、本地 MODNet 抠图、图片字段、世界画布、家族图谱和主题化 HTML。
+- 数据：SQLite v13；`.worldsim` 快照 v8。
+- 视觉基线：`test/goldens/kinetic_world_home.png`。该文件用于离屏布局回归，Flutter 测试字体会以方块代替中文，不能作为字体效果验收图。
+- 验证：静态分析及定向测试通过；Windows Debug 与 Android arm64 Debug 构建成功。完整测试、Release 候选包和真机人工验收留到发布门禁。
+
+## 后续节点
+
+- `ui-history/kinetic-editorial-v1`：默认主题完成原生安装包视觉与性能验收后创建。
+- `ui-history/four-theme-v1`：四主题通过桌面、手机、明暗、中英文、文字放大、减少动态效果和完全断网矩阵后创建。
+
+每个节点至少保存源码包、Git bundle、校验文件和代表截图；主题引擎、默认主题及最终四主题节点额外保存 Windows 包与 Android APK。人工截图只能由用户自行操作或明确允许后补入，自动化过程不控制用户屏幕。

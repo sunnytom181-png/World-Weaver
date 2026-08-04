@@ -1,15 +1,18 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
 import '../../data/mappers.dart';
+import '../../domain/appearance.dart';
+import '../../domain/models.dart';
 import '../../localization/app_locale.dart';
 import '../../state/providers.dart';
 import '../entity_relation_graph.dart';
 
-enum LivingGraphMode { relations, knowledge, causality }
+enum LivingGraphMode { relations, knowledge, causality, family }
 
 class LivingGraphPage extends ConsumerStatefulWidget {
   const LivingGraphPage({super.key, required this.projectId});
@@ -30,6 +33,18 @@ class _LivingGraphPageState extends ConsumerState<LivingGraphPage> {
         ref.watch(entitiesProvider(widget.projectId)).value ?? const [];
     final relations =
         ref.watch(relationsProvider(widget.projectId)).value ?? const [];
+    final visualBindings =
+        ref
+            .watch(
+              visualAssetBindingsProvider((
+                projectId: widget.projectId,
+                ownerId: null,
+              )),
+            )
+            .value ??
+        const [];
+    final attachments =
+        ref.watch(attachmentsProvider(widget.projectId)).value ?? const [];
     final actions =
         ref.watch(projectActionsProvider(widget.projectId)).value ?? const [];
     final knowledge =
@@ -59,27 +74,36 @@ class _LivingGraphPageState extends ConsumerState<LivingGraphPage> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SegmentedButton<LivingGraphMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: LivingGraphMode.relations,
-                    icon: Icon(Icons.hub_outlined),
-                    label: AppText('关系'),
-                  ),
-                  ButtonSegment(
-                    value: LivingGraphMode.knowledge,
-                    icon: Icon(Icons.visibility_outlined),
-                    label: AppText('认知'),
-                  ),
-                  ButtonSegment(
-                    value: LivingGraphMode.causality,
-                    icon: Icon(Icons.account_tree_outlined),
-                    label: AppText('因果'),
-                  ),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (value) =>
-                    setState(() => _mode = value.first),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<LivingGraphMode>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: LivingGraphMode.relations,
+                      icon: Icon(Icons.hub_outlined),
+                      label: AppText('关系'),
+                    ),
+                    ButtonSegment(
+                      value: LivingGraphMode.knowledge,
+                      icon: Icon(Icons.visibility_outlined),
+                      label: AppText('认知'),
+                    ),
+                    ButtonSegment(
+                      value: LivingGraphMode.causality,
+                      icon: Icon(Icons.account_tree_outlined),
+                      label: AppText('因果'),
+                    ),
+                    ButtonSegment(
+                      value: LivingGraphMode.family,
+                      icon: Icon(Icons.family_restroom_outlined),
+                      label: AppText('家族'),
+                    ),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: (value) =>
+                      setState(() => _mode = value.first),
+                ),
               ),
               if (_mode == LivingGraphMode.knowledge)
                 DropdownButton<String>(
@@ -101,6 +125,7 @@ class _LivingGraphPageState extends ConsumerState<LivingGraphPage> {
                   LivingGraphMode.relations => '拖动节点整理人物与势力关系',
                   LivingGraphMode.knowledge => '查看角色知道、误解和尚未发现的事实',
                   LivingGraphMode.causality => '追踪行动、协商和正式事件之间的因果链',
+                  LivingGraphMode.family => '从既有亲属、婚姻、继承与宣称关系派生，不复制事实',
                 },
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -136,12 +161,141 @@ class _LivingGraphPageState extends ConsumerState<LivingGraphPage> {
                 events: events,
                 entities: entities,
               ),
+              LivingGraphMode.family => _FamilyGraph(
+                entities: entities,
+                relations: relations,
+                visualBindings: visualBindings,
+                attachments: attachments,
+              ),
             },
           ),
         ),
       ],
     );
   }
+}
+
+class _FamilyGraph extends StatelessWidget {
+  const _FamilyGraph({
+    required this.entities,
+    required this.relations,
+    required this.visualBindings,
+    required this.attachments,
+  });
+
+  final List<WorldEntityRecord> entities;
+  final List<RelationRecord> relations;
+  final List<VisualAssetBindingRecord> visualBindings;
+  final List<AttachmentRecord> attachments;
+
+  @override
+  Widget build(BuildContext context) {
+    final entityById = {for (final entity in entities) entity.id: entity};
+    final familyRelations = relations
+        .map(relationFromRecord)
+        .where((relation) => _familyRelationKind(relation.type) != null)
+        .where(
+          (relation) =>
+              entityById.containsKey(relation.sourceId) &&
+              entityById.containsKey(relation.targetId),
+        )
+        .toList(growable: false);
+    if (familyRelations.isEmpty) {
+      return const Center(child: AppText('添加父母、子女、婚姻、继承或宣称关系后，家族图会自动出现。'));
+    }
+
+    final visibleIds = <String>{
+      for (final relation in familyRelations) relation.sourceId,
+      for (final relation in familyRelations) relation.targetId,
+    };
+    final generations = {for (final id in visibleIds) id: 0};
+    for (var pass = 0; pass < visibleIds.length; pass++) {
+      var changed = false;
+      for (final relation in familyRelations) {
+        final kind = _familyRelationKind(relation.type)!;
+        final sourceLevel = generations[relation.sourceId]!;
+        final targetLevel = generations[relation.targetId]!;
+        if (kind == _FamilyRelationKind.parent && targetLevel <= sourceLevel) {
+          generations[relation.targetId] = sourceLevel + 1;
+          changed = true;
+        } else if (kind == _FamilyRelationKind.child &&
+            sourceLevel <= targetLevel) {
+          generations[relation.sourceId] = targetLevel + 1;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    final minGeneration = generations.values.reduce(math.min);
+    final attachmentById = {
+      for (final attachment in attachments) attachment.id: attachment,
+    };
+    final avatarByOwner = <String, Uint8List>{};
+    for (final binding in visualBindings) {
+      if (binding.ownerKind != AttachmentOwnerKind.entity.name ||
+          binding.ownerId == null ||
+          avatarByOwner.containsKey(binding.ownerId)) {
+        continue;
+      }
+      if (binding.slot != VisualAssetSlot.graphAvatar.name &&
+          binding.slot != VisualAssetSlot.portrait.name) {
+        continue;
+      }
+      final attachment =
+          attachmentById[binding.derivedAttachmentId ??
+              binding.sourceAttachmentId];
+      if (attachment != null) {
+        avatarByOwner[binding.ownerId!] = attachment.content;
+      }
+    }
+
+    final nodes = [
+      for (final id in visibleIds)
+        _GraphNode(
+          id: id,
+          label: entityById[id]!.name,
+          subtitle: '第 ${generations[id]! - minGeneration + 1} 代',
+          icon: Icons.person_outline,
+          column: generations[id]! - minGeneration,
+          avatar: avatarByOwner[id],
+        ),
+    ];
+    final edges = [
+      for (final relation in familyRelations)
+        _GraphEdge(
+          relation.sourceId,
+          relation.targetId,
+          label: relation.type,
+          dashed:
+              relation.visibility != VisibilityLevel.public ||
+              relation.values['disputed'] == true ||
+              relation.type.contains('争议'),
+        ),
+    ];
+    return _LivingGraphCanvas(nodes: nodes, edges: edges);
+  }
+}
+
+enum _FamilyRelationKind { parent, child, spouse, sibling, succession }
+
+_FamilyRelationKind? _familyRelationKind(String value) {
+  final type = value.trim().toLowerCase();
+  if (RegExp(r'父|母|parent|father|mother|双亲|养父|养母').hasMatch(type)) {
+    return _FamilyRelationKind.parent;
+  }
+  if (RegExp(r'子女|儿子|女儿|child|son|daughter|后代').hasMatch(type)) {
+    return _FamilyRelationKind.child;
+  }
+  if (RegExp(r'婚|配偶|夫|妻|spouse|marriage|伴侣').hasMatch(type)) {
+    return _FamilyRelationKind.spouse;
+  }
+  if (RegExp(r'兄|弟|姐|妹|sibling').hasMatch(type)) {
+    return _FamilyRelationKind.sibling;
+  }
+  if (RegExp(r'继承|继承人|宣称|heir|inherit|claim').hasMatch(type)) {
+    return _FamilyRelationKind.succession;
+  }
+  return null;
 }
 
 class _KnowledgeGraph extends StatelessWidget {
@@ -285,18 +439,22 @@ class _GraphNode {
     required this.subtitle,
     required this.icon,
     required this.column,
+    this.avatar,
   });
   final String id;
   final String label;
   final String subtitle;
   final IconData icon;
   final int column;
+  final Uint8List? avatar;
 }
 
 class _GraphEdge {
-  const _GraphEdge(this.from, this.to);
+  const _GraphEdge(this.from, this.to, {this.label, this.dashed = false});
   final String from;
   final String to;
+  final String? label;
+  final bool dashed;
 }
 
 class _LivingGraphCanvas extends StatelessWidget {
@@ -366,10 +524,17 @@ class _LivingGraphCanvas extends StatelessWidget {
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            Icon(
-                              node.icon,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
+                            node.avatar == null
+                                ? Icon(
+                                    node.icon,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  )
+                                : CircleAvatar(
+                                    radius: 22,
+                                    backgroundImage: MemoryImage(node.avatar!),
+                                  ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -442,13 +607,44 @@ class _LivingEdgePainter extends CustomPainter {
       final path = Path()
         ..moveTo(start.dx, start.dy)
         ..cubicTo(start.dx + 65, start.dy, end.dx - 65, end.dy, end.dx, end.dy);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
+      final linePaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+      if (edge.dashed) {
+        for (final metric in path.computeMetrics()) {
+          var distance = 0.0;
+          while (distance < metric.length) {
+            canvas.drawPath(
+              metric.extractPath(
+                distance,
+                math.min(distance + 8, metric.length),
+              ),
+              linePaint,
+            );
+            distance += 14;
+          }
+        }
+      } else {
+        canvas.drawPath(path, linePaint);
+      }
+      final label = edge.label;
+      if (label != null && label.isNotEmpty) {
+        final textPainter = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(color: arrowColor, fontSize: 11),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: 100);
+        textPainter.paint(
+          canvas,
+          Offset(
+            (start.dx + end.dx - textPainter.width) / 2,
+            (start.dy + end.dy - textPainter.height) / 2 - 7,
+          ),
+        );
+      }
       final arrow = Path()
         ..moveTo(end.dx, end.dy)
         ..lineTo(end.dx - 9, end.dy - 5)

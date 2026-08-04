@@ -73,6 +73,8 @@ extension ProjectSnapshotStore on AppDatabase {
     final manuscriptSections = await (select(
       manuscriptSectionRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
+    final projectPresentation = await loadProjectPresentation(projectId);
+    final visualAssetBindings = await loadVisualAssetBindings(projectId);
 
     return {
       'snapshotVersion': ProjectSnapshotMigrations.currentVersion,
@@ -85,6 +87,13 @@ extension ProjectSnapshotStore on AppDatabase {
         'createdAt': project.createdAt.toIso8601String(),
         'updatedAt': project.updatedAt.toIso8601String(),
       },
+      'projectPresentation': projectPresentation == null
+          ? <String, Object?>{}
+          : {
+              'followsGlobal': projectPresentation.followsGlobal,
+              'profile': jsonDecode(projectPresentation.profileJson),
+              'updatedAt': projectPresentation.updatedAt.toIso8601String(),
+            },
       'branches': [
         for (final row in branches)
           {
@@ -398,6 +407,23 @@ extension ProjectSnapshotStore on AppDatabase {
             'updatedAt': row.updatedAt.toIso8601String(),
           },
       ],
+      'visualAssetBindings': [
+        for (final row in visualAssetBindings)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'ownerKind': row.ownerKind,
+            'ownerId': row.ownerId,
+            'slot': row.slot,
+            'sourceAttachmentId': row.sourceAttachmentId,
+            'derivedAttachmentId': row.derivedAttachmentId,
+            'crop': jsonDecode(row.cropJson),
+            'treatment': jsonDecode(row.treatmentJson),
+            'disclosure': jsonDecode(row.disclosureJson),
+            'themeOverrides': jsonDecode(row.themeOverridesJson),
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
     };
   }
 
@@ -406,6 +432,10 @@ extension ProjectSnapshotStore on AppDatabase {
   ) async {
     final snapshot = ProjectSnapshotMigrations.migrate(sourceSnapshot);
     final sourceProject = _map(snapshot['project'], 'project');
+    final sourcePresentation = _map(
+      snapshot['projectPresentation'] ?? const <String, Object?>{},
+      'projectPresentation',
+    );
     final sourceProjectId = _string(sourceProject['id'], 'project.id');
     final sections = <String>[
       'branches',
@@ -429,6 +459,7 @@ extension ProjectSnapshotStore on AppDatabase {
       'mapFeatures',
       'manuscripts',
       'manuscriptSections',
+      'visualAssetBindings',
     ];
     final records = <String, List<Map<String, Object?>>>{
       for (final section in sections)
@@ -504,6 +535,25 @@ extension ProjectSnapshotStore on AppDatabase {
           updatedAt: now,
         ),
       );
+      if (sourcePresentation.isNotEmpty) {
+        await into(projectPresentationRecords).insert(
+          ProjectPresentationRecordsCompanion.insert(
+            projectId: projectId,
+            followsGlobal: Value(
+              sourcePresentation['followsGlobal'] as bool? ?? true,
+            ),
+            profileJson: Value(
+              encodeJson(sourcePresentation['profile'] ?? const {}),
+            ),
+            updatedAt: sourcePresentation['updatedAt'] == null
+                ? now
+                : _date(
+                    sourcePresentation['updatedAt'],
+                    'projectPresentation.updatedAt',
+                  ),
+          ),
+        );
+      }
 
       for (final row in records['branches']!) {
         await into(branchRecords).insert(
@@ -966,6 +1016,50 @@ extension ProjectSnapshotStore on AppDatabase {
             sha256: expectedSha,
             content: content,
             createdAt: _date(row['createdAt'], 'attachments.createdAt'),
+          ),
+        );
+      }
+      for (final row in records['visualAssetBindings']!) {
+        final sourceOwnerId = row['ownerId'] as String?;
+        await into(visualAssetBindingRecords).insert(
+          VisualAssetBindingRecordsCompanion.insert(
+            id: mappedId(row['id'], 'visualAssetBindings.id'),
+            projectId: projectId,
+            ownerKind: _string(
+              row['ownerKind'],
+              'visualAssetBindings.ownerKind',
+            ),
+            ownerId: Value(
+              sourceOwnerId == null
+                  ? null
+                  : mappedId(sourceOwnerId, 'visualAssetBindings.ownerId'),
+            ),
+            slot: _string(row['slot'], 'visualAssetBindings.slot'),
+            sourceAttachmentId: mappedId(
+              row['sourceAttachmentId'],
+              'visualAssetBindings.sourceAttachmentId',
+            ),
+            derivedAttachmentId: Value(
+              row['derivedAttachmentId'] == null
+                  ? null
+                  : mappedId(
+                      row['derivedAttachmentId'],
+                      'visualAssetBindings.derivedAttachmentId',
+                    ),
+            ),
+            cropJson: Value(
+              encodeJson(row['crop'] ?? const <String, Object?>{}),
+            ),
+            treatmentJson: Value(
+              encodeJson(row['treatment'] ?? const <String, Object?>{}),
+            ),
+            disclosureJson: Value(
+              encodeJson(_remapIds(row['disclosure'] ?? const {}, idMap)),
+            ),
+            themeOverridesJson: Value(
+              encodeJson(row['themeOverrides'] ?? const {}),
+            ),
+            updatedAt: _date(row['updatedAt'], 'visualAssetBindings.updatedAt'),
           ),
         );
       }

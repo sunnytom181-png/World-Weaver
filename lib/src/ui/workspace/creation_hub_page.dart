@@ -7,6 +7,7 @@ import 'living_graph_page.dart';
 import 'map_page.dart';
 import 'world_page.dart';
 import 'writing_page.dart';
+import 'world_canvas_page.dart';
 
 class CreationHubPage extends StatelessWidget {
   const CreationHubPage({
@@ -30,7 +31,15 @@ class CreationHubPage extends StatelessWidget {
   final GlobalKey? relationTargetKey;
   final GlobalKey? factionsPageKey;
 
-  static const labels = ['世界志', '人物与政权', '阵营与派系', '互动地图', '写作', '活世界图谱'];
+  static const labels = [
+    '世界志',
+    '人物与政权',
+    '阵营与派系',
+    '互动地图',
+    '写作',
+    '活世界图谱',
+    '世界画布',
+  ];
   static const icons = [
     Icons.menu_book_outlined,
     Icons.people_alt_outlined,
@@ -38,6 +47,7 @@ class CreationHubPage extends StatelessWidget {
     Icons.map_outlined,
     Icons.edit_note_outlined,
     Icons.hub_outlined,
+    Icons.dashboard_customize_outlined,
   ];
 
   @override
@@ -86,6 +96,7 @@ class CreationHubPage extends StatelessWidget {
               MapPage(projectId: projectId),
               WritingPage(projectId: projectId),
               LivingGraphPage(projectId: projectId),
+              WorldCanvasPage(projectId: projectId),
             ],
           ),
         ),

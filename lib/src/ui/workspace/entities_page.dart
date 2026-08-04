@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/material.dart';
 
 import '../../localization/app_locale.dart';
@@ -5,7 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/app_database.dart';
+import '../../data/attachment_service.dart';
+import '../../data/entity_dossier_projection.dart';
 import '../../data/mappers.dart';
+import '../../data/reader_projection.dart';
+import '../../domain/appearance.dart';
 import '../../domain/models.dart';
 import '../../factions/faction_schema.dart';
 import '../../state/providers.dart';
@@ -14,6 +19,8 @@ import '../entity_relation_graph.dart';
 import '../motion.dart';
 import '../relation_editor_dialog.dart';
 import '../seat_model_binding_dialog.dart';
+import '../visual_asset_dialog.dart';
+import '../world_weaver_theme.dart';
 import '../worldbuilding_assistant_dialog.dart';
 
 class EntitiesPage extends ConsumerWidget {
@@ -696,9 +703,32 @@ class EntitiesPage extends ConsumerWidget {
     EntityTypeRecord? typeRecord,
   ) async {
     final entity = entityFromRecord(record);
+    final dossier = await EntityDossierService(ref.read(databaseProvider))
+        .build(
+          projectId: projectId,
+          entityId: entity.id,
+          lens: const ReaderLens.omniscient(),
+        );
     final allEntities = await ref
         .read(databaseProvider)
         .loadEntities(projectId);
+    final portraitBinding = dossier.visualAssets
+        .where(
+          (binding) =>
+              binding.ownerKind == AttachmentOwnerKind.entity.name &&
+              binding.ownerId == entity.id &&
+              (binding.slot == VisualAssetSlot.portrait.name ||
+                  binding.slot == VisualAssetSlot.graphAvatar.name),
+        )
+        .firstOrNull;
+    final portrait = portraitBinding == null
+        ? null
+        : await ref
+              .read(databaseProvider)
+              .findAttachment(
+                portraitBinding.derivedAttachmentId ??
+                    portraitBinding.sourceAttachmentId,
+              );
     final factionNamesById = {
       for (final item in allEntities) item.id: item.name,
     };
@@ -718,21 +748,59 @@ class EntitiesPage extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 36),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: _DossierEntrance(
               children: [
-                AppText(
-                  entity.name,
-                  style: Theme.of(context).textTheme.headlineMedium,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (portrait != null) ...[
+                      SizedBox(
+                        width: 112,
+                        height: 132,
+                        child: VisualAssetPreview(
+                          attachment: portrait,
+                          presentation: visualAssetPresentationFromBinding(
+                            portraitBinding,
+                          ),
+                          borderRadius: 12,
+                        ),
+                      ),
+                      const SizedBox(width: 18),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(
+                            entity.name,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          AppText(
+                            entity.summary.isEmpty ? '暂无简介' : entity.summary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                AppText(entity.summary.isEmpty ? '暂无简介' : entity.summary),
                 const SizedBox(height: 20),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    Chip(
+                      avatar: const Icon(Icons.category_outlined, size: 18),
+                      label: AppText(dossier.typeName),
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.call_split_outlined, size: 18),
+                      label: AppText(dossier.branchName),
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.schedule_outlined, size: 18),
+                      label: AppText(dossier.worldTime),
+                    ),
                     Chip(
                       avatar: const Icon(Icons.smart_toy_outlined, size: 18),
                       label: AppText(_controllerLabel(entity.seat.mode)),
@@ -746,6 +814,62 @@ class EntitiesPage extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (dossier.currentGoals.isNotEmpty) ...[
+                  const AppText(
+                    '当前目标',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final goal in dossier.currentGoals.take(3))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.adjust,
+                            size: 16,
+                            color: Theme.of(sheetContext).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(child: AppText(goal)),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                ],
+                if (dossier.metrics.isNotEmpty) ...[
+                  const AppText(
+                    '关键指标',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final metric in dossier.metrics.entries.take(5))
+                        SizedBox(
+                          width: 132,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppText(
+                                '${metric.key} ${metric.value}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              LinearProgressIndicator(
+                                value: metric.value.toDouble() / 100,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 const AppText(
                   '所属阵营 / 派系',
                   style: TextStyle(fontWeight: FontWeight.w700),
@@ -772,12 +896,86 @@ class EntitiesPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 AppText(stateValues.isEmpty ? '尚未填写状态字段' : '$stateValues'),
+                if (dossier.relations.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  const AppText(
+                    '主要关系',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final relation in dossier.relations.take(6))
+                        Chip(
+                          avatar: Icon(
+                            relation.outgoing
+                                ? Icons.arrow_outward
+                                : Icons.south_west,
+                            size: 16,
+                          ),
+                          label: AppText(
+                            '${relation.type} · ${relation.otherName}',
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                if (dossier.mapReferences.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  const AppText(
+                    '地图位置',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final reference in dossier.mapReferences.take(4))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: const Icon(Icons.location_on_outlined),
+                      title: AppText(reference.featureLabel),
+                      subtitle: AppText(reference.mapName),
+                    ),
+                ],
+                if (dossier.recentEvents.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  const AppText(
+                    '最近事件与因果',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final event in dossier.recentEvents.take(4))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 15,
+                        child: AppText('${event.sequence}'),
+                      ),
+                      title: AppText(event.eventType),
+                      subtitle: event.publicNarrative.trim().isEmpty
+                          ? null
+                          : AppText(
+                              event.publicNarrative,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                ],
                 const SizedBox(height: 20),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   alignment: WrapAlignment.end,
                   children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext, 'visual');
+                      },
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: const AppText('人物与国家图片'),
+                    ),
                     FilledButton.tonalIcon(
                       onPressed: () {
                         Navigator.pop(sheetContext, 'model');
@@ -819,7 +1017,15 @@ class EntitiesPage extends ConsumerWidget {
         ),
       ),
     );
-    if (action == 'model' && context.mounted) {
+    if (action == 'visual' && context.mounted) {
+      await showVisualAssetDialog(
+        context,
+        projectId: projectId,
+        ownerKind: AttachmentOwnerKind.entity,
+        ownerId: entity.id,
+        ownerLabel: entity.name,
+      );
+    } else if (action == 'model' && context.mounted) {
       await showSeatModelBindingDialog(context, ref, record);
     } else if (action == 'edit' && context.mounted) {
       await _editEntity(context, ref, entity, typeRecord);
@@ -985,6 +1191,7 @@ class EntitiesPage extends ConsumerWidget {
     final database = ref.read(databaseProvider);
     final typeRecords = await database.watchEntityTypes(projectId).first;
     final allEntities = await database.loadEntities(projectId);
+    final allAttachments = await database.loadAttachments(projectId);
     final factionTypeIds = typeRecords
         .where((type) => type.name == factionTypeName)
         .map((type) => type.id)
@@ -1017,9 +1224,13 @@ class EntitiesPage extends ConsumerWidget {
     final textValues = <String, TextEditingController>{};
     final booleanValues = <String, bool>{};
     final enumValues = <String, String?>{};
+    final imageReferenceIds = <String, String?>{};
+    final pendingImages = <String, file_selector.XFile>{};
     for (final field in fields) {
       final value = entity.values[field.key];
-      if (field.kind == FieldKind.boolean) {
+      if (field.kind == FieldKind.imageReference) {
+        imageReferenceIds[field.key] = value?.toString();
+      } else if (field.kind == FieldKind.boolean) {
         booleanValues[field.key] = value == true;
       } else if (field.kind == FieldKind.enumeration &&
           field.options.isNotEmpty) {
@@ -1229,7 +1440,46 @@ class EntitiesPage extends ConsumerWidget {
                     const Divider(),
                     const SizedBox(height: 6),
                     for (final field in fields) ...[
-                      if (field.kind == FieldKind.boolean)
+                      if (field.kind == FieldKind.imageReference)
+                        _ImageReferenceEditor(
+                          label: field.label,
+                          description: field.description,
+                          currentAttachment: allAttachments
+                              .where(
+                                (item) =>
+                                    item.id == imageReferenceIds[field.key],
+                              )
+                              .firstOrNull,
+                          pendingFile: pendingImages[field.key],
+                          onPick: () async {
+                            final selected = await file_selector.openFile(
+                              acceptedTypeGroups: const [
+                                file_selector.XTypeGroup(
+                                  label: '图片',
+                                  extensions: ['jpg', 'jpeg', 'png', 'webp'],
+                                  mimeTypes: [
+                                    'image/jpeg',
+                                    'image/png',
+                                    'image/webp',
+                                  ],
+                                ),
+                              ],
+                            );
+                            if (selected != null && context.mounted) {
+                              setDialogState(() {
+                                pendingImages[field.key] = selected;
+                                imageReferenceIds[field.key] = null;
+                              });
+                            }
+                          },
+                          onRemove: () {
+                            setDialogState(() {
+                              pendingImages.remove(field.key);
+                              imageReferenceIds[field.key] = null;
+                            });
+                          },
+                        )
+                      else if (field.kind == FieldKind.boolean)
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: AppText(field.label),
@@ -1344,6 +1594,28 @@ class EntitiesPage extends ConsumerWidget {
       )..sort();
     }
     for (final field in fields) {
+      if (field.kind == FieldKind.imageReference) {
+        final pending = pendingImages[field.key];
+        if (pending != null) {
+          final attachmentId = await AttachmentService(database).add(
+            projectId: projectId,
+            fileName: pending.name,
+            mediaType: _imageMediaType(pending.name),
+            bytes: await pending.readAsBytes(),
+            ownerKind: AttachmentOwnerKind.entity,
+            ownerId: entity.id,
+          );
+          values[field.key] = attachmentId;
+        } else {
+          final attachmentId = imageReferenceIds[field.key];
+          if (attachmentId == null || attachmentId.isEmpty) {
+            values.remove(field.key);
+          } else {
+            values[field.key] = attachmentId;
+          }
+        }
+        continue;
+      }
       if (field.kind == FieldKind.boolean) {
         values[field.key] = booleanValues[field.key] ?? false;
         continue;
@@ -1411,6 +1683,93 @@ class EntitiesPage extends ConsumerWidget {
           ),
           eventType: 'entity.updated',
         );
+  }
+}
+
+class _DossierEntrance extends StatefulWidget {
+  const _DossierEntrance({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  State<_DossierEntrance> createState() => _DossierEntranceState();
+}
+
+class _DossierEntranceState extends State<_DossierEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this);
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final profile = WorldWeaverThemeScope.profileOf(context);
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    if (disabled || profile.motionLevel == MotionLevel.off) {
+      _controller.value = 1;
+      return;
+    }
+    _controller.duration = switch (profile.motionLevel) {
+      MotionLevel.off => Duration.zero,
+      MotionLevel.subtle => const Duration(milliseconds: 180),
+      MotionLevel.standard => const Duration(milliseconds: 420),
+      MotionLevel.showcase => const Duration(milliseconds: 520),
+    };
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = WorldWeaverThemeScope.profileOf(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final eased = AppMotion.easeOut.transform(_controller.value);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var index = 0; index < widget.children.length; index++)
+              _stage(
+                profile.themeId,
+                widget.children[index],
+                ((eased - (index.clamp(0, 8) * 0.045)) / 0.64).clamp(0.0, 1.0),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _stage(WorldWeaverThemeId themeId, Widget child, double progress) {
+    final transformed = switch (themeId) {
+      WorldWeaverThemeId.atlasParchment => Transform.translate(
+        offset: Offset(0, (1 - progress) * 8),
+        child: child,
+      ),
+      WorldWeaverThemeId.midnightChronicle => Transform.scale(
+        scale: 0.985 + progress * 0.015,
+        alignment: Alignment.centerLeft,
+        child: child,
+      ),
+      WorldWeaverThemeId.kineticEditorial => Transform.translate(
+        offset: Offset((1 - progress) * 20, 0),
+        child: child,
+      ),
+      WorldWeaverThemeId.illuminatedCodex => Transform.translate(
+        offset: Offset(0, (1 - progress) * 6),
+        child: child,
+      ),
+    };
+    return Opacity(opacity: progress, child: transformed);
   }
 }
 
@@ -2546,4 +2905,78 @@ String _fieldKindLabel(FieldKind kind) => switch (kind) {
   FieldKind.list => '列表',
   FieldKind.resource => '资源',
   FieldKind.dateTime => '时间',
+  FieldKind.imageReference => '图片',
 };
+
+String _imageMediaType(String fileName) {
+  final lower = fileName.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+class _ImageReferenceEditor extends StatelessWidget {
+  const _ImageReferenceEditor({
+    required this.label,
+    required this.description,
+    required this.currentAttachment,
+    required this.pendingFile,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final String label;
+  final String description;
+  final AttachmentRecord? currentAttachment;
+  final file_selector.XFile? pendingFile;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = currentAttachment != null || pendingFile != null;
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: description.isEmpty ? '图片保存在当前世界的本地加密存档中' : description,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: currentAttachment != null
+                ? Image.memory(currentAttachment!.content, fit: BoxFit.cover)
+                : pendingFile != null
+                ? const Icon(Icons.image_outlined)
+                : const Icon(Icons.add_photo_alternate_outlined),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: AppText(
+              pendingFile?.name ?? currentAttachment?.fileName ?? '尚未选择图片',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onPick,
+            icon: const Icon(Icons.upload_file_outlined),
+            label: AppText(hasImage ? '替换' : '选择'),
+          ),
+          if (hasImage)
+            IconButton(
+              tooltip: appText(context, '解除引用'),
+              onPressed: onRemove,
+              icon: const Icon(Icons.link_off_outlined),
+            ),
+        ],
+      ),
+    );
+  }
+}

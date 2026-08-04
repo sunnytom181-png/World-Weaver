@@ -375,6 +375,51 @@ class SchemaMigrationRecords extends Table {
   Set<Column<Object>> get primaryKey => {version};
 }
 
+class AppPreferenceRecords extends Table {
+  TextColumn get key => text()();
+  TextColumn get valueJson => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
+class ProjectPresentationRecords extends Table {
+  TextColumn get projectId => text()();
+  BoolColumn get followsGlobal => boolean().withDefault(const Constant(true))();
+  TextColumn get profileJson => text().withDefault(const Constant('{}'))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {projectId};
+}
+
+class VisualAssetBindingRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get ownerKind => text()();
+  TextColumn get ownerId => text().nullable()();
+  TextColumn get slot => text()();
+  TextColumn get sourceAttachmentId => text()();
+  TextColumn get derivedAttachmentId => text().nullable()();
+  TextColumn get cropJson => text().withDefault(const Constant('{}'))();
+  TextColumn get treatmentJson => text().withDefault(const Constant('{}'))();
+  TextColumn get disclosureJson => text().withDefault(
+    const Constant('{"tier":"public","audienceIds":[]}'),
+  )();
+  TextColumn get themeOverridesJson =>
+      text().withDefault(const Constant('{}'))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {projectId, ownerKind, ownerId, slot},
+  ];
+}
+
 class WorkspaceDraftRecords extends Table {
   TextColumn get id => text()();
   TextColumn get projectId => text()();
@@ -570,6 +615,9 @@ class WorldSearchResult {
     ModelUsageRecords,
     ArchiveImportRecords,
     SchemaMigrationRecords,
+    AppPreferenceRecords,
+    ProjectPresentationRecords,
+    VisualAssetBindingRecords,
     WorkspaceDraftRecords,
     ChatChannelRecords,
     ChatMessageRecords,
@@ -589,7 +637,7 @@ class AppDatabase extends _$AppDatabase {
   static const checkpointInterval = 250;
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -671,6 +719,12 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(manuscriptSectionRecords);
         await _recordSchemaHistory();
       }
+      if (from < 13) {
+        await migrator.createTable(appPreferenceRecords);
+        await migrator.createTable(projectPresentationRecords);
+        await migrator.createTable(visualAssetBindingRecords);
+        await _recordSchemaHistory();
+      }
     },
     beforeOpen: (details) async {
       await _createSearchIndex();
@@ -707,6 +761,7 @@ class AppDatabase extends _$AppDatabase {
     10: 'expire-self-directed-interactions',
     11: 'living-world-maps',
     12: 'manuscripts-and-reader-projections',
+    13: 'appearance-profiles-and-visual-assets',
   };
 
   Future<void> _expireSelfDirectedInteractions() async {
@@ -773,6 +828,8 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> _clearLegacyTestWorlds() async {
     for (final table in const [
+      'visual_asset_binding_records',
+      'project_presentation_records',
       'manuscript_section_records',
       'manuscript_records',
       'map_feature_records',
@@ -862,6 +919,128 @@ class AppDatabase extends _$AppDatabase {
     return (select(
       projectRecords,
     )..where((row) => row.id.equals(projectId))).watchSingleOrNull();
+  }
+
+  Future<String?> loadAppPreference(String key) async {
+    final record = await (select(
+      appPreferenceRecords,
+    )..where((row) => row.key.equals(key))).getSingleOrNull();
+    return record?.valueJson;
+  }
+
+  Stream<String?> watchAppPreference(String key) {
+    return (select(appPreferenceRecords)..where((row) => row.key.equals(key)))
+        .watchSingleOrNull()
+        .map((record) => record?.valueJson);
+  }
+
+  Future<void> saveAppPreference({
+    required String key,
+    required String valueJson,
+  }) {
+    return into(appPreferenceRecords).insertOnConflictUpdate(
+      AppPreferenceRecordsCompanion.insert(
+        key: key,
+        valueJson: valueJson,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<ProjectPresentationRecord?> loadProjectPresentation(String projectId) {
+    return (select(
+      projectPresentationRecords,
+    )..where((row) => row.projectId.equals(projectId))).getSingleOrNull();
+  }
+
+  Stream<ProjectPresentationRecord?> watchProjectPresentation(
+    String projectId,
+  ) {
+    return (select(
+      projectPresentationRecords,
+    )..where((row) => row.projectId.equals(projectId))).watchSingleOrNull();
+  }
+
+  Future<void> saveProjectPresentation({
+    required String projectId,
+    required bool followsGlobal,
+    required String profileJson,
+  }) async {
+    if (await findProject(projectId) == null) {
+      throw StateError('World does not exist');
+    }
+    await into(projectPresentationRecords).insertOnConflictUpdate(
+      ProjectPresentationRecordsCompanion.insert(
+        projectId: projectId,
+        followsGlobal: Value(followsGlobal),
+        profileJson: Value(profileJson),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Stream<List<VisualAssetBindingRecord>> watchVisualAssetBindings({
+    required String projectId,
+    String? ownerId,
+  }) {
+    final query = select(visualAssetBindingRecords)
+      ..where((row) => row.projectId.equals(projectId));
+    if (ownerId != null) {
+      query.where((row) => row.ownerId.equals(ownerId));
+    }
+    return query.watch();
+  }
+
+  Future<List<VisualAssetBindingRecord>> loadVisualAssetBindings(
+    String projectId,
+  ) {
+    return (select(
+      visualAssetBindingRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+  }
+
+  Future<VisualAssetBindingRecord?> findVisualAssetBinding({
+    required String projectId,
+    required String ownerKind,
+    String? ownerId,
+    required String slot,
+  }) {
+    final query = select(visualAssetBindingRecords)
+      ..where(
+        (row) =>
+            row.projectId.equals(projectId) &
+            row.ownerKind.equals(ownerKind) &
+            row.slot.equals(slot),
+      );
+    query.where(
+      (row) =>
+          ownerId == null ? row.ownerId.isNull() : row.ownerId.equals(ownerId),
+    );
+    return query.getSingleOrNull();
+  }
+
+  Future<void> saveVisualAssetBinding(
+    VisualAssetBindingRecordsCompanion binding,
+  ) async {
+    await transaction(() async {
+      await (delete(visualAssetBindingRecords)..where(
+            (row) =>
+                row.projectId.equals(binding.projectId.value) &
+                row.ownerKind.equals(binding.ownerKind.value) &
+                row.slot.equals(binding.slot.value) &
+                (binding.ownerId.value == null
+                    ? row.ownerId.isNull()
+                    : row.ownerId.equals(binding.ownerId.value!)),
+          ))
+          .go();
+      await into(visualAssetBindingRecords).insert(binding);
+    });
+  }
+
+  Future<int> deleteVisualAssetBinding(String id) {
+    return (delete(
+      visualAssetBindingRecords,
+    )..where((row) => row.id.equals(id))).go();
   }
 
   Future<void> updateProjectSettings({
@@ -1853,6 +2032,12 @@ class AppDatabase extends _$AppDatabase {
       )..where((row) => row.projectId.equals(normalizedId))).go();
       await (delete(
         workspaceDraftRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        visualAssetBindingRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        projectPresentationRecords,
       )..where((row) => row.projectId.equals(normalizedId))).go();
       await (delete(
         modelUsageRecords,
@@ -4687,6 +4872,16 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteAttachment(String attachmentId) async {
     final attachment = await findAttachment(attachmentId);
     if (attachment == null) return;
+    await (delete(
+      visualAssetBindingRecords,
+    )..where((row) => row.sourceAttachmentId.equals(attachmentId))).go();
+    await (update(
+      visualAssetBindingRecords,
+    )..where((row) => row.derivedAttachmentId.equals(attachmentId))).write(
+      const VisualAssetBindingRecordsCompanion(
+        derivedAttachmentId: Value(null),
+      ),
+    );
     await (delete(
       attachmentRecords,
     )..where((row) => row.id.equals(attachmentId))).go();

@@ -11868,6 +11868,1358 @@ class SchemaMigrationRecordsCompanion
   }
 }
 
+class $AppPreferenceRecordsTable extends AppPreferenceRecords
+    with TableInfo<$AppPreferenceRecordsTable, AppPreferenceRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppPreferenceRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueJsonMeta = const VerificationMeta(
+    'valueJson',
+  );
+  @override
+  late final GeneratedColumn<String> valueJson = GeneratedColumn<String>(
+    'value_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, valueJson, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_preference_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppPreferenceRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value_json')) {
+      context.handle(
+        _valueJsonMeta,
+        valueJson.isAcceptableOrUnknown(data['value_json']!, _valueJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueJsonMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  AppPreferenceRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppPreferenceRecord(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      valueJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AppPreferenceRecordsTable createAlias(String alias) {
+    return $AppPreferenceRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class AppPreferenceRecord extends DataClass
+    implements Insertable<AppPreferenceRecord> {
+  final String key;
+  final String valueJson;
+  final DateTime updatedAt;
+  const AppPreferenceRecord({
+    required this.key,
+    required this.valueJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value_json'] = Variable<String>(valueJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  AppPreferenceRecordsCompanion toCompanion(bool nullToAbsent) {
+    return AppPreferenceRecordsCompanion(
+      key: Value(key),
+      valueJson: Value(valueJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory AppPreferenceRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppPreferenceRecord(
+      key: serializer.fromJson<String>(json['key']),
+      valueJson: serializer.fromJson<String>(json['valueJson']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'valueJson': serializer.toJson<String>(valueJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  AppPreferenceRecord copyWith({
+    String? key,
+    String? valueJson,
+    DateTime? updatedAt,
+  }) => AppPreferenceRecord(
+    key: key ?? this.key,
+    valueJson: valueJson ?? this.valueJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  AppPreferenceRecord copyWithCompanion(AppPreferenceRecordsCompanion data) {
+    return AppPreferenceRecord(
+      key: data.key.present ? data.key.value : this.key,
+      valueJson: data.valueJson.present ? data.valueJson.value : this.valueJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppPreferenceRecord(')
+          ..write('key: $key, ')
+          ..write('valueJson: $valueJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, valueJson, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppPreferenceRecord &&
+          other.key == this.key &&
+          other.valueJson == this.valueJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AppPreferenceRecordsCompanion
+    extends UpdateCompanion<AppPreferenceRecord> {
+  final Value<String> key;
+  final Value<String> valueJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const AppPreferenceRecordsCompanion({
+    this.key = const Value.absent(),
+    this.valueJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppPreferenceRecordsCompanion.insert({
+    required String key,
+    required String valueJson,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       valueJson = Value(valueJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<AppPreferenceRecord> custom({
+    Expression<String>? key,
+    Expression<String>? valueJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (valueJson != null) 'value_json': valueJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppPreferenceRecordsCompanion copyWith({
+    Value<String>? key,
+    Value<String>? valueJson,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return AppPreferenceRecordsCompanion(
+      key: key ?? this.key,
+      valueJson: valueJson ?? this.valueJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (valueJson.present) {
+      map['value_json'] = Variable<String>(valueJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppPreferenceRecordsCompanion(')
+          ..write('key: $key, ')
+          ..write('valueJson: $valueJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProjectPresentationRecordsTable extends ProjectPresentationRecords
+    with
+        TableInfo<$ProjectPresentationRecordsTable, ProjectPresentationRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProjectPresentationRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _followsGlobalMeta = const VerificationMeta(
+    'followsGlobal',
+  );
+  @override
+  late final GeneratedColumn<bool> followsGlobal = GeneratedColumn<bool>(
+    'follows_global',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("follows_global" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _profileJsonMeta = const VerificationMeta(
+    'profileJson',
+  );
+  @override
+  late final GeneratedColumn<String> profileJson = GeneratedColumn<String>(
+    'profile_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    projectId,
+    followsGlobal,
+    profileJson,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'project_presentation_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProjectPresentationRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('follows_global')) {
+      context.handle(
+        _followsGlobalMeta,
+        followsGlobal.isAcceptableOrUnknown(
+          data['follows_global']!,
+          _followsGlobalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('profile_json')) {
+      context.handle(
+        _profileJsonMeta,
+        profileJson.isAcceptableOrUnknown(
+          data['profile_json']!,
+          _profileJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {projectId};
+  @override
+  ProjectPresentationRecord map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProjectPresentationRecord(
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      followsGlobal: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}follows_global'],
+      )!,
+      profileJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProjectPresentationRecordsTable createAlias(String alias) {
+    return $ProjectPresentationRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProjectPresentationRecord extends DataClass
+    implements Insertable<ProjectPresentationRecord> {
+  final String projectId;
+  final bool followsGlobal;
+  final String profileJson;
+  final DateTime updatedAt;
+  const ProjectPresentationRecord({
+    required this.projectId,
+    required this.followsGlobal,
+    required this.profileJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['project_id'] = Variable<String>(projectId);
+    map['follows_global'] = Variable<bool>(followsGlobal);
+    map['profile_json'] = Variable<String>(profileJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ProjectPresentationRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProjectPresentationRecordsCompanion(
+      projectId: Value(projectId),
+      followsGlobal: Value(followsGlobal),
+      profileJson: Value(profileJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ProjectPresentationRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProjectPresentationRecord(
+      projectId: serializer.fromJson<String>(json['projectId']),
+      followsGlobal: serializer.fromJson<bool>(json['followsGlobal']),
+      profileJson: serializer.fromJson<String>(json['profileJson']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'projectId': serializer.toJson<String>(projectId),
+      'followsGlobal': serializer.toJson<bool>(followsGlobal),
+      'profileJson': serializer.toJson<String>(profileJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ProjectPresentationRecord copyWith({
+    String? projectId,
+    bool? followsGlobal,
+    String? profileJson,
+    DateTime? updatedAt,
+  }) => ProjectPresentationRecord(
+    projectId: projectId ?? this.projectId,
+    followsGlobal: followsGlobal ?? this.followsGlobal,
+    profileJson: profileJson ?? this.profileJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ProjectPresentationRecord copyWithCompanion(
+    ProjectPresentationRecordsCompanion data,
+  ) {
+    return ProjectPresentationRecord(
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      followsGlobal: data.followsGlobal.present
+          ? data.followsGlobal.value
+          : this.followsGlobal,
+      profileJson: data.profileJson.present
+          ? data.profileJson.value
+          : this.profileJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectPresentationRecord(')
+          ..write('projectId: $projectId, ')
+          ..write('followsGlobal: $followsGlobal, ')
+          ..write('profileJson: $profileJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(projectId, followsGlobal, profileJson, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProjectPresentationRecord &&
+          other.projectId == this.projectId &&
+          other.followsGlobal == this.followsGlobal &&
+          other.profileJson == this.profileJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ProjectPresentationRecordsCompanion
+    extends UpdateCompanion<ProjectPresentationRecord> {
+  final Value<String> projectId;
+  final Value<bool> followsGlobal;
+  final Value<String> profileJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ProjectPresentationRecordsCompanion({
+    this.projectId = const Value.absent(),
+    this.followsGlobal = const Value.absent(),
+    this.profileJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProjectPresentationRecordsCompanion.insert({
+    required String projectId,
+    this.followsGlobal = const Value.absent(),
+    this.profileJson = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : projectId = Value(projectId),
+       updatedAt = Value(updatedAt);
+  static Insertable<ProjectPresentationRecord> custom({
+    Expression<String>? projectId,
+    Expression<bool>? followsGlobal,
+    Expression<String>? profileJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (projectId != null) 'project_id': projectId,
+      if (followsGlobal != null) 'follows_global': followsGlobal,
+      if (profileJson != null) 'profile_json': profileJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProjectPresentationRecordsCompanion copyWith({
+    Value<String>? projectId,
+    Value<bool>? followsGlobal,
+    Value<String>? profileJson,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ProjectPresentationRecordsCompanion(
+      projectId: projectId ?? this.projectId,
+      followsGlobal: followsGlobal ?? this.followsGlobal,
+      profileJson: profileJson ?? this.profileJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (followsGlobal.present) {
+      map['follows_global'] = Variable<bool>(followsGlobal.value);
+    }
+    if (profileJson.present) {
+      map['profile_json'] = Variable<String>(profileJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectPresentationRecordsCompanion(')
+          ..write('projectId: $projectId, ')
+          ..write('followsGlobal: $followsGlobal, ')
+          ..write('profileJson: $profileJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $VisualAssetBindingRecordsTable extends VisualAssetBindingRecords
+    with TableInfo<$VisualAssetBindingRecordsTable, VisualAssetBindingRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VisualAssetBindingRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerKindMeta = const VerificationMeta(
+    'ownerKind',
+  );
+  @override
+  late final GeneratedColumn<String> ownerKind = GeneratedColumn<String>(
+    'owner_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _slotMeta = const VerificationMeta('slot');
+  @override
+  late final GeneratedColumn<String> slot = GeneratedColumn<String>(
+    'slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceAttachmentIdMeta =
+      const VerificationMeta('sourceAttachmentId');
+  @override
+  late final GeneratedColumn<String> sourceAttachmentId =
+      GeneratedColumn<String>(
+        'source_attachment_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _derivedAttachmentIdMeta =
+      const VerificationMeta('derivedAttachmentId');
+  @override
+  late final GeneratedColumn<String> derivedAttachmentId =
+      GeneratedColumn<String>(
+        'derived_attachment_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _cropJsonMeta = const VerificationMeta(
+    'cropJson',
+  );
+  @override
+  late final GeneratedColumn<String> cropJson = GeneratedColumn<String>(
+    'crop_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _treatmentJsonMeta = const VerificationMeta(
+    'treatmentJson',
+  );
+  @override
+  late final GeneratedColumn<String> treatmentJson = GeneratedColumn<String>(
+    'treatment_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _disclosureJsonMeta = const VerificationMeta(
+    'disclosureJson',
+  );
+  @override
+  late final GeneratedColumn<String> disclosureJson = GeneratedColumn<String>(
+    'disclosure_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{"tier":"public","audienceIds":[]}'),
+  );
+  static const VerificationMeta _themeOverridesJsonMeta =
+      const VerificationMeta('themeOverridesJson');
+  @override
+  late final GeneratedColumn<String> themeOverridesJson =
+      GeneratedColumn<String>(
+        'theme_overrides_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('{}'),
+      );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    projectId,
+    ownerKind,
+    ownerId,
+    slot,
+    sourceAttachmentId,
+    derivedAttachmentId,
+    cropJson,
+    treatmentJson,
+    disclosureJson,
+    themeOverridesJson,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'visual_asset_binding_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VisualAssetBindingRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('owner_kind')) {
+      context.handle(
+        _ownerKindMeta,
+        ownerKind.isAcceptableOrUnknown(data['owner_kind']!, _ownerKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerKindMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
+    if (data.containsKey('slot')) {
+      context.handle(
+        _slotMeta,
+        slot.isAcceptableOrUnknown(data['slot']!, _slotMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_slotMeta);
+    }
+    if (data.containsKey('source_attachment_id')) {
+      context.handle(
+        _sourceAttachmentIdMeta,
+        sourceAttachmentId.isAcceptableOrUnknown(
+          data['source_attachment_id']!,
+          _sourceAttachmentIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceAttachmentIdMeta);
+    }
+    if (data.containsKey('derived_attachment_id')) {
+      context.handle(
+        _derivedAttachmentIdMeta,
+        derivedAttachmentId.isAcceptableOrUnknown(
+          data['derived_attachment_id']!,
+          _derivedAttachmentIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('crop_json')) {
+      context.handle(
+        _cropJsonMeta,
+        cropJson.isAcceptableOrUnknown(data['crop_json']!, _cropJsonMeta),
+      );
+    }
+    if (data.containsKey('treatment_json')) {
+      context.handle(
+        _treatmentJsonMeta,
+        treatmentJson.isAcceptableOrUnknown(
+          data['treatment_json']!,
+          _treatmentJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('disclosure_json')) {
+      context.handle(
+        _disclosureJsonMeta,
+        disclosureJson.isAcceptableOrUnknown(
+          data['disclosure_json']!,
+          _disclosureJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('theme_overrides_json')) {
+      context.handle(
+        _themeOverridesJsonMeta,
+        themeOverridesJson.isAcceptableOrUnknown(
+          data['theme_overrides_json']!,
+          _themeOverridesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {projectId, ownerKind, ownerId, slot},
+  ];
+  @override
+  VisualAssetBindingRecord map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VisualAssetBindingRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      ownerKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_kind'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
+      slot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot'],
+      )!,
+      sourceAttachmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_attachment_id'],
+      )!,
+      derivedAttachmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}derived_attachment_id'],
+      ),
+      cropJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}crop_json'],
+      )!,
+      treatmentJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}treatment_json'],
+      )!,
+      disclosureJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}disclosure_json'],
+      )!,
+      themeOverridesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}theme_overrides_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $VisualAssetBindingRecordsTable createAlias(String alias) {
+    return $VisualAssetBindingRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class VisualAssetBindingRecord extends DataClass
+    implements Insertable<VisualAssetBindingRecord> {
+  final String id;
+  final String projectId;
+  final String ownerKind;
+  final String? ownerId;
+  final String slot;
+  final String sourceAttachmentId;
+  final String? derivedAttachmentId;
+  final String cropJson;
+  final String treatmentJson;
+  final String disclosureJson;
+  final String themeOverridesJson;
+  final DateTime updatedAt;
+  const VisualAssetBindingRecord({
+    required this.id,
+    required this.projectId,
+    required this.ownerKind,
+    this.ownerId,
+    required this.slot,
+    required this.sourceAttachmentId,
+    this.derivedAttachmentId,
+    required this.cropJson,
+    required this.treatmentJson,
+    required this.disclosureJson,
+    required this.themeOverridesJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['project_id'] = Variable<String>(projectId);
+    map['owner_kind'] = Variable<String>(ownerKind);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
+    map['slot'] = Variable<String>(slot);
+    map['source_attachment_id'] = Variable<String>(sourceAttachmentId);
+    if (!nullToAbsent || derivedAttachmentId != null) {
+      map['derived_attachment_id'] = Variable<String>(derivedAttachmentId);
+    }
+    map['crop_json'] = Variable<String>(cropJson);
+    map['treatment_json'] = Variable<String>(treatmentJson);
+    map['disclosure_json'] = Variable<String>(disclosureJson);
+    map['theme_overrides_json'] = Variable<String>(themeOverridesJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  VisualAssetBindingRecordsCompanion toCompanion(bool nullToAbsent) {
+    return VisualAssetBindingRecordsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      ownerKind: Value(ownerKind),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
+      slot: Value(slot),
+      sourceAttachmentId: Value(sourceAttachmentId),
+      derivedAttachmentId: derivedAttachmentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(derivedAttachmentId),
+      cropJson: Value(cropJson),
+      treatmentJson: Value(treatmentJson),
+      disclosureJson: Value(disclosureJson),
+      themeOverridesJson: Value(themeOverridesJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory VisualAssetBindingRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VisualAssetBindingRecord(
+      id: serializer.fromJson<String>(json['id']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      ownerKind: serializer.fromJson<String>(json['ownerKind']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
+      slot: serializer.fromJson<String>(json['slot']),
+      sourceAttachmentId: serializer.fromJson<String>(
+        json['sourceAttachmentId'],
+      ),
+      derivedAttachmentId: serializer.fromJson<String?>(
+        json['derivedAttachmentId'],
+      ),
+      cropJson: serializer.fromJson<String>(json['cropJson']),
+      treatmentJson: serializer.fromJson<String>(json['treatmentJson']),
+      disclosureJson: serializer.fromJson<String>(json['disclosureJson']),
+      themeOverridesJson: serializer.fromJson<String>(
+        json['themeOverridesJson'],
+      ),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'projectId': serializer.toJson<String>(projectId),
+      'ownerKind': serializer.toJson<String>(ownerKind),
+      'ownerId': serializer.toJson<String?>(ownerId),
+      'slot': serializer.toJson<String>(slot),
+      'sourceAttachmentId': serializer.toJson<String>(sourceAttachmentId),
+      'derivedAttachmentId': serializer.toJson<String?>(derivedAttachmentId),
+      'cropJson': serializer.toJson<String>(cropJson),
+      'treatmentJson': serializer.toJson<String>(treatmentJson),
+      'disclosureJson': serializer.toJson<String>(disclosureJson),
+      'themeOverridesJson': serializer.toJson<String>(themeOverridesJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  VisualAssetBindingRecord copyWith({
+    String? id,
+    String? projectId,
+    String? ownerKind,
+    Value<String?> ownerId = const Value.absent(),
+    String? slot,
+    String? sourceAttachmentId,
+    Value<String?> derivedAttachmentId = const Value.absent(),
+    String? cropJson,
+    String? treatmentJson,
+    String? disclosureJson,
+    String? themeOverridesJson,
+    DateTime? updatedAt,
+  }) => VisualAssetBindingRecord(
+    id: id ?? this.id,
+    projectId: projectId ?? this.projectId,
+    ownerKind: ownerKind ?? this.ownerKind,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
+    slot: slot ?? this.slot,
+    sourceAttachmentId: sourceAttachmentId ?? this.sourceAttachmentId,
+    derivedAttachmentId: derivedAttachmentId.present
+        ? derivedAttachmentId.value
+        : this.derivedAttachmentId,
+    cropJson: cropJson ?? this.cropJson,
+    treatmentJson: treatmentJson ?? this.treatmentJson,
+    disclosureJson: disclosureJson ?? this.disclosureJson,
+    themeOverridesJson: themeOverridesJson ?? this.themeOverridesJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  VisualAssetBindingRecord copyWithCompanion(
+    VisualAssetBindingRecordsCompanion data,
+  ) {
+    return VisualAssetBindingRecord(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      ownerKind: data.ownerKind.present ? data.ownerKind.value : this.ownerKind,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      slot: data.slot.present ? data.slot.value : this.slot,
+      sourceAttachmentId: data.sourceAttachmentId.present
+          ? data.sourceAttachmentId.value
+          : this.sourceAttachmentId,
+      derivedAttachmentId: data.derivedAttachmentId.present
+          ? data.derivedAttachmentId.value
+          : this.derivedAttachmentId,
+      cropJson: data.cropJson.present ? data.cropJson.value : this.cropJson,
+      treatmentJson: data.treatmentJson.present
+          ? data.treatmentJson.value
+          : this.treatmentJson,
+      disclosureJson: data.disclosureJson.present
+          ? data.disclosureJson.value
+          : this.disclosureJson,
+      themeOverridesJson: data.themeOverridesJson.present
+          ? data.themeOverridesJson.value
+          : this.themeOverridesJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VisualAssetBindingRecord(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('slot: $slot, ')
+          ..write('sourceAttachmentId: $sourceAttachmentId, ')
+          ..write('derivedAttachmentId: $derivedAttachmentId, ')
+          ..write('cropJson: $cropJson, ')
+          ..write('treatmentJson: $treatmentJson, ')
+          ..write('disclosureJson: $disclosureJson, ')
+          ..write('themeOverridesJson: $themeOverridesJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    projectId,
+    ownerKind,
+    ownerId,
+    slot,
+    sourceAttachmentId,
+    derivedAttachmentId,
+    cropJson,
+    treatmentJson,
+    disclosureJson,
+    themeOverridesJson,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VisualAssetBindingRecord &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.ownerKind == this.ownerKind &&
+          other.ownerId == this.ownerId &&
+          other.slot == this.slot &&
+          other.sourceAttachmentId == this.sourceAttachmentId &&
+          other.derivedAttachmentId == this.derivedAttachmentId &&
+          other.cropJson == this.cropJson &&
+          other.treatmentJson == this.treatmentJson &&
+          other.disclosureJson == this.disclosureJson &&
+          other.themeOverridesJson == this.themeOverridesJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class VisualAssetBindingRecordsCompanion
+    extends UpdateCompanion<VisualAssetBindingRecord> {
+  final Value<String> id;
+  final Value<String> projectId;
+  final Value<String> ownerKind;
+  final Value<String?> ownerId;
+  final Value<String> slot;
+  final Value<String> sourceAttachmentId;
+  final Value<String?> derivedAttachmentId;
+  final Value<String> cropJson;
+  final Value<String> treatmentJson;
+  final Value<String> disclosureJson;
+  final Value<String> themeOverridesJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const VisualAssetBindingRecordsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.ownerKind = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.slot = const Value.absent(),
+    this.sourceAttachmentId = const Value.absent(),
+    this.derivedAttachmentId = const Value.absent(),
+    this.cropJson = const Value.absent(),
+    this.treatmentJson = const Value.absent(),
+    this.disclosureJson = const Value.absent(),
+    this.themeOverridesJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VisualAssetBindingRecordsCompanion.insert({
+    required String id,
+    required String projectId,
+    required String ownerKind,
+    this.ownerId = const Value.absent(),
+    required String slot,
+    required String sourceAttachmentId,
+    this.derivedAttachmentId = const Value.absent(),
+    this.cropJson = const Value.absent(),
+    this.treatmentJson = const Value.absent(),
+    this.disclosureJson = const Value.absent(),
+    this.themeOverridesJson = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       projectId = Value(projectId),
+       ownerKind = Value(ownerKind),
+       slot = Value(slot),
+       sourceAttachmentId = Value(sourceAttachmentId),
+       updatedAt = Value(updatedAt);
+  static Insertable<VisualAssetBindingRecord> custom({
+    Expression<String>? id,
+    Expression<String>? projectId,
+    Expression<String>? ownerKind,
+    Expression<String>? ownerId,
+    Expression<String>? slot,
+    Expression<String>? sourceAttachmentId,
+    Expression<String>? derivedAttachmentId,
+    Expression<String>? cropJson,
+    Expression<String>? treatmentJson,
+    Expression<String>? disclosureJson,
+    Expression<String>? themeOverridesJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (ownerKind != null) 'owner_kind': ownerKind,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (slot != null) 'slot': slot,
+      if (sourceAttachmentId != null)
+        'source_attachment_id': sourceAttachmentId,
+      if (derivedAttachmentId != null)
+        'derived_attachment_id': derivedAttachmentId,
+      if (cropJson != null) 'crop_json': cropJson,
+      if (treatmentJson != null) 'treatment_json': treatmentJson,
+      if (disclosureJson != null) 'disclosure_json': disclosureJson,
+      if (themeOverridesJson != null)
+        'theme_overrides_json': themeOverridesJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VisualAssetBindingRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? projectId,
+    Value<String>? ownerKind,
+    Value<String?>? ownerId,
+    Value<String>? slot,
+    Value<String>? sourceAttachmentId,
+    Value<String?>? derivedAttachmentId,
+    Value<String>? cropJson,
+    Value<String>? treatmentJson,
+    Value<String>? disclosureJson,
+    Value<String>? themeOverridesJson,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return VisualAssetBindingRecordsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      ownerKind: ownerKind ?? this.ownerKind,
+      ownerId: ownerId ?? this.ownerId,
+      slot: slot ?? this.slot,
+      sourceAttachmentId: sourceAttachmentId ?? this.sourceAttachmentId,
+      derivedAttachmentId: derivedAttachmentId ?? this.derivedAttachmentId,
+      cropJson: cropJson ?? this.cropJson,
+      treatmentJson: treatmentJson ?? this.treatmentJson,
+      disclosureJson: disclosureJson ?? this.disclosureJson,
+      themeOverridesJson: themeOverridesJson ?? this.themeOverridesJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (ownerKind.present) {
+      map['owner_kind'] = Variable<String>(ownerKind.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (slot.present) {
+      map['slot'] = Variable<String>(slot.value);
+    }
+    if (sourceAttachmentId.present) {
+      map['source_attachment_id'] = Variable<String>(sourceAttachmentId.value);
+    }
+    if (derivedAttachmentId.present) {
+      map['derived_attachment_id'] = Variable<String>(
+        derivedAttachmentId.value,
+      );
+    }
+    if (cropJson.present) {
+      map['crop_json'] = Variable<String>(cropJson.value);
+    }
+    if (treatmentJson.present) {
+      map['treatment_json'] = Variable<String>(treatmentJson.value);
+    }
+    if (disclosureJson.present) {
+      map['disclosure_json'] = Variable<String>(disclosureJson.value);
+    }
+    if (themeOverridesJson.present) {
+      map['theme_overrides_json'] = Variable<String>(themeOverridesJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VisualAssetBindingRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('slot: $slot, ')
+          ..write('sourceAttachmentId: $sourceAttachmentId, ')
+          ..write('derivedAttachmentId: $derivedAttachmentId, ')
+          ..write('cropJson: $cropJson, ')
+          ..write('treatmentJson: $treatmentJson, ')
+          ..write('disclosureJson: $disclosureJson, ')
+          ..write('themeOverridesJson: $themeOverridesJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $WorkspaceDraftRecordsTable extends WorkspaceDraftRecords
     with TableInfo<$WorkspaceDraftRecordsTable, WorkspaceDraftRecord> {
   @override
@@ -17576,6 +18928,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ArchiveImportRecordsTable(this);
   late final $SchemaMigrationRecordsTable schemaMigrationRecords =
       $SchemaMigrationRecordsTable(this);
+  late final $AppPreferenceRecordsTable appPreferenceRecords =
+      $AppPreferenceRecordsTable(this);
+  late final $ProjectPresentationRecordsTable projectPresentationRecords =
+      $ProjectPresentationRecordsTable(this);
+  late final $VisualAssetBindingRecordsTable visualAssetBindingRecords =
+      $VisualAssetBindingRecordsTable(this);
   late final $WorkspaceDraftRecordsTable workspaceDraftRecords =
       $WorkspaceDraftRecordsTable(this);
   late final $ChatChannelRecordsTable chatChannelRecords =
@@ -17621,6 +18979,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     modelUsageRecords,
     archiveImportRecords,
     schemaMigrationRecords,
+    appPreferenceRecords,
+    projectPresentationRecords,
+    visualAssetBindingRecords,
     workspaceDraftRecords,
     chatChannelRecords,
     chatMessageRecords,
@@ -23663,6 +25024,750 @@ typedef $$SchemaMigrationRecordsTableProcessedTableManager =
       SchemaMigrationRecord,
       PrefetchHooks Function()
     >;
+typedef $$AppPreferenceRecordsTableCreateCompanionBuilder =
+    AppPreferenceRecordsCompanion Function({
+      required String key,
+      required String valueJson,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$AppPreferenceRecordsTableUpdateCompanionBuilder =
+    AppPreferenceRecordsCompanion Function({
+      Value<String> key,
+      Value<String> valueJson,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$AppPreferenceRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppPreferenceRecordsTable> {
+  $$AppPreferenceRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get valueJson => $composableBuilder(
+    column: $table.valueJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppPreferenceRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppPreferenceRecordsTable> {
+  $$AppPreferenceRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get valueJson => $composableBuilder(
+    column: $table.valueJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppPreferenceRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppPreferenceRecordsTable> {
+  $$AppPreferenceRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get valueJson =>
+      $composableBuilder(column: $table.valueJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AppPreferenceRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppPreferenceRecordsTable,
+          AppPreferenceRecord,
+          $$AppPreferenceRecordsTableFilterComposer,
+          $$AppPreferenceRecordsTableOrderingComposer,
+          $$AppPreferenceRecordsTableAnnotationComposer,
+          $$AppPreferenceRecordsTableCreateCompanionBuilder,
+          $$AppPreferenceRecordsTableUpdateCompanionBuilder,
+          (
+            AppPreferenceRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $AppPreferenceRecordsTable,
+              AppPreferenceRecord
+            >,
+          ),
+          AppPreferenceRecord,
+          PrefetchHooks Function()
+        > {
+  $$AppPreferenceRecordsTableTableManager(
+    _$AppDatabase db,
+    $AppPreferenceRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppPreferenceRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppPreferenceRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AppPreferenceRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> valueJson = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppPreferenceRecordsCompanion(
+                key: key,
+                valueJson: valueJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String valueJson,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AppPreferenceRecordsCompanion.insert(
+                key: key,
+                valueJson: valueJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppPreferenceRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppPreferenceRecordsTable,
+      AppPreferenceRecord,
+      $$AppPreferenceRecordsTableFilterComposer,
+      $$AppPreferenceRecordsTableOrderingComposer,
+      $$AppPreferenceRecordsTableAnnotationComposer,
+      $$AppPreferenceRecordsTableCreateCompanionBuilder,
+      $$AppPreferenceRecordsTableUpdateCompanionBuilder,
+      (
+        AppPreferenceRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $AppPreferenceRecordsTable,
+          AppPreferenceRecord
+        >,
+      ),
+      AppPreferenceRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$ProjectPresentationRecordsTableCreateCompanionBuilder =
+    ProjectPresentationRecordsCompanion Function({
+      required String projectId,
+      Value<bool> followsGlobal,
+      Value<String> profileJson,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ProjectPresentationRecordsTableUpdateCompanionBuilder =
+    ProjectPresentationRecordsCompanion Function({
+      Value<String> projectId,
+      Value<bool> followsGlobal,
+      Value<String> profileJson,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ProjectPresentationRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProjectPresentationRecordsTable> {
+  $$ProjectPresentationRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get followsGlobal => $composableBuilder(
+    column: $table.followsGlobal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profileJson => $composableBuilder(
+    column: $table.profileJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProjectPresentationRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProjectPresentationRecordsTable> {
+  $$ProjectPresentationRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get followsGlobal => $composableBuilder(
+    column: $table.followsGlobal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get profileJson => $composableBuilder(
+    column: $table.profileJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProjectPresentationRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProjectPresentationRecordsTable> {
+  $$ProjectPresentationRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<bool> get followsGlobal => $composableBuilder(
+    column: $table.followsGlobal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get profileJson => $composableBuilder(
+    column: $table.profileJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ProjectPresentationRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProjectPresentationRecordsTable,
+          ProjectPresentationRecord,
+          $$ProjectPresentationRecordsTableFilterComposer,
+          $$ProjectPresentationRecordsTableOrderingComposer,
+          $$ProjectPresentationRecordsTableAnnotationComposer,
+          $$ProjectPresentationRecordsTableCreateCompanionBuilder,
+          $$ProjectPresentationRecordsTableUpdateCompanionBuilder,
+          (
+            ProjectPresentationRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $ProjectPresentationRecordsTable,
+              ProjectPresentationRecord
+            >,
+          ),
+          ProjectPresentationRecord,
+          PrefetchHooks Function()
+        > {
+  $$ProjectPresentationRecordsTableTableManager(
+    _$AppDatabase db,
+    $ProjectPresentationRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProjectPresentationRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ProjectPresentationRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ProjectPresentationRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> projectId = const Value.absent(),
+                Value<bool> followsGlobal = const Value.absent(),
+                Value<String> profileJson = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectPresentationRecordsCompanion(
+                projectId: projectId,
+                followsGlobal: followsGlobal,
+                profileJson: profileJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String projectId,
+                Value<bool> followsGlobal = const Value.absent(),
+                Value<String> profileJson = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectPresentationRecordsCompanion.insert(
+                projectId: projectId,
+                followsGlobal: followsGlobal,
+                profileJson: profileJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProjectPresentationRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProjectPresentationRecordsTable,
+      ProjectPresentationRecord,
+      $$ProjectPresentationRecordsTableFilterComposer,
+      $$ProjectPresentationRecordsTableOrderingComposer,
+      $$ProjectPresentationRecordsTableAnnotationComposer,
+      $$ProjectPresentationRecordsTableCreateCompanionBuilder,
+      $$ProjectPresentationRecordsTableUpdateCompanionBuilder,
+      (
+        ProjectPresentationRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $ProjectPresentationRecordsTable,
+          ProjectPresentationRecord
+        >,
+      ),
+      ProjectPresentationRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$VisualAssetBindingRecordsTableCreateCompanionBuilder =
+    VisualAssetBindingRecordsCompanion Function({
+      required String id,
+      required String projectId,
+      required String ownerKind,
+      Value<String?> ownerId,
+      required String slot,
+      required String sourceAttachmentId,
+      Value<String?> derivedAttachmentId,
+      Value<String> cropJson,
+      Value<String> treatmentJson,
+      Value<String> disclosureJson,
+      Value<String> themeOverridesJson,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$VisualAssetBindingRecordsTableUpdateCompanionBuilder =
+    VisualAssetBindingRecordsCompanion Function({
+      Value<String> id,
+      Value<String> projectId,
+      Value<String> ownerKind,
+      Value<String?> ownerId,
+      Value<String> slot,
+      Value<String> sourceAttachmentId,
+      Value<String?> derivedAttachmentId,
+      Value<String> cropJson,
+      Value<String> treatmentJson,
+      Value<String> disclosureJson,
+      Value<String> themeOverridesJson,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$VisualAssetBindingRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $VisualAssetBindingRecordsTable> {
+  $$VisualAssetBindingRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceAttachmentId => $composableBuilder(
+    column: $table.sourceAttachmentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get derivedAttachmentId => $composableBuilder(
+    column: $table.derivedAttachmentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cropJson => $composableBuilder(
+    column: $table.cropJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get treatmentJson => $composableBuilder(
+    column: $table.treatmentJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get themeOverridesJson => $composableBuilder(
+    column: $table.themeOverridesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VisualAssetBindingRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $VisualAssetBindingRecordsTable> {
+  $$VisualAssetBindingRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceAttachmentId => $composableBuilder(
+    column: $table.sourceAttachmentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get derivedAttachmentId => $composableBuilder(
+    column: $table.derivedAttachmentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cropJson => $composableBuilder(
+    column: $table.cropJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get treatmentJson => $composableBuilder(
+    column: $table.treatmentJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get themeOverridesJson => $composableBuilder(
+    column: $table.themeOverridesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VisualAssetBindingRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VisualAssetBindingRecordsTable> {
+  $$VisualAssetBindingRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerKind =>
+      $composableBuilder(column: $table.ownerKind, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get slot =>
+      $composableBuilder(column: $table.slot, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceAttachmentId => $composableBuilder(
+    column: $table.sourceAttachmentId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get derivedAttachmentId => $composableBuilder(
+    column: $table.derivedAttachmentId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cropJson =>
+      $composableBuilder(column: $table.cropJson, builder: (column) => column);
+
+  GeneratedColumn<String> get treatmentJson => $composableBuilder(
+    column: $table.treatmentJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get disclosureJson => $composableBuilder(
+    column: $table.disclosureJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get themeOverridesJson => $composableBuilder(
+    column: $table.themeOverridesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$VisualAssetBindingRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VisualAssetBindingRecordsTable,
+          VisualAssetBindingRecord,
+          $$VisualAssetBindingRecordsTableFilterComposer,
+          $$VisualAssetBindingRecordsTableOrderingComposer,
+          $$VisualAssetBindingRecordsTableAnnotationComposer,
+          $$VisualAssetBindingRecordsTableCreateCompanionBuilder,
+          $$VisualAssetBindingRecordsTableUpdateCompanionBuilder,
+          (
+            VisualAssetBindingRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $VisualAssetBindingRecordsTable,
+              VisualAssetBindingRecord
+            >,
+          ),
+          VisualAssetBindingRecord,
+          PrefetchHooks Function()
+        > {
+  $$VisualAssetBindingRecordsTableTableManager(
+    _$AppDatabase db,
+    $VisualAssetBindingRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VisualAssetBindingRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$VisualAssetBindingRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$VisualAssetBindingRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> ownerKind = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
+                Value<String> slot = const Value.absent(),
+                Value<String> sourceAttachmentId = const Value.absent(),
+                Value<String?> derivedAttachmentId = const Value.absent(),
+                Value<String> cropJson = const Value.absent(),
+                Value<String> treatmentJson = const Value.absent(),
+                Value<String> disclosureJson = const Value.absent(),
+                Value<String> themeOverridesJson = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VisualAssetBindingRecordsCompanion(
+                id: id,
+                projectId: projectId,
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                slot: slot,
+                sourceAttachmentId: sourceAttachmentId,
+                derivedAttachmentId: derivedAttachmentId,
+                cropJson: cropJson,
+                treatmentJson: treatmentJson,
+                disclosureJson: disclosureJson,
+                themeOverridesJson: themeOverridesJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String projectId,
+                required String ownerKind,
+                Value<String?> ownerId = const Value.absent(),
+                required String slot,
+                required String sourceAttachmentId,
+                Value<String?> derivedAttachmentId = const Value.absent(),
+                Value<String> cropJson = const Value.absent(),
+                Value<String> treatmentJson = const Value.absent(),
+                Value<String> disclosureJson = const Value.absent(),
+                Value<String> themeOverridesJson = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => VisualAssetBindingRecordsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                slot: slot,
+                sourceAttachmentId: sourceAttachmentId,
+                derivedAttachmentId: derivedAttachmentId,
+                cropJson: cropJson,
+                treatmentJson: treatmentJson,
+                disclosureJson: disclosureJson,
+                themeOverridesJson: themeOverridesJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VisualAssetBindingRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VisualAssetBindingRecordsTable,
+      VisualAssetBindingRecord,
+      $$VisualAssetBindingRecordsTableFilterComposer,
+      $$VisualAssetBindingRecordsTableOrderingComposer,
+      $$VisualAssetBindingRecordsTableAnnotationComposer,
+      $$VisualAssetBindingRecordsTableCreateCompanionBuilder,
+      $$VisualAssetBindingRecordsTableUpdateCompanionBuilder,
+      (
+        VisualAssetBindingRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $VisualAssetBindingRecordsTable,
+          VisualAssetBindingRecord
+        >,
+      ),
+      VisualAssetBindingRecord,
+      PrefetchHooks Function()
+    >;
 typedef $$WorkspaceDraftRecordsTableCreateCompanionBuilder =
     WorkspaceDraftRecordsCompanion Function({
       required String id,
@@ -26574,6 +28679,19 @@ class $AppDatabaseManager {
       $$SchemaMigrationRecordsTableTableManager(
         _db,
         _db.schemaMigrationRecords,
+      );
+  $$AppPreferenceRecordsTableTableManager get appPreferenceRecords =>
+      $$AppPreferenceRecordsTableTableManager(_db, _db.appPreferenceRecords);
+  $$ProjectPresentationRecordsTableTableManager
+  get projectPresentationRecords =>
+      $$ProjectPresentationRecordsTableTableManager(
+        _db,
+        _db.projectPresentationRecords,
+      );
+  $$VisualAssetBindingRecordsTableTableManager get visualAssetBindingRecords =>
+      $$VisualAssetBindingRecordsTableTableManager(
+        _db,
+        _db.visualAssetBindingRecords,
       );
   $$WorkspaceDraftRecordsTableTableManager get workspaceDraftRecords =>
       $$WorkspaceDraftRecordsTableTableManager(_db, _db.workspaceDraftRecords);
