@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:uuid/uuid.dart';
 
@@ -11,6 +12,7 @@ import '../models/model_failover.dart';
 import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
 import 'context_builder.dart';
+import 'actor_view_service.dart';
 import 'long_term_memory_service.dart';
 import 'model_call_budget.dart';
 
@@ -21,6 +23,7 @@ class AgentTurnResult {
     required this.success,
     required this.message,
     this.actionId,
+    this.actionIds = const [],
     this.budgetStopReason,
     this.cancelled = false,
   });
@@ -30,6 +33,7 @@ class AgentTurnResult {
   final bool success;
   final String message;
   final String? actionId;
+  final List<String> actionIds;
   final ModelBudgetStopReason? budgetStopReason;
   final bool cancelled;
 }
@@ -53,6 +57,7 @@ class AgentTurnRunner {
     int maxConcurrent = 3,
     String? simulationRunId,
     int? maxActions,
+    int actionsPerSeat = 1,
     bool includeAssist = true,
     ModelCallBudget? budget,
     AgentTurnCancellation? cancellation,
@@ -67,6 +72,13 @@ class AgentTurnRunner {
     if (maxActions != null && maxActions < 1) {
       return const [];
     }
+    if (actionsPerSeat < 1 || actionsPerSeat > 5) {
+      throw ArgumentError.value(
+        actionsPerSeat,
+        'actionsPerSeat',
+        '每个席位每轮行动数必须在 1–5 之间',
+      );
+    }
     final project = await database.findProject(projectId);
     if (project == null) throw StateError('世界不存在');
     SimulationRun? run;
@@ -80,12 +92,22 @@ class AgentTurnRunner {
       run = simulationRunFromRecord(runRecord);
     }
     final records = await database.loadEntities(projectId);
+    final typeRecords = await database.loadEntityTypes(projectId);
+    final typeNames = {for (final type in typeRecords) type.id: type.name};
+    final preferences = WorldPreferences.fromSettings(
+      decodeJsonMap(project.settingsJson),
+    );
     final eligible = records
         .where((record) {
           final entity = entityFromRecord(record);
           final seat = entity.seat;
           return (seat.mode == ControllerMode.aiAuto ||
                   (includeAssist && seat.mode == ControllerMode.aiAssist)) &&
+              _participates(
+                entity,
+                typeNames[entity.typeId] ?? '',
+                preferences.gameType,
+              ) &&
               seat.providerProfileId != null &&
               seat.model != null &&
               (run == null ||
@@ -107,6 +129,7 @@ class AgentTurnRunner {
               project: project,
               record: record,
               simulationRunId: simulationRunId,
+              actionsPerSeat: actionsPerSeat,
               budget: budget,
               cancellation: cancellation,
             ),
@@ -121,9 +144,17 @@ class AgentTurnRunner {
     required ProjectRecord project,
     required WorldEntityRecord record,
     String? simulationRunId,
+    int actionsPerSeat = 1,
     ModelCallBudget? budget,
     AgentTurnCancellation? cancellation,
   }) async {
+    if (actionsPerSeat < 1 || actionsPerSeat > 5) {
+      throw ArgumentError.value(
+        actionsPerSeat,
+        'actionsPerSeat',
+        '每个席位每轮行动数必须在 1–5 之间',
+      );
+    }
     final actor = entityFromRecord(record);
     try {
       cancellation?.throwIfCancelled();
@@ -139,26 +170,9 @@ class AgentTurnRunner {
         credentials: credentials,
         adapterBuilder: adapterBuilder,
       );
-      final documents = await database.loadCanonDocuments(project.id);
-      final knowledge = await database.loadKnowledge(
-        projectId: project.id,
-        observerId: actor.id,
-      );
-      final relationRecords = await database.loadRelations(project.id);
-      final relations = relationRecords
-          .map(relationFromRecord)
-          .where(
-            (relation) =>
-                relation.visibility == VisibilityLevel.public ||
-                relation.sourceId == actor.id ||
-                relation.targetId == actor.id,
-          )
-          .toList(growable: false);
-      final history = await database.loadBranchHistory(project.currentBranchId);
-      final recentEvents = history
-          .skip(history.length > 20 ? history.length - 20 : 0)
-          .map(eventFromRecord)
-          .toList(growable: false);
+      final actorView = await ActorViewService(
+        database,
+      ).build(projectId: project.id, actorId: actor.id, recentEventLimit: 20);
       final longTermSummaries = await LongTermMemoryService(database).retrieve(
         projectId: project.id,
         branchId: project.currentBranchId,
@@ -177,15 +191,23 @@ class AgentTurnRunner {
       final context = _contextBuilder.build(
         actor: actor,
         perspective: PerspectiveMode.immersive,
-        canonExcerpts: documents
-            .where((document) => document.status == CanonStatus.canon.name)
-            .map((document) => '# ${document.title}\n${document.body}')
-            .toList(growable: false),
-        knowledge: knowledge,
-        recentEvents: recentEvents,
-        visibleRelations: relations,
+        canonExcerpts: actorView.canonExcerpts,
+        knowledge: actorView.knowledge,
+        recentEvents: actorView.recentEvents,
+        visibleRelations: actorView.relations,
+        visibleEntities: actorView.entities,
         longTermSummaries: [?latestHandoff, ...longTermSummaries],
       );
+      final projectSettings = decodeJsonMap(project.settingsJson);
+      final preferences = WorldPreferences.fromSettings(projectSettings);
+      final immersive =
+          preferences.narrativeDensity == NarrativeDensity.immersive;
+      final english = projectSettings['contentLanguage'] == 'en';
+      int narrativeLength(String value) => english
+          ? RegExp(r"\b[\w'-]+\b").allMatches(value).length
+          : value.trim().runes.length;
+      final minimumActionLength = english ? 700 : 1000;
+      final maximumActionLength = english ? 1000 : 1400;
       final request = ModelRequest(
         requestId: _uuid.v4(),
         model: model,
@@ -195,12 +217,19 @@ class AgentTurnRunner {
             role: ModelRole.user,
             content:
                 '${context.context}\n\n'
-                '现在请基于自己的目标提交这一回合最重要的一项行动。',
+                '${_actionRequestInstruction(actionsPerSeat, immersive: immersive, english: english)}',
           ),
         ],
         temperature: actor.seat.temperature,
-        maxOutputTokens: actor.seat.maxOutputTokens,
-        responseSchema: context.allowedActionSchema,
+        maxOutputTokens: immersive
+            ? math.max(actor.seat.maxOutputTokens, 2400 * actionsPerSeat + 800)
+            : actor.seat.maxOutputTokens,
+        responseSchema: actionsPerSeat == 1
+            ? context.allowedActionSchema
+            : _multiActionSchema(
+                context.allowedActionSchema,
+                actionsPerSeat: actionsPerSeat,
+              ),
       );
       StructuredModelResult structuredResult;
       var usedFallback = false;
@@ -248,42 +277,89 @@ class AgentTurnRunner {
           );
         }
       }
-      final json = structuredResult.value;
+      var json = structuredResult.value;
       cancellation?.throwIfCancelled();
-      final actionId = _uuid.v4();
-      final resources = json['requestedResources'];
-      final action = ActionProposal(
-        id: actionId,
-        projectId: project.id,
-        branchId: project.currentBranchId,
-        simulationRunId: simulationRunId,
-        actorId: actor.id,
-        actionType: json['actionType'] as String? ?? '自由行动',
-        intent: json['intent'] as String? ?? '',
-        arguments: (json['arguments'] as List<Object?>? ?? const [])
-            .whereType<String>()
-            .toList(growable: false),
-        payload: const {},
-        targetIds: (json['targetIds'] as List<Object?>? ?? const [])
-            .whereType<String>()
-            .toList(growable: false),
-        requestedResources: (resources as Map<Object?, Object?>? ?? const {})
-            .map(
-              (key, value) => MapEntry(
-                key.toString(),
-                value is num ? value : num.tryParse(value.toString()) ?? 0,
-              ),
+      var actionJsons = _actionJsons(json, actionsPerSeat: actionsPerSeat);
+      if (immersive &&
+          actionJsons.any((action) {
+            final length = narrativeLength(action['intent'] as String? ?? '');
+            return length < minimumActionLength || length > maximumActionLength;
+          })) {
+        final lengths = actionJsons
+            .map((action) => narrativeLength(action['intent'] as String? ?? ''))
+            .join('、');
+        final unit = english ? 'English words' : '个中文字符';
+        final correctionRequest = ModelRequest(
+          requestId: _uuid.v4(),
+          model: request.model,
+          systemPrompt: request.systemPrompt,
+          messages: [
+            ...request.messages,
+            ModelMessage(
+              role: ModelRole.user,
+              content:
+                  '上一版各项 intent 字段长度为 $lengths $unit，不符合沉浸模式。'
+                  '请重新生成全部 $actionsPerSeat 项行动；每项完整行动正文必须直接写在 intent 字段，'
+                  '并严格控制在 $minimumActionLength–$maximumActionLength $unit。'
+                  'arguments 只列关键依据，'
+                  '不能把正文拆到 arguments 来规避长度。',
             ),
-        visibility: enumByName(
-          VisibilityLevel.values,
-          json['visibility'],
-          VisibilityLevel.private,
-        ),
-        status: ActionStatus.awaitingApproval,
-        createdAt: DateTime.now().toUtc(),
-      );
-      if (action.intent.trim().isEmpty) {
-        throw const FormatException('模型没有给出行动意图');
+          ],
+          temperature: math.min(request.temperature, 0.45),
+          maxOutputTokens: request.maxOutputTokens,
+          responseSchema: request.responseSchema,
+        );
+        structuredResult = usedFallback
+            ? await _runFallback(
+                project: project,
+                actor: actor,
+                request: correctionRequest,
+                simulationRunId: simulationRunId,
+                budget: budget,
+                cancellation: cancellation,
+              )
+            : await _invokeStructured(
+                project: project,
+                profile: profile,
+                adapter: primaryRuntime.adapter,
+                model: model,
+                request: correctionRequest,
+                simulationRunId: simulationRunId,
+                fallback: false,
+                budget: budget,
+                cancellation: cancellation,
+              );
+        json = structuredResult.value;
+        actionJsons = _actionJsons(json, actionsPerSeat: actionsPerSeat);
+        final invalidLengths = actionJsons
+            .map((action) => narrativeLength(action['intent'] as String? ?? ''))
+            .where(
+              (length) =>
+                  length < minimumActionLength || length > maximumActionLength,
+            )
+            .toList(growable: false);
+        if (invalidLengths.isNotEmpty) {
+          throw FormatException(
+            '模型两次未遵守沉浸行动 '
+            '$minimumActionLength–$maximumActionLength $unit 要求'
+            '（仍为 ${invalidLengths.join('、')}）',
+          );
+        }
+      }
+      final createdAt = DateTime.now().toUtc();
+      final actions = [
+        for (var index = 0; index < actionJsons.length; index++)
+          _actionFromJson(
+            actionJsons[index],
+            id: _uuid.v4(),
+            project: project,
+            simulationRunId: simulationRunId,
+            actorId: actor.id,
+            createdAt: createdAt.add(Duration(microseconds: index)),
+          ),
+      ];
+      for (final action in actions) {
+        _validateControlBoundary(actor, action);
       }
       final latestProject = await database.findProject(project.id);
       if (latestProject == null ||
@@ -306,13 +382,50 @@ class AgentTurnRunner {
         }
       }
       cancellation?.throwIfCancelled();
-      await database.saveActionProposal(action);
+      final interactionJobs =
+          <({String interactionId, ActionProposal action})>[];
+      await database.transaction(() async {
+        await database.saveActionProposals(actions);
+        for (final action in actions) {
+          final interactionKind = _interactionKind(action);
+          if (interactionKind == null || action.targetIds.isEmpty) continue;
+          final interactionId = await database.createInteraction(
+            projectId: action.projectId,
+            branchId: action.branchId,
+            simulationRunId: action.simulationRunId,
+            sourceActionId: action.id,
+            initiatorId: action.actorId,
+            targetIds: action.targetIds,
+            kind: interactionKind,
+            request: {
+              'body': action.intent,
+              'arguments': action.arguments,
+              'requestedResources': action.requestedResources,
+            },
+            visibility: action.visibility == VisibilityLevel.public
+                ? VisibilityLevel.public
+                : VisibilityLevel.restricted,
+          );
+          interactionJobs.add((interactionId: interactionId, action: action));
+        }
+      });
+      await _collectAiInteractionResponses(
+        project: project,
+        jobs: interactionJobs,
+        cancellation: cancellation,
+      );
+      final actionIds = actions
+          .map((action) => action.id)
+          .toList(growable: false);
       return AgentTurnResult(
         entityId: actor.id,
         entityName: actor.name,
         success: true,
-        message: usedFallback ? '主模型失败，已按预先授权使用备用模型提交行动提案' : '已提交行动提案',
-        actionId: actionId,
+        message: usedFallback
+            ? '主模型失败，已按预先授权使用备用模型提交 ${actions.length} 项行动提案'
+            : '已提交 ${actions.length} 项行动提案',
+        actionId: actionIds.first,
+        actionIds: actionIds,
       );
     } on ModelBudgetException catch (error) {
       return AgentTurnResult(
@@ -338,6 +451,314 @@ class AgentTurnRunner {
         message: error.toString(),
       );
     }
+  }
+
+  String _actionRequestInstruction(
+    int actionsPerSeat, {
+    required bool immersive,
+    required bool english,
+  }) {
+    final densityInstruction = immersive
+        ? english
+              ? 'Write each action as 700–1000 substantive English words. '
+                    'Cover purpose, reasoning, concrete steps, participants, '
+                    'resources, timing, secrecy, expected reactions, risks, '
+                    'contingencies, and follow-up plans.'
+              : '每项行动正文必须写到 1000–1400 个中文字符，且内容必须实质充足。'
+                    '依次写清目的、理由、具体步骤、参与部门或人物、资源投入、时间安排、'
+                    '保密方式、对其他参演者的预判、风险、备选方案和后续打算。'
+                    '完整正文必须直接放在 intent 字段中；arguments 只列关键依据。'
+        : english
+        ? 'Keep each action concise and concrete.'
+        : '每项行动保持在 120–250 个中文字符，具体而不空泛。';
+    if (actionsPerSeat == 1) {
+      return '$densityInstruction\n'
+          '现在请基于自己的目标提交这一回合最重要的一项行动。';
+    }
+    return '$densityInstruction\n'
+        '现在请基于自己的目标提交 $actionsPerSeat 项彼此不同、可以同时推进的行动。'
+        '第一项应是本轮主行动，其余行动应分别承担外交、情报、资源、舆论、支援或应变等不同作用；'
+        '不要把同一件事换句话重复，也不要宣称行动已经成功。'
+        '按 actions 数组返回，必须给足 $actionsPerSeat 项。';
+  }
+
+  bool _participates(WorldEntity entity, String typeName, GameType gameType) {
+    if (entity.playPolicy.confirmedByHost) {
+      return entity.playPolicy.participation == ActorParticipation.participant;
+    }
+    final normalized = typeName.toLowerCase();
+    final characterType =
+        normalized.contains('角色') ||
+        normalized.contains('人物') ||
+        normalized.contains('character');
+    return gameType == GameType.character ? characterType : !characterType;
+  }
+
+  void _validateControlBoundary(WorldEntity actor, ActionProposal action) {
+    final principalId = actor.playPolicy.principalId;
+    if (!actor.playPolicy.blocksBetrayal ||
+        principalId == null ||
+        !action.targetIds.contains(principalId)) {
+      return;
+    }
+    final text = '${action.actionType} ${action.intent}'.toLowerCase();
+    const hostileMarkers = [
+      '背叛',
+      '叛变',
+      '夺权',
+      '政变',
+      '推翻',
+      '攻击',
+      '刺杀',
+      'betray',
+      'defect',
+      'coup',
+      'overthrow',
+      'attack',
+      'assassinate',
+    ];
+    if (hostileMarkers.any(text.contains)) {
+      throw const FormatException('行动违反了主持确认的绝对忠诚/共享控制边界');
+    }
+  }
+
+  InteractionKind? _interactionKind(ActionProposal action) {
+    final text = '${action.actionType} ${action.intent}'.toLowerCase();
+    if (text.contains('交易') ||
+        text.contains('贸易') ||
+        text.contains('购买') ||
+        text.contains('出售') ||
+        text.contains('trade')) {
+      return InteractionKind.trade;
+    }
+    if (text.contains('结盟') ||
+        text.contains('同盟') ||
+        text.contains('联盟') ||
+        text.contains('alliance')) {
+      return InteractionKind.alliance;
+    }
+    if (text.contains('支援') ||
+        text.contains('援助') ||
+        text.contains('support')) {
+      return InteractionKind.support;
+    }
+    if (text.contains('邀请') || text.contains('invitation')) {
+      return InteractionKind.invitation;
+    }
+    if (text.contains('谈判') ||
+        text.contains('协商') ||
+        text.contains('交涉') ||
+        text.contains('negotiat')) {
+      return InteractionKind.negotiation;
+    }
+    return null;
+  }
+
+  Future<void> _collectAiInteractionResponses({
+    required ProjectRecord project,
+    required List<({String interactionId, ActionProposal action})> jobs,
+    AgentTurnCancellation? cancellation,
+  }) async {
+    final tasks =
+        <({String interactionId, ActionProposal action, String targetId})>[
+          for (final job in jobs)
+            for (final targetId in job.action.targetIds)
+              (
+                interactionId: job.interactionId,
+                action: job.action,
+                targetId: targetId,
+              ),
+        ];
+    var cursor = 0;
+    Future<void> worker() async {
+      while (true) {
+        final index = cursor++;
+        if (index >= tasks.length) return;
+        cancellation?.throwIfCancelled();
+        final task = tasks[index];
+        final targetRecord = await database.findEntity(task.targetId);
+        if (targetRecord == null) continue;
+        final target = entityFromRecord(targetRecord);
+        if (!{
+              ControllerMode.aiAuto,
+              ControllerMode.aiAssist,
+            }.contains(target.seat.mode) ||
+            target.seat.providerProfileId == null ||
+            target.seat.model?.trim().isNotEmpty != true) {
+          continue;
+        }
+        try {
+          final profile = await database.findProviderProfile(
+            target.seat.providerProfileId!,
+          );
+          if (profile == null) continue;
+          final runtime = await resolveProviderRuntime(
+            profile: profile,
+            credentials: credentials,
+            adapterBuilder: adapterBuilder,
+          );
+          final view = await ActorViewService(database).build(
+            projectId: project.id,
+            actorId: target.id,
+            recentEventLimit: 12,
+          );
+          final requestId = _uuid.v4();
+          final request = ModelRequest(
+            requestId: requestId,
+            model: target.seat.model!,
+            systemPrompt:
+                '你正在扮演“${target.name}”，刚收到另一位参演者的正式协商。'
+                '只能依据自己的目标、已知事实和对方明确送达的提案作决定。'
+                '不得使用主持人秘密或其他参演者未公开的资料。'
+                'decision 只能是 accept、reject 或 counter；body 要写清理由，'
+                'counter 时必须给出可以执行的新条件。',
+            messages: [
+              ModelMessage(
+                role: ModelRole.user,
+                content:
+                    '你的目标：${target.seat.goals.join('；')}\n'
+                    '你的已知事实：${view.knowledge.take(10).map((fact) => fact.content).join('；')}\n'
+                    '对方提案：${task.action.intent}\n'
+                    '补充依据：${task.action.arguments.join('；')}',
+              ),
+            ],
+            responseSchema: const {
+              'type': 'object',
+              'required': ['decision', 'body'],
+              'properties': {
+                'decision': {
+                  'type': 'string',
+                  'enum': ['accept', 'reject', 'counter'],
+                },
+                'body': {'type': 'string'},
+              },
+            },
+            temperature: target.seat.temperature,
+            maxOutputTokens: 900,
+          );
+          cancellation?.register(
+            requestId,
+            () => runtime.adapter.cancel(requestId),
+          );
+          try {
+            final result = await runtime.adapter.generateStructured(request);
+            final decision = result.value['decision'];
+            final status = switch (decision) {
+              'accept' => InteractionStatus.accepted,
+              'counter' => InteractionStatus.countered,
+              _ => InteractionStatus.rejected,
+            };
+            await database.respondToInteraction(
+              interactionId: task.interactionId,
+              responderId: target.id,
+              status: status,
+              response: {
+                'body': (result.value['body'] as String? ?? '').trim(),
+              },
+            );
+          } finally {
+            cancellation?.unregister(requestId);
+          }
+        } on AgentTurnCancelled {
+          rethrow;
+        } on Object {
+          // Human-controlled or temporarily unavailable counterparts remain in
+          // awaitingResponse and can answer from the communications page.
+        }
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < math.min(2, tasks.length); i++) worker(),
+    ]);
+  }
+
+  Map<String, Object?> _multiActionSchema(
+    Map<String, Object?> actionSchema, {
+    required int actionsPerSeat,
+  }) {
+    return {
+      'type': 'object',
+      'required': ['actions'],
+      'properties': {
+        'actions': {
+          'type': 'array',
+          'minItems': actionsPerSeat,
+          'maxItems': actionsPerSeat,
+          'items': actionSchema,
+        },
+      },
+    };
+  }
+
+  List<Map<String, Object?>> _actionJsons(
+    Map<String, Object?> json, {
+    required int actionsPerSeat,
+  }) {
+    if (actionsPerSeat == 1 && json['actions'] is! List<Object?>) {
+      return [json];
+    }
+    final rawActions = json['actions'];
+    if (rawActions is! List<Object?>) {
+      throw const FormatException('模型没有返回 actions 行动列表');
+    }
+    final actions = rawActions
+        .whereType<Map<Object?, Object?>>()
+        .map(
+          (item) => item.map((key, value) => MapEntry(key.toString(), value)),
+        )
+        .take(actionsPerSeat)
+        .toList(growable: false);
+    if (actions.length != actionsPerSeat) {
+      throw FormatException(
+        '模型应返回 $actionsPerSeat 项行动，实际返回 ${actions.length} 项',
+      );
+    }
+    return actions;
+  }
+
+  ActionProposal _actionFromJson(
+    Map<String, Object?> json, {
+    required String id,
+    required ProjectRecord project,
+    required String? simulationRunId,
+    required String actorId,
+    required DateTime createdAt,
+  }) {
+    final resources = json['requestedResources'];
+    final action = ActionProposal(
+      id: id,
+      projectId: project.id,
+      branchId: project.currentBranchId,
+      simulationRunId: simulationRunId,
+      actorId: actorId,
+      actionType: json['actionType'] as String? ?? '自由行动',
+      intent: json['intent'] as String? ?? '',
+      arguments: (json['arguments'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
+      payload: const {},
+      targetIds: (json['targetIds'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
+      requestedResources: (resources as Map<Object?, Object?>? ?? const {}).map(
+        (key, value) => MapEntry(
+          key.toString(),
+          value is num ? value : num.tryParse(value.toString()) ?? 0,
+        ),
+      ),
+      visibility: enumByName(
+        VisibilityLevel.values,
+        json['visibility'],
+        VisibilityLevel.private,
+      ),
+      status: ActionStatus.awaitingApproval,
+      createdAt: createdAt,
+    );
+    if (action.intent.trim().isEmpty) {
+      throw const FormatException('模型没有给出行动意图');
+    }
+    return action;
   }
 
   Future<StructuredModelResult> _runFallback({

@@ -97,6 +97,7 @@ class SimulationService {
   Future<ActionCommitResult> approveAction(
     ActionProposalRecord record, {
     required String publicNarrative,
+    String adjudicationNarrative = '',
     int? randomSeed,
   }) async {
     final action = actionFromRecord(record);
@@ -227,6 +228,8 @@ class SimulationService {
         'arguments': action.arguments,
         'targets': action.targetIds,
         'resources': action.requestedResources,
+        if (adjudicationNarrative.trim().isNotEmpty)
+          'adjudicationNarrative': adjudicationNarrative.trim(),
         'ruleEvaluations': ruleAudits,
         if (entityChanged)
           'stateDiff': {

@@ -52,6 +52,8 @@ void main() {
       'DeepSeek · model\nEnabled',
     );
     expect(translateEnglish('更新于 07月26日 15:15'), 'Updated 07月26日 15:15');
+    expect(translateEnglish(r'输入 $1.2500 / 100万'), r'Input $1.2500 / 1M');
+    expect(translateEnglish(r'输出 $3.5000 / 100万'), r'Output $3.5000 / 1M');
   });
 
   testWidgets('simple mode keeps one world and can reveal advanced tools', (
@@ -146,6 +148,8 @@ void main() {
         .toList(growable: false);
     expect(visibleChinese, isEmpty, reason: visibleChinese.join('\n'));
 
+    await tester.tap(find.text('Cancel'));
+    await _pumpFrames(tester);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
@@ -228,6 +232,52 @@ void main() {
       'Please expand this world background, list its main conflicts, social '
       'order, and the questions I need to decide.',
     );
+    final visibleChinese = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((text) => RegExp(r'[\u3400-\u9fff]').hasMatch(text))
+        .toList(growable: false);
+    expect(visibleChinese, isEmpty, reason: visibleChinese.join('\n'));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('English simulation guide has no untranslated interface labels', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await database.createProject(
+      name: 'Harbor of Ash',
+      description: 'Rival councils compete over the last open sea lane.',
+      workspaceMode: WorkspaceMode.advanced.name,
+      contentLanguage: 'en',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: AppLocaleScope(
+          language: AppLanguage.english,
+          onLanguageChanged: (_) {},
+          child: MaterialApp(home: WorkspaceScreen(projectId: projectId)),
+        ),
+      ),
+    );
+    await _pumpFrames(tester);
+    await tester.tap(find.byIcon(Icons.play_circle_outline).first);
+    await _pumpFrames(tester);
+
+    expect(find.text('Start turn'), findsOneWidget);
+    expect(find.text('Collect actions'), findsOneWidget);
+    expect(find.text('Host adjudication'), findsOneWidget);
+    expect(find.text('① Start a new turn'), findsOneWidget);
+    expect(find.text('Add an action yourself'), findsOneWidget);
     final visibleChinese = tester
         .widgetList<Text>(find.byType(Text))
         .map((widget) => widget.data ?? '')

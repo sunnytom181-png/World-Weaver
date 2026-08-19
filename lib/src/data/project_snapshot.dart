@@ -46,6 +46,18 @@ extension ProjectSnapshotStore on AppDatabase {
       memorySummaryRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
     final attachments = await loadAttachments(projectId);
+    final workspaceDrafts = await (select(
+      workspaceDraftRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final chatChannels = await (select(
+      chatChannelRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final chatMessages = await (select(
+      chatMessageRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final interactions = await (select(
+      interactionRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
 
     return {
       'snapshotVersion': ProjectSnapshotMigrations.currentVersion,
@@ -78,6 +90,7 @@ extension ProjectSnapshotStore on AppDatabase {
             'title': row.title,
             'body': row.body,
             'status': row.status,
+            'disclosure': jsonDecode(row.disclosureJson),
             'sortOrder': row.sortOrder,
             'updatedAt': row.updatedAt.toIso8601String(),
           },
@@ -104,6 +117,8 @@ extension ProjectSnapshotStore on AppDatabase {
             'values': jsonDecode(row.valuesJson),
             'tags': jsonDecode(row.tagsJson),
             'seat': _sanitizedSeat(jsonDecode(row.seatJson)),
+            'playPolicy': jsonDecode(row.playPolicyJson),
+            'disclosure': jsonDecode(row.disclosureJson),
             'updatedAt': row.updatedAt.toIso8601String(),
           },
       ],
@@ -231,6 +246,69 @@ extension ProjectSnapshotStore on AppDatabase {
             'createdAt': row.createdAt.toIso8601String(),
           },
       ],
+      'workspaceDrafts': [
+        for (final row in workspaceDrafts)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'surface': row.surface,
+            'contextKey': row.contextKey,
+            'payload': jsonDecode(row.payloadJson),
+            'status': row.status,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'chatChannels': [
+        for (final row in chatChannels)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'kind': row.kind,
+            'title': row.title,
+            'memberIds': jsonDecode(row.memberIdsJson),
+            'linkedInteractionId': row.linkedInteractionId,
+            'createdById': row.createdById,
+            'isActive': row.isActive,
+            'createdAt': row.createdAt.toIso8601String(),
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'chatMessages': [
+        for (final row in chatMessages)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'channelId': row.channelId,
+            'senderId': row.senderId,
+            'body': row.body,
+            'visibility': row.visibility,
+            'sourceEventId': row.sourceEventId,
+            'deliverAt': row.deliverAt.toIso8601String(),
+            'createdAt': row.createdAt.toIso8601String(),
+          },
+      ],
+      'interactions': [
+        for (final row in interactions)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'branchId': row.branchId,
+            'simulationRunId': row.simulationRunId,
+            'sourceActionId': row.sourceActionId,
+            'initiatorId': row.initiatorId,
+            'targetIds': jsonDecode(row.targetIdsJson),
+            'kind': row.kind,
+            'status': row.status,
+            'request': jsonDecode(row.requestJson),
+            'response': jsonDecode(row.responseJson),
+            'visibility': row.visibility,
+            'createdAt': row.createdAt.toIso8601String(),
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
     };
   }
 
@@ -253,6 +331,10 @@ extension ProjectSnapshotStore on AppDatabase {
       'knowledge',
       'memorySummaries',
       'attachments',
+      'workspaceDrafts',
+      'chatChannels',
+      'chatMessages',
+      'interactions',
     ];
     final records = <String, List<Map<String, Object?>>>{
       for (final section in sections)
@@ -356,6 +438,15 @@ extension ProjectSnapshotStore on AppDatabase {
             title: _string(row['title'], 'canonDocuments.title'),
             body: Value(row['body'] as String? ?? ''),
             status: _string(row['status'], 'canonDocuments.status'),
+            disclosureJson: Value(
+              encodeJson(
+                _remapIds(
+                  row['disclosure'] ??
+                      const {'tier': 'public', 'audienceIds': <String>[]},
+                  idMap,
+                ),
+              ),
+            ),
             sortOrder: Value((row['sortOrder'] as num?)?.toInt() ?? 0),
             updatedAt: _date(row['updatedAt'], 'canonDocuments.updatedAt'),
           ),
@@ -390,6 +481,12 @@ extension ProjectSnapshotStore on AppDatabase {
             valuesJson: encodeJson(_remapIds(row['values'], idMap)),
             tagsJson: encodeJson(row['tags'] ?? const []),
             seatJson: encodeJson(seat),
+            playPolicyJson: Value(
+              encodeJson(_remapIds(row['playPolicy'] ?? const {}, idMap)),
+            ),
+            disclosureJson: Value(
+              encodeJson(_remapIds(row['disclosure'] ?? const {}, idMap)),
+            ),
             updatedAt: _date(row['updatedAt'], 'entities.updatedAt'),
           ),
         );
@@ -643,6 +740,121 @@ extension ProjectSnapshotStore on AppDatabase {
             sha256: expectedSha,
             content: content,
             createdAt: _date(row['createdAt'], 'attachments.createdAt'),
+          ),
+        );
+      }
+      for (final row in records['workspaceDrafts']!) {
+        final sourceBranchId = row['branchId'] as String? ?? '';
+        await into(workspaceDraftRecords).insert(
+          WorkspaceDraftRecordsCompanion.insert(
+            id: mappedId(row['id'], 'workspaceDrafts.id'),
+            projectId: projectId,
+            branchId: Value(
+              sourceBranchId.isEmpty
+                  ? ''
+                  : mappedId(sourceBranchId, 'workspaceDrafts.branchId'),
+            ),
+            surface: _string(row['surface'], 'workspaceDrafts.surface'),
+            contextKey: Value(
+              _remapIds(row['contextKey'] as String? ?? '', idMap) as String,
+            ),
+            payloadJson: encodeJson(_remapIds(row['payload'], idMap)),
+            status: Value(row['status'] as String? ?? 'editing'),
+            updatedAt: _date(row['updatedAt'], 'workspaceDrafts.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['interactions']!) {
+        await into(interactionRecords).insert(
+          InteractionRecordsCompanion.insert(
+            id: mappedId(row['id'], 'interactions.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'interactions.branchId'),
+            simulationRunId: Value(
+              row['simulationRunId'] == null
+                  ? null
+                  : mappedId(
+                      row['simulationRunId'],
+                      'interactions.simulationRunId',
+                    ),
+            ),
+            sourceActionId: Value(
+              row['sourceActionId'] == null
+                  ? null
+                  : mappedId(
+                      row['sourceActionId'],
+                      'interactions.sourceActionId',
+                    ),
+            ),
+            initiatorId: mappedId(
+              row['initiatorId'],
+              'interactions.initiatorId',
+            ),
+            targetIdsJson: encodeJson(_remapIds(row['targetIds'], idMap)),
+            kind: _string(row['kind'], 'interactions.kind'),
+            status: _string(row['status'], 'interactions.status'),
+            requestJson: encodeJson(_remapIds(row['request'], idMap)),
+            responseJson: Value(
+              encodeJson(_remapIds(row['response'] ?? const {}, idMap)),
+            ),
+            visibility: _string(row['visibility'], 'interactions.visibility'),
+            createdAt: _date(row['createdAt'], 'interactions.createdAt'),
+            updatedAt: _date(row['updatedAt'], 'interactions.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['chatChannels']!) {
+        await into(chatChannelRecords).insert(
+          ChatChannelRecordsCompanion.insert(
+            id: mappedId(row['id'], 'chatChannels.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'chatChannels.branchId'),
+            kind: _string(row['kind'], 'chatChannels.kind'),
+            title: _string(row['title'], 'chatChannels.title'),
+            memberIdsJson: encodeJson(_remapIds(row['memberIds'], idMap)),
+            linkedInteractionId: Value(
+              row['linkedInteractionId'] == null
+                  ? null
+                  : mappedId(
+                      row['linkedInteractionId'],
+                      'chatChannels.linkedInteractionId',
+                    ),
+            ),
+            createdById: Value(
+              row['createdById'] == null
+                  ? null
+                  : mappedId(row['createdById'], 'chatChannels.createdById'),
+            ),
+            isActive: Value(row['isActive'] as bool? ?? true),
+            createdAt: _date(row['createdAt'], 'chatChannels.createdAt'),
+            updatedAt: _date(row['updatedAt'], 'chatChannels.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['chatMessages']!) {
+        await into(chatMessageRecords).insert(
+          ChatMessageRecordsCompanion.insert(
+            id: mappedId(row['id'], 'chatMessages.id'),
+            projectId: projectId,
+            branchId: mappedId(row['branchId'], 'chatMessages.branchId'),
+            channelId: mappedId(row['channelId'], 'chatMessages.channelId'),
+            senderId: Value(
+              row['senderId'] == null
+                  ? null
+                  : mappedId(row['senderId'], 'chatMessages.senderId'),
+            ),
+            body: _string(row['body'], 'chatMessages.body'),
+            visibility: _string(row['visibility'], 'chatMessages.visibility'),
+            sourceEventId: Value(
+              row['sourceEventId'] == null
+                  ? null
+                  : mappedId(
+                      row['sourceEventId'],
+                      'chatMessages.sourceEventId',
+                    ),
+            ),
+            deliverAt: _date(row['deliverAt'], 'chatMessages.deliverAt'),
+            createdAt: _date(row['createdAt'], 'chatMessages.createdAt'),
           ),
         );
       }

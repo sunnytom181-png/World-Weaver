@@ -3,6 +3,29 @@ import 'dart:typed_data';
 
 enum CanonStatus { draft, canon, retired }
 
+enum GameType { strategy, character }
+
+enum NarrativeDensity { concise, immersive }
+
+enum ActorParticipation { participant, npc, supporting }
+
+enum LoyaltyPolicy { ordinary, absolute }
+
+enum DisclosureTier { public, familiar, trusted, secret, creatorOnly }
+
+enum ChatChannelKind { publicLobby, group, direct }
+
+enum InteractionKind { negotiation, trade, alliance, support, invitation }
+
+enum InteractionStatus {
+  awaitingResponse,
+  accepted,
+  rejected,
+  countered,
+  expired,
+  resolved,
+}
+
 enum FieldKind {
   shortText,
   longText,
@@ -107,6 +130,135 @@ T enumByName<T extends Enum>(Iterable<T> values, Object? raw, T fallback) {
   );
 }
 
+class WorldPreferences {
+  const WorldPreferences({
+    this.gameType = GameType.strategy,
+    this.narrativeDensity = NarrativeDensity.concise,
+    this.socialSimulationEnabled = true,
+    this.ambientChatChance = 0.35,
+  });
+
+  final GameType gameType;
+  final NarrativeDensity narrativeDensity;
+  final bool socialSimulationEnabled;
+  final double ambientChatChance;
+
+  factory WorldPreferences.fromSettings(Map<String, Object?> settings) {
+    final rawChance =
+        (settings['ambientChatChance'] as num?)?.toDouble() ?? 0.35;
+    return WorldPreferences(
+      gameType: enumByName(
+        GameType.values,
+        settings['gameType'],
+        GameType.strategy,
+      ),
+      narrativeDensity: enumByName(
+        NarrativeDensity.values,
+        settings['narrativeDensity'],
+        NarrativeDensity.concise,
+      ),
+      socialSimulationEnabled:
+          settings['socialSimulationEnabled'] as bool? ?? true,
+      ambientChatChance: rawChance.clamp(0, 1),
+    );
+  }
+
+  Map<String, Object?> applyTo(Map<String, Object?> settings) {
+    return Map<String, Object?>.from(settings)
+      ..['gameType'] = gameType.name
+      ..['narrativeDensity'] = narrativeDensity.name
+      ..['socialSimulationEnabled'] = socialSimulationEnabled
+      ..['ambientChatChance'] = ambientChatChance;
+  }
+}
+
+class ActorPlayPolicy {
+  const ActorPlayPolicy({
+    this.participation = ActorParticipation.npc,
+    this.principalId,
+    this.loyalty = LoyaltyPolicy.ordinary,
+    this.confirmedByHost = false,
+  });
+
+  final ActorParticipation participation;
+  final String? principalId;
+  final LoyaltyPolicy loyalty;
+  final bool confirmedByHost;
+
+  bool get canActIndependently =>
+      participation == ActorParticipation.participant;
+
+  bool get blocksBetrayal =>
+      principalId != null &&
+      loyalty == LoyaltyPolicy.absolute &&
+      confirmedByHost;
+
+  Map<String, Object?> toJson() => {
+    'participation': participation.name,
+    if (principalId != null) 'principalId': principalId,
+    'loyalty': loyalty.name,
+    'confirmedByHost': confirmedByHost,
+  };
+
+  factory ActorPlayPolicy.fromJson(Map<String, Object?> json) {
+    return ActorPlayPolicy(
+      participation: enumByName(
+        ActorParticipation.values,
+        json['participation'],
+        ActorParticipation.npc,
+      ),
+      principalId: json['principalId'] as String?,
+      loyalty: enumByName(
+        LoyaltyPolicy.values,
+        json['loyalty'],
+        LoyaltyPolicy.ordinary,
+      ),
+      confirmedByHost: json['confirmedByHost'] as bool? ?? false,
+    );
+  }
+}
+
+class EntityDisclosurePolicy {
+  const EntityDisclosurePolicy({
+    this.summary = DisclosureTier.public,
+    this.fieldTiers = const {},
+  });
+
+  final DisclosureTier summary;
+  final Map<String, DisclosureTier> fieldTiers;
+
+  DisclosureTier tierFor(String fieldKey) =>
+      fieldTiers[fieldKey] ?? DisclosureTier.creatorOnly;
+
+  Map<String, Object?> toJson() => {
+    'summary': summary.name,
+    'fieldTiers': {
+      for (final entry in fieldTiers.entries) entry.key: entry.value.name,
+    },
+  };
+
+  factory EntityDisclosurePolicy.fromJson(Map<String, Object?> json) {
+    final rawTiers = json['fieldTiers'];
+    return EntityDisclosurePolicy(
+      summary: enumByName(
+        DisclosureTier.values,
+        json['summary'],
+        DisclosureTier.public,
+      ),
+      fieldTiers: rawTiers is Map<Object?, Object?>
+          ? {
+              for (final entry in rawTiers.entries)
+                entry.key.toString(): enumByName(
+                  DisclosureTier.values,
+                  entry.value,
+                  DisclosureTier.creatorOnly,
+                ),
+            }
+          : const {},
+    );
+  }
+}
+
 class EntityFieldDefinition {
   const EntityFieldDefinition({
     required this.key,
@@ -116,6 +268,7 @@ class EntityFieldDefinition {
     this.required = false,
     this.defaultValue,
     this.options = const [],
+    this.defaultDisclosure = DisclosureTier.creatorOnly,
   });
 
   final String key;
@@ -125,6 +278,7 @@ class EntityFieldDefinition {
   final bool required;
   final Object? defaultValue;
   final List<String> options;
+  final DisclosureTier defaultDisclosure;
 
   Map<String, Object?> toJson() => {
     'key': key,
@@ -134,6 +288,7 @@ class EntityFieldDefinition {
     'required': required,
     'defaultValue': defaultValue,
     'options': options,
+    'defaultDisclosure': defaultDisclosure.name,
   };
 
   factory EntityFieldDefinition.fromJson(Map<String, Object?> json) {
@@ -147,6 +302,11 @@ class EntityFieldDefinition {
       options: (json['options'] as List<Object?>? ?? const [])
           .whereType<String>()
           .toList(growable: false),
+      defaultDisclosure: enumByName(
+        DisclosureTier.values,
+        json['defaultDisclosure'],
+        DisclosureTier.creatorOnly,
+      ),
     );
   }
 }
@@ -262,6 +422,8 @@ class WorldEntity {
     required this.values,
     required this.tags,
     required this.seat,
+    this.playPolicy = const ActorPlayPolicy(),
+    this.disclosure = const EntityDisclosurePolicy(),
   });
 
   final String id;
@@ -272,6 +434,8 @@ class WorldEntity {
   final Map<String, Object?> values;
   final Set<String> tags;
   final AgentSeat seat;
+  final ActorPlayPolicy playPolicy;
+  final EntityDisclosurePolicy disclosure;
 
   WorldEntity copyWith({
     String? name,
@@ -279,6 +443,8 @@ class WorldEntity {
     Map<String, Object?>? values,
     Set<String>? tags,
     AgentSeat? seat,
+    ActorPlayPolicy? playPolicy,
+    EntityDisclosurePolicy? disclosure,
   }) {
     return WorldEntity(
       id: id,
@@ -289,6 +455,8 @@ class WorldEntity {
       values: values ?? this.values,
       tags: tags ?? this.tags,
       seat: seat ?? this.seat,
+      playPolicy: playPolicy ?? this.playPolicy,
+      disclosure: disclosure ?? this.disclosure,
     );
   }
 }

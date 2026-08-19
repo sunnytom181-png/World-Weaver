@@ -8,7 +8,9 @@ import '../../data/app_database.dart';
 import '../../data/mappers.dart';
 import '../../domain/models.dart';
 import '../../factions/faction_schema.dart';
+import '../../simulation/model_request_coordinator.dart';
 import '../../state/providers.dart';
+import '../../worldbuilding/faction_assistant.dart';
 import '../motion.dart';
 
 class FactionsPage extends ConsumerWidget {
@@ -20,6 +22,9 @@ class FactionsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final types = ref.watch(entityTypesProvider(projectId));
     final entities = ref.watch(entitiesProvider(projectId));
+    final providerProfiles =
+        ref.watch(providerProfilesProvider).value ??
+        const <ProviderProfileRecord>[];
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -53,6 +58,13 @@ class FactionsPage extends ConsumerWidget {
                 ),
                 icon: const Icon(Icons.add),
                 label: const AppText('新建大阵营'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: providerProfiles.isEmpty
+                    ? null
+                    : () => _generateFactions(context, ref, providerProfiles),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const AppText('AI 规划阵营树'),
               ),
             ],
           ),
@@ -118,6 +130,251 @@ class FactionsPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _generateFactions(
+    BuildContext context,
+    WidgetRef ref,
+    List<ProviderProfileRecord> profiles,
+  ) async {
+    final brief = TextEditingController();
+    var profileId = profiles.first.id;
+    var running = false;
+    var applying = false;
+    FactionProposal? proposal;
+    var selected = <int>{};
+    ModelOperationHandle? operation;
+    final result = await showDialog<FactionApplySummary>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> generate() async {
+            setDialogState(() => running = true);
+            operation = ref
+                .read(modelRequestCoordinatorProvider)
+                .begin('AI 阵营规划');
+            try {
+              final generated =
+                  await FactionAssistant(
+                    database: ref.read(databaseProvider),
+                    credentials: ref.read(credentialStoreProvider),
+                  ).generate(
+                    projectId: projectId,
+                    providerProfileId: profileId,
+                    brief: brief.text,
+                    cancellation: operation!.cancellation,
+                  );
+              if (!context.mounted) return;
+              setDialogState(() {
+                proposal = generated;
+                selected = {
+                  for (var i = 0; i < generated.factions.length; i++) i,
+                };
+              });
+            } on Object catch (error) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: AppText(error.toString())));
+              }
+            } finally {
+              operation?.complete();
+              operation = null;
+              if (context.mounted) setDialogState(() => running = false);
+            }
+          }
+
+          Future<void> apply() async {
+            final current = proposal;
+            if (current == null || selected.isEmpty) return;
+            setDialogState(() => applying = true);
+            try {
+              final summary =
+                  await FactionAssistant(
+                    database: ref.read(databaseProvider),
+                    credentials: ref.read(credentialStoreProvider),
+                  ).apply(
+                    projectId: projectId,
+                    proposal: current,
+                    selectedIndexes: selected,
+                  );
+              if (context.mounted) Navigator.pop(dialogContext, summary);
+            } on Object catch (error) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: AppText(error.toString())));
+                setDialogState(() => applying = false);
+              }
+            }
+          }
+
+          final current = proposal;
+          return AlertDialog(
+            title: AppText(current == null ? 'AI 规划阵营树' : '审核阵营与下级派系'),
+            content: SizedBox(
+              width: 760,
+              height: 620,
+              child: current == null
+                  ? Column(
+                      children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: AppText(
+                            'AI 会依据现有世界设定规划大阵营、下级派系，并建议已有政权或角色的归属。结果仍需你确认。',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<String>(
+                          initialValue: profileId,
+                          decoration: InputDecoration(
+                            labelText: appText(context, '使用模型'),
+                          ),
+                          items: profiles
+                              .map(
+                                (profile) => DropdownMenuItem(
+                                  value: profile.id,
+                                  child: AppText(
+                                    '${profile.name} · ${profile.defaultModel}',
+                                  ),
+                                ),
+                              )
+                              .toList(growable: false),
+                          onChanged: running
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    setDialogState(() => profileId = value);
+                                  }
+                                },
+                        ),
+                        const SizedBox(height: 14),
+                        Expanded(
+                          child: TextField(
+                            controller: brief,
+                            expands: true,
+                            maxLines: null,
+                            textAlignVertical: TextAlignVertical.top,
+                            decoration: InputDecoration(
+                              labelText: appText(context, '补充要求（可留空）'),
+                              hintText: appText(
+                                context,
+                                '例如：至少有三个跨国大阵营，每个阵营包含两到三个内部派系。',
+                              ),
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      children: [
+                        AppText(current.summary),
+                        const SizedBox(height: 12),
+                        for (
+                          var index = 0;
+                          index < current.factions.length;
+                          index++
+                        )
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: selected.contains(index),
+                            title: AppText(
+                              '${current.factions[index].parentKey == null ? '大阵营' : '下级派系'}'
+                              ' · ${current.factions[index].name}',
+                            ),
+                            subtitle: AppText(
+                              '${current.factions[index].summary}\n'
+                              '建议成员：${current.factions[index].memberNames.isEmpty ? '暂无' : current.factions[index].memberNames.join('、')}',
+                              maxLines: 8,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onChanged: applying
+                                ? null
+                                : (checked) {
+                                    setDialogState(() {
+                                      if (checked == true) {
+                                        selected.add(index);
+                                        var parentKey =
+                                            current.factions[index].parentKey;
+                                        while (parentKey != null) {
+                                          final parentIndex = current.factions
+                                              .indexWhere(
+                                                (item) => item.key == parentKey,
+                                              );
+                                          if (parentIndex < 0) break;
+                                          selected.add(parentIndex);
+                                          parentKey = current
+                                              .factions[parentIndex]
+                                              .parentKey;
+                                        }
+                                      } else {
+                                        final removedKey =
+                                            current.factions[index].key;
+                                        selected.removeWhere(
+                                          (candidate) =>
+                                              candidate == index ||
+                                              current
+                                                      .factions[candidate]
+                                                      .parentKey ==
+                                                  removedKey,
+                                        );
+                                      }
+                                    });
+                                  },
+                          ),
+                      ],
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: running || applying
+                    ? () => operation?.cancel()
+                    : current == null
+                    ? () => Navigator.pop(dialogContext)
+                    : () => setDialogState(() => proposal = null),
+                child: AppText(
+                  running
+                      ? '取消生成'
+                      : current == null
+                      ? '关闭'
+                      : '返回修改',
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: running || applying
+                    ? null
+                    : current == null
+                    ? generate
+                    : selected.isEmpty
+                    ? null
+                    : apply,
+                icon: running || applying
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_awesome_outlined),
+                label: AppText(current == null ? '生成阵营草案' : '审核通过并加入世界'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    brief.dispose();
+    operation?.complete();
+    if (result != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: AppText(
+            '已加入 ${result.factionCount} 个阵营 / 派系，'
+            '写入 ${result.membershipCount} 条成员归属。',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _editFaction(

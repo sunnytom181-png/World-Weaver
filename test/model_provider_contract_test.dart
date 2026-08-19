@@ -4,9 +4,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:world_weaver/src/models/adapter_factory.dart';
 import 'package:world_weaver/src/models/http_adapters.dart';
 import 'package:world_weaver/src/models/model_failover.dart';
 import 'package:world_weaver/src/models/model_provider.dart';
+import 'package:world_weaver/src/models/provider_catalog.dart';
 
 void main() {
   const request = ModelRequest(
@@ -58,6 +60,118 @@ void main() {
           (name) => name.toLowerCase() == 'authorization',
         ),
         hasLength(1),
+      );
+    },
+  );
+
+  test(
+    'DeepSeek follows explicit reasoning mode for structured requests',
+    () async {
+      final http = _RecordedHttpAdapter(
+        (_) => _fixtureResponse('openai_compatible.sse'),
+      );
+      final adapter = OpenAiCompatibleAdapter(
+        id: 'deepseek',
+        displayName: 'DeepSeek',
+        baseUrl: 'https://api.deepseek.com',
+        apiKey: 'managed-key',
+        supportsThinkingToggle: true,
+        dio: Dio()..httpClientAdapter = http,
+      );
+
+      await adapter
+          .streamText(
+            const ModelRequest(
+              requestId: 'deepseek-structured',
+              model: 'deepseek-v4-pro',
+              systemPrompt: 'system',
+              messages: [
+                ModelMessage(role: ModelRole.user, content: 'generate'),
+              ],
+              responseSchema: {
+                'type': 'object',
+                'properties': {
+                  'name': {'type': 'string'},
+                },
+              },
+              reasoningMode: ModelReasoningMode.disabled,
+            ),
+          )
+          .toList();
+
+      final payload = http.requests.single.data! as Map<String, Object?>;
+      expect(payload['thinking'], {'type': 'disabled'});
+      expect(payload['response_format'], {'type': 'json_object'});
+    },
+  );
+
+  test('DeepSeek planning requests enable high-effort thinking', () async {
+    final http = _RecordedHttpAdapter(
+      (_) => ResponseBody.fromString(
+        'data: {"choices":[{"delta":{"reasoning_content":"先比较约束"}}]}\n\n'
+        'data: {"choices":[{"delta":{"content":"形成规划"}}]}\n\n'
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'
+        'data: [DONE]\n\n',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['text/event-stream'],
+        },
+      ),
+    );
+    final adapter = OpenAiCompatibleAdapter(
+      id: 'deepseek',
+      displayName: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com',
+      apiKey: 'managed-key',
+      supportsThinkingToggle: true,
+      dio: Dio()..httpClientAdapter = http,
+    );
+
+    final deltas = await adapter
+        .streamText(
+          const ModelRequest(
+            requestId: 'deepseek-plan',
+            model: 'deepseek-v4-pro',
+            systemPrompt: 'plan',
+            messages: [ModelMessage(role: ModelRole.user, content: 'generate')],
+            reasoningMode: ModelReasoningMode.enabled,
+          ),
+        )
+        .toList();
+
+    expect(deltas.map((delta) => delta.reasoningText).join(), '先比较约束');
+    expect(_textOf(deltas), '形成规划');
+    final payload = http.requests.single.data! as Map<String, Object?>;
+    expect(payload['thinking'], {'type': 'enabled'});
+    expect(payload['reasoning_effort'], 'high');
+    expect(payload, isNot(contains('response_format')));
+  });
+
+  test(
+    'DeepSeek factory enables structured thinking override only for DeepSeek',
+    () {
+      final deepSeek = ModelAdapterFactory.create(
+        preset: ProviderCatalog.byId('deepseek'),
+        profileId: 'deepseek-profile',
+        displayName: 'DeepSeek',
+        baseUrl: '',
+        apiKey: 'key',
+      );
+      final compatible = ModelAdapterFactory.create(
+        preset: ProviderCatalog.byId('custom_openai'),
+        profileId: 'compatible-profile',
+        displayName: 'Compatible',
+        baseUrl: 'https://compatible.test/v1',
+        apiKey: 'key',
+      );
+
+      expect(
+        (deepSeek as OpenAiCompatibleAdapter).supportsThinkingToggle,
+        isTrue,
+      );
+      expect(
+        (compatible as OpenAiCompatibleAdapter).supportsThinkingToggle,
+        isFalse,
       );
     },
   );

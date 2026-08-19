@@ -108,8 +108,12 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
     for (var attempt = 0; attempt <= 2; attempt++) {
       final buffer = StringBuffer();
       ModelUsage? attemptUsage;
+      String? finishReason;
       await for (final delta in streamText(currentRequest)) {
         buffer.write(delta.text);
+        if (delta.finishReason != null) {
+          finishReason = delta.finishReason;
+        }
         if (delta.usage != null) {
           attemptUsage = _mergeReportedUsage(attemptUsage, delta.usage!);
         }
@@ -130,6 +134,8 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
           usage: hasReportedUsage ? totalUsage : null,
         );
       } on FormatException catch (error) {
+        final finishReasonError = _structuredFinishReasonError(finishReason);
+        if (finishReasonError != null) throw finishReasonError;
         lastError = error;
         if (attempt == 2) break;
         currentRequest = ModelRequest(
@@ -152,6 +158,7 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
           temperature: 0,
           maxOutputTokens: request.maxOutputTokens,
           responseSchema: request.responseSchema,
+          reasoningMode: currentRequest.reasoningMode,
         );
       }
     }
@@ -193,6 +200,19 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
     }
     return error.toString();
   }
+}
+
+FormatException? _structuredFinishReasonError(String? finishReason) {
+  return switch (finishReason) {
+    'length' => const FormatException(
+      '模型输出达到长度上限，结构化内容被截断。请缩小生成范围，或换用输出上限更高的模型。',
+    ),
+    'content_filter' => const FormatException('模型服务拦截了本次生成内容。请调整设定中的敏感表述后重试。'),
+    'insufficient_system_resource' => const FormatException(
+      '模型服务当前推理资源不足。请稍后重试，或暂时改用 DeepSeek Flash。',
+    ),
+    _ => null,
+  };
 }
 
 int _estimateTokens(String value) {
@@ -242,9 +262,12 @@ class OpenAiCompatibleAdapter extends HttpModelProviderBase {
     required super.displayName,
     required super.baseUrl,
     required super.apiKey,
+    this.supportsThinkingToggle = false,
     super.customHeaders,
     super.dio,
   });
+
+  final bool supportsThinkingToggle;
 
   @override
   ProviderProtocol get protocol => ProviderProtocol.openAiCompatible;
@@ -303,6 +326,16 @@ class OpenAiCompatibleAdapter extends HttpModelProviderBase {
           'stream_options': {'include_usage': true},
           if (request.responseSchema != null)
             'response_format': {'type': 'json_object'},
+          if (supportsThinkingToggle &&
+              request.reasoningMode != ModelReasoningMode.automatic)
+            'thinking': {
+              'type': request.reasoningMode == ModelReasoningMode.enabled
+                  ? 'enabled'
+                  : 'disabled',
+            },
+          if (supportsThinkingToggle &&
+              request.reasoningMode == ModelReasoningMode.enabled)
+            'reasoning_effort': 'high',
         },
         options: Options(headers: _headers, responseType: ResponseType.stream),
         cancelToken: cancelToken,
@@ -324,6 +357,10 @@ class OpenAiCompatibleAdapter extends HttpModelProviderBase {
           if (choice is Map<String, Object?>) {
             final delta = choice['delta'];
             if (delta is Map<String, Object?>) {
+              final reasoningContent = delta['reasoning_content'];
+              if (reasoningContent is String && reasoningContent.isNotEmpty) {
+                yield ModelDelta(reasoningText: reasoningContent);
+              }
               final content = delta['content'];
               if (content is String && content.isNotEmpty) {
                 yield ModelDelta(text: content);

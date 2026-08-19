@@ -1,4 +1,5 @@
 import '../domain/models.dart';
+import 'actor_view_service.dart';
 
 class AgentContext {
   const AgentContext({
@@ -22,6 +23,7 @@ class ContextBuilder {
     required List<KnowledgeFact> knowledge,
     required List<SimulationEvent> recentEvents,
     required List<RelationEdge> visibleRelations,
+    List<ActorVisibleEntity> visibleEntities = const [],
     List<MemorySummary> longTermSummaries = const [],
   }) {
     final buffer = StringBuffer()..writeln('# 正式世界设定');
@@ -51,6 +53,21 @@ class ContextBuilder {
         '- ${relation.sourceId} —${relation.type}→ '
         '${relation.targetId} ${relation.values}',
       );
+    }
+
+    if (visibleEntities.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln('# 你所了解的其他行动者');
+      for (final entity in visibleEntities.where(
+        (item) => item.id != actor.id,
+      )) {
+        buffer.writeln(
+          '- ${entity.name}'
+          '${entity.summary.isEmpty ? '' : '：${entity.summary}'}'
+          '${entity.values.isEmpty ? '' : '；已知资料：${entity.values}'}',
+        );
+      }
     }
 
     if (longTermSummaries.isNotEmpty) {

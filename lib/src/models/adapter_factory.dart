@@ -48,6 +48,7 @@ abstract final class ModelAdapterFactory {
         baseUrl: resolvedUrl,
         apiKey: apiKey,
         customHeaders: customHeaders,
+        supportsThinkingToggle: preset.id == 'deepseek',
       ),
     };
   }

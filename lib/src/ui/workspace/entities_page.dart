@@ -28,6 +28,7 @@ class EntitiesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final database = ref.read(databaseProvider);
     final types = ref.watch(entityTypesProvider(projectId));
     final entities = ref.watch(entitiesProvider(projectId));
     final relations = ref.watch(relationsProvider(projectId));
@@ -68,6 +69,8 @@ class EntitiesPage extends ConsumerWidget {
               .map(entityFromRecord)
               .toList(growable: false);
           return _PremiumEntitiesStudio(
+            projectId: projectId,
+            database: database,
             entities: visibleItems,
             typeMap: typeMap,
             relations: relationItems,
@@ -279,6 +282,8 @@ class EntitiesPage extends ConsumerWidget {
                               },
                             ),
                             EntityRelationGraph(
+                              projectId: projectId,
+                              database: database,
                               entities: entityModels,
                               relations: relationModels,
                               onEntityTap: (entity) {
@@ -511,7 +516,29 @@ class EntitiesPage extends ConsumerWidget {
       ).showSnackBar(const SnackBar(content: AppText('请先创建一种实体类型')));
       return;
     }
+    final project = await ref.read(databaseProvider).findProject(projectId);
+    if (!context.mounted) return;
+    final preferences = WorldPreferences.fromSettings(
+      project == null ? const {} : decodeJsonMap(project.settingsJson),
+    );
+    ActorParticipation defaultParticipation(String selectedTypeId) {
+      final name = types
+          .where((type) => type.id == selectedTypeId)
+          .firstOrNull
+          ?.name
+          .toLowerCase();
+      final character =
+          name?.contains('角色') == true ||
+          name?.contains('人物') == true ||
+          name?.contains('character') == true;
+      final active = preferences.gameType == GameType.character
+          ? character
+          : !character;
+      return active ? ActorParticipation.participant : ActorParticipation.npc;
+    }
+
     var typeId = types.first.id;
+    var participation = defaultParticipation(typeId);
     var mode = ControllerMode.aiAssist;
     final name = TextEditingController();
     final summary = TextEditingController();
@@ -540,7 +567,10 @@ class EntitiesPage extends ConsumerWidget {
                       .toList(growable: false),
                   onChanged: (value) {
                     if (value != null) {
-                      setDialogState(() => typeId = value);
+                      setDialogState(() {
+                        typeId = value;
+                        participation = defaultParticipation(value);
+                      });
                     }
                   },
                 ),
@@ -579,6 +609,30 @@ class EntitiesPage extends ConsumerWidget {
                     if (value != null) setDialogState(() => mode = value);
                   },
                 ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<ActorParticipation>(
+                  initialValue: participation,
+                  decoration: InputDecoration(
+                    labelText: appText(context, '推演身份'),
+                    helperText: appText(
+                      context,
+                      '参演者会独立提交行动；NPC 由主持控制；从属角色跟随其主体。',
+                    ),
+                  ),
+                  items: ActorParticipation.values
+                      .map(
+                        (value) => DropdownMenuItem(
+                          value: value,
+                          child: AppText(_participationLabel(value)),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => participation = value);
+                    }
+                  },
+                ),
               ],
             ),
           ),
@@ -612,6 +666,10 @@ class EntitiesPage extends ConsumerWidget {
             values: const {},
             tags: const {},
             seat: AgentSeat(mode: mode),
+            playPolicy: ActorPlayPolicy(
+              participation: participation,
+              confirmedByHost: true,
+            ),
           ),
           eventType: 'entity.created',
         );
@@ -897,8 +955,23 @@ class EntitiesPage extends ConsumerWidget {
         .where((item) => factionTypeIds.contains(item.typeId))
         .toList(growable: false);
     final selectedFactionIds = factionIdsFromValues(entity.values).toSet();
+    final principalOptions = allEntities
+        .where(
+          (item) =>
+              item.id != entity.id && !factionTypeIds.contains(item.typeId),
+        )
+        .toList(growable: false);
+    var participation = entity.playPolicy.participation;
+    var loyalty = entity.playPolicy.loyalty;
+    var principalId = entity.playPolicy.principalId;
+    var summaryDisclosure = entity.disclosure.summary;
     if (!context.mounted) return;
     final fields = definition?.fields ?? const <EntityFieldDefinition>[];
+    final fieldDisclosures = <String, DisclosureTier>{
+      for (final field in fields)
+        field.key:
+            entity.disclosure.fieldTiers[field.key] ?? field.defaultDisclosure,
+    };
     final name = TextEditingController(text: entity.name);
     final summary = TextEditingController(text: entity.summary);
     final sortedTags = entity.tags.toList(growable: false)..sort();
@@ -1005,6 +1078,114 @@ class EntitiesPage extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 18),
+                  const Divider(),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppText(
+                      '参演与控制',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<ActorParticipation>(
+                    initialValue: participation,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '推演身份'),
+                    ),
+                    items: ActorParticipation.values
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: AppText(_participationLabel(value)),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => participation = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        principalOptions.any((item) => item.id == principalId)
+                        ? principalId!
+                        : '',
+                    decoration: InputDecoration(
+                      labelText: appText(context, '从属或共享控制主体'),
+                      helperText: appText(context, '没有主体时保持独立。'),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: '',
+                        child: AppText('无'),
+                      ),
+                      for (final item in principalOptions)
+                        DropdownMenuItem<String>(
+                          value: item.id,
+                          child: AppText(item.name),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      setDialogState(
+                        () => principalId = value == null || value.isEmpty
+                            ? null
+                            : value,
+                      );
+                    },
+                  ),
+                  if (principalId != null) ...[
+                    const SizedBox(height: 10),
+                    SegmentedButton<LoyaltyPolicy>(
+                      segments: const [
+                        ButtonSegment(
+                          value: LoyaltyPolicy.ordinary,
+                          label: AppText('普通忠诚'),
+                        ),
+                        ButtonSegment(
+                          value: LoyaltyPolicy.absolute,
+                          label: AppText('绝对忠诚'),
+                        ),
+                      ],
+                      selected: {loyalty},
+                      onSelectionChanged: (selection) {
+                        setDialogState(() => loyalty = selection.first);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  const Divider(),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppText(
+                      '信息可见性',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<DisclosureTier>(
+                    initialValue: summaryDisclosure,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '简介可见性'),
+                    ),
+                    items: DisclosureTier.values
+                        .map(
+                          (tier) => DropdownMenuItem(
+                            value: tier,
+                            child: AppText(_disclosureLabel(tier)),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => summaryDisclosure = value);
+                      }
+                    },
+                  ),
                   if (fields.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     const Divider(),
@@ -1068,6 +1249,28 @@ class EntitiesPage extends ConsumerWidget {
                                 : field.description,
                           ),
                         ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<DisclosureTier>(
+                        initialValue: fieldDisclosures[field.key],
+                        decoration: InputDecoration(
+                          labelText: appText(context, '${field.label} · 谁能看到'),
+                        ),
+                        items: DisclosureTier.values
+                            .map(
+                              (tier) => DropdownMenuItem(
+                                value: tier,
+                                child: AppText(_disclosureLabel(tier)),
+                              ),
+                            )
+                            .toList(growable: false),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(
+                              () => fieldDisclosures[field.key] = value,
+                            );
+                          }
+                        },
+                      ),
                       const SizedBox(height: 12),
                     ],
                   ],
@@ -1157,6 +1360,16 @@ class EntitiesPage extends ConsumerWidget {
             summary: summary.text.trim(),
             values: values,
             tags: updatedTags,
+            playPolicy: ActorPlayPolicy(
+              participation: participation,
+              principalId: principalId,
+              loyalty: loyalty,
+              confirmedByHost: true,
+            ),
+            disclosure: EntityDisclosurePolicy(
+              summary: summaryDisclosure,
+              fieldTiers: Map.unmodifiable(fieldDisclosures),
+            ),
           ),
           eventType: 'entity.updated',
         );
@@ -1165,6 +1378,8 @@ class EntitiesPage extends ConsumerWidget {
 
 class _PremiumEntitiesStudio extends StatefulWidget {
   const _PremiumEntitiesStudio({
+    required this.projectId,
+    required this.database,
     required this.entities,
     required this.typeMap,
     required this.relations,
@@ -1177,6 +1392,8 @@ class _PremiumEntitiesStudio extends StatefulWidget {
     required this.tutorialRelationTargetKey,
   });
 
+  final String projectId;
+  final AppDatabase database;
   final List<WorldEntityRecord> entities;
   final Map<String, EntityTypeRecord> typeMap;
   final List<RelationRecord> relations;
@@ -1259,6 +1476,8 @@ class _PremiumEntitiesStudioState extends State<_PremiumEntitiesStudio> {
                   key: const ValueKey('entity-graph'),
                   padding: const EdgeInsets.all(16),
                   child: EntityRelationGraph(
+                    projectId: widget.projectId,
+                    database: widget.database,
                     entities: entityModels,
                     relations: relationModels,
                     onEntityTap: (entity) {
@@ -2262,6 +2481,21 @@ String _controllerLabel(ControllerMode mode) => switch (mode) {
   ControllerMode.aiAssist => 'AI 建议 / 人类确认',
   ControllerMode.human => '人类控制',
   ControllerMode.inactive => '暂停',
+};
+
+String _participationLabel(ActorParticipation participation) =>
+    switch (participation) {
+      ActorParticipation.participant => '独立参演者',
+      ActorParticipation.npc => 'NPC / 主持控制',
+      ActorParticipation.supporting => '从属角色 / 代理',
+    };
+
+String _disclosureLabel(DisclosureTier tier) => switch (tier) {
+  DisclosureTier.public => '公开',
+  DisclosureTier.familiar => '熟悉关系可见',
+  DisclosureTier.trusted => '信任关系可见',
+  DisclosureTier.secret => '仅通过情报获得',
+  DisclosureTier.creatorOnly => '仅主持',
 };
 
 String _fieldKindLabel(FieldKind kind) => switch (kind) {

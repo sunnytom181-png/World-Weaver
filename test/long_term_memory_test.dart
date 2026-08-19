@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
 import 'package:world_weaver/src/data/mappers.dart';
 import 'package:world_weaver/src/data/project_snapshot.dart';
+import 'package:world_weaver/src/data/project_snapshot_migrations.dart';
 import 'package:world_weaver/src/domain/models.dart';
 import 'package:world_weaver/src/simulation/context_builder.dart';
 import 'package:world_weaver/src/simulation/long_term_memory_service.dart';
@@ -132,7 +133,10 @@ void main() {
       );
 
       final snapshot = await database.exportProjectSnapshot(projectId);
-      expect(snapshot['snapshotVersion'], 4);
+      expect(
+        snapshot['snapshotVersion'],
+        ProjectSnapshotMigrations.currentVersion,
+      );
       final importedId = await database.importProjectSnapshot(snapshot);
       expect(
         await database.loadMemorySummaries(

@@ -29,10 +29,14 @@ class ControlPage extends ConsumerWidget {
     final types = ref.watch(entityTypesProvider(projectId));
     final profiles = ref.watch(providerProfilesProvider);
     final prices = ref.watch(modelPricesProvider);
+    final runs =
+        ref.watch(simulationRunsProvider(projectId)).value ??
+        const <SimulationRunRecord>[];
     if (project == null) {
       return const Center(child: CircularProgressIndicator());
     }
     final settings = decodeJsonMap(project.settingsJson);
+    final preferences = WorldPreferences.fromSettings(settings);
     final perspective = enumByName(
       PerspectiveMode.values,
       settings['perspective'],
@@ -124,6 +128,99 @@ class ControlPage extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         _SectionCard(
+          title: '玩法与文本',
+          subtitle: '玩法类型决定默认参演者；沉浸文本会显著增加等待时间和 Token 消耗。',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedButton<GameType>(
+                segments: const [
+                  ButtonSegment(
+                    value: GameType.strategy,
+                    icon: Icon(Icons.account_balance_outlined),
+                    label: AppText('国策本'),
+                  ),
+                  ButtonSegment(
+                    value: GameType.character,
+                    icon: Icon(Icons.person_outline),
+                    label: AppText('个人本'),
+                  ),
+                ],
+                selected: {preferences.gameType},
+                onSelectionChanged: runs.isNotEmpty
+                    ? null
+                    : (selection) => _updatePreferences(
+                        ref,
+                        project,
+                        WorldPreferences(
+                          gameType: selection.first,
+                          narrativeDensity: preferences.narrativeDensity,
+                          socialSimulationEnabled:
+                              preferences.socialSimulationEnabled,
+                          ambientChatChance: preferences.ambientChatChance,
+                        ),
+                      ),
+              ),
+              if (runs.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: AppText('已经开始过正式推演；如需切换国策本/个人本，请复制为新世界。'),
+                ),
+              const SizedBox(height: 14),
+              SegmentedButton<NarrativeDensity>(
+                segments: const [
+                  ButtonSegment(
+                    value: NarrativeDensity.concise,
+                    icon: Icon(Icons.short_text),
+                    label: AppText('精简文本'),
+                  ),
+                  ButtonSegment(
+                    value: NarrativeDensity.immersive,
+                    icon: Icon(Icons.auto_stories_outlined),
+                    label: AppText('沉浸文本'),
+                  ),
+                ],
+                selected: {preferences.narrativeDensity},
+                onSelectionChanged: (selection) => _updatePreferences(
+                  ref,
+                  project,
+                  WorldPreferences(
+                    gameType: preferences.gameType,
+                    narrativeDensity: selection.first,
+                    socialSimulationEnabled:
+                        preferences.socialSimulationEnabled,
+                    ambientChatChance: preferences.ambientChatChance,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              AppText(
+                preferences.narrativeDensity == NarrativeDensity.immersive
+                    ? '行动 1000–1400 字 · 判词 1200–1800 字 · 重点资料 5000–8000 字'
+                    : '行动 120–250 字 · 判词 150–300 字',
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: preferences.socialSimulationEnabled,
+                title: const AppText('AI 社交模拟'),
+                subtitle: const AppText('关闭后不会自动生成群聊和回合间闲聊，也不会产生相关 Token 消耗。'),
+                onChanged: (enabled) => _updatePreferences(
+                  ref,
+                  project,
+                  WorldPreferences(
+                    gameType: preferences.gameType,
+                    narrativeDensity: preferences.narrativeDensity,
+                    socialSimulationEnabled: enabled,
+                    ambientChatChance: preferences.ambientChatChance,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _SectionCard(
           title: '主持权限',
           subtitle: '流程、裁定、叙述和正式设定可以分别接管。',
           child: Column(
@@ -183,6 +280,15 @@ class ControlPage extends ConsumerWidget {
                         await SimulationService(
                           ref.read(databaseProvider),
                         ).setSeatMode(record: record, mode: next);
+                        if (next == ControllerMode.human) {
+                          await ref
+                              .read(databaseProvider)
+                              .commitPerspectiveChange(
+                                projectId: project.id,
+                                perspective: PerspectiveMode.immersive,
+                                immersiveEntityId: record.id,
+                              );
+                        }
                       },
                     ),
                 ],
@@ -287,9 +393,9 @@ class ControlPage extends ConsumerWidget {
                         '${profileById[price.providerProfileId]?.name ?? '已移除的服务'}'
                         ' · ${price.model}',
                       ),
-                      subtitle: AppText(
-                        '输入 \$${price.inputUsdPerMillion.toStringAsFixed(4)} / 100万'
-                        ' · 输出 \$${price.outputUsdPerMillion.toStringAsFixed(4)} / 100万'
+                      subtitle: Text(
+                        '${appText(context, '输入 \$${price.inputUsdPerMillion.toStringAsFixed(4)} / 100万')}'
+                        ' · ${appText(context, '输出 \$${price.outputUsdPerMillion.toStringAsFixed(4)} / 100万')}'
                         '${price.sourceLabel.isEmpty ? '' : '\n${price.sourceLabel}'}',
                       ),
                       isThreeLine: price.sourceLabel.isNotEmpty,
@@ -418,6 +524,20 @@ class ControlPage extends ConsumerWidget {
           projectId: project.id,
           perspective: perspective,
           immersiveEntityId: accepted,
+        );
+  }
+
+  Future<void> _updatePreferences(
+    WidgetRef ref,
+    ProjectRecord project,
+    WorldPreferences preferences,
+  ) {
+    final settings = decodeJsonMap(project.settingsJson);
+    return ref
+        .read(databaseProvider)
+        .updateProjectSettings(
+          projectId: project.id,
+          settings: preferences.applyTo(settings),
         );
   }
 

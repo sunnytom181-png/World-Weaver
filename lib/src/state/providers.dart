@@ -4,6 +4,7 @@ import '../data/app_database.dart';
 import '../domain/models.dart';
 import '../models/credential_store.dart';
 import '../simulation/auto_run_controller.dart';
+import '../simulation/actor_view_service.dart';
 import '../simulation/model_request_coordinator.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -50,6 +51,56 @@ final projectProvider = StreamProvider.family<ProjectRecord?, String>((
 ) {
   return ref.watch(databaseProvider).watchProject(projectId);
 });
+
+final actorViewProvider =
+    FutureProvider.family<ActorView, ({String projectId, String actorId})>((
+      ref,
+      request,
+    ) async {
+      ref.watch(projectProvider(request.projectId));
+      ref.watch(entitiesProvider(request.projectId));
+      ref.watch(relationsProvider(request.projectId));
+      ref.watch(
+        entityKnowledgeProvider((
+          projectId: request.projectId,
+          observerId: request.actorId,
+        )),
+      );
+      return ActorViewService(
+        ref.watch(databaseProvider),
+      ).build(projectId: request.projectId, actorId: request.actorId);
+    });
+
+final chatChannelsProvider =
+    StreamProvider.family<
+      List<ChatChannelRecord>,
+      ({String projectId, String branchId})
+    >((ref, request) {
+      return ref
+          .watch(databaseProvider)
+          .watchChatChannels(
+            projectId: request.projectId,
+            branchId: request.branchId,
+          );
+    });
+
+final chatMessagesProvider =
+    StreamProvider.family<List<ChatMessageRecord>, String>((ref, channelId) {
+      return ref.watch(databaseProvider).watchChatMessages(channelId);
+    });
+
+final interactionsProvider =
+    StreamProvider.family<
+      List<InteractionRecord>,
+      ({String projectId, String branchId})
+    >((ref, request) {
+      return ref
+          .watch(databaseProvider)
+          .watchInteractions(
+            projectId: request.projectId,
+            branchId: request.branchId,
+          );
+    });
 
 final canonDocumentsProvider =
     StreamProvider.family<List<CanonDocumentRecord>, String>((ref, projectId) {

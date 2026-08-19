@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/app.dart';
 import 'package:world_weaver/src/data/app_database.dart';
 import 'package:world_weaver/src/models/credential_store.dart';
+import 'package:world_weaver/src/models/provider_profile_secrets.dart';
+import 'package:world_weaver/src/models/structured_reasoning.dart';
 import 'package:world_weaver/src/state/providers.dart';
 import 'package:world_weaver/src/ui/app_theme.dart';
 import 'package:world_weaver/src/ui/project_home_screen.dart';
@@ -261,10 +263,37 @@ void main() {
     expect(profiles.single.credentialAlias, isNotNull);
     expect(profiles.single.settingsJson, isNot(contains('test-api-key')));
     expect(
+      structuredReasoningStrategyFromSettings(
+        decodeProviderSettings(profiles.single.settingsJson),
+      ),
+      StructuredReasoningStrategy.automatic,
+    );
+    expect(
       await credentials.read(profiles.single.credentialAlias!),
       'test-api-key',
     );
     expect(find.textContaining('OpenAI · test-model'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('生成策略').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('OpenAI 的生成策略'), findsOneWidget);
+    await tester.tap(find.text('自动（推荐）').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('深度规划').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    final updatedProfile = await database.findProviderProfile(
+      profiles.single.id,
+    );
+    expect(
+      structuredReasoningStrategyFromSettings(
+        decodeProviderSettings(updatedProfile!.settingsJson),
+      ),
+      StructuredReasoningStrategy.deliberate,
+    );
 
     await tester.tap(find.byTooltip('更多操作'));
     await tester.pumpAndSettle();
