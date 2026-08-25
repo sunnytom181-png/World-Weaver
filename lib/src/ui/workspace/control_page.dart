@@ -8,6 +8,8 @@ import '../../data/mappers.dart';
 import '../../domain/models.dart';
 import '../../factions/faction_schema.dart';
 import '../../models/provider_catalog.dart';
+import '../../simulation/actor_participation_policy.dart';
+import '../../simulation/immersive_host_controller.dart';
 import '../../simulation/simulation_service.dart';
 import '../../state/providers.dart';
 import '../model_provider_settings_dialog.dart';
@@ -109,6 +111,7 @@ class ControlPage extends ConsumerWidget {
                     project,
                     value.first,
                     entityItems,
+                    profiles.value ?? const <ProviderProfileRecord>[],
                   );
                 },
               ),
@@ -251,7 +254,22 @@ class ControlPage extends ConsumerWidget {
         const SizedBox(height: 14),
         _SectionCard(
           title: '实体席位',
-          subtitle: '接管会暂停该实体的 AI 控制；释放后 AI 从正式状态继续。',
+          subtitle: '可以批量配装模型，也可以继续逐个调整目标、提示词、备用模型和创造度。',
+          trailing: FilledButton.tonalIcon(
+            onPressed:
+                entityItems.isEmpty ||
+                    (profiles.value ?? const <ProviderProfileRecord>[]).isEmpty
+                ? null
+                : () => _configureSeatsBulk(
+                    context,
+                    ref,
+                    entityItems,
+                    types.value ?? const <EntityTypeRecord>[],
+                    profiles.value ?? const <ProviderProfileRecord>[],
+                  ),
+            icon: const Icon(Icons.auto_fix_high_outlined),
+            label: const AppText('批量配置'),
+          ),
           child: entities.when(
             data: (items) {
               final visibleItems = items
@@ -439,6 +457,7 @@ class ControlPage extends ConsumerWidget {
     ProjectRecord project,
     PerspectiveMode perspective,
     List<WorldEntityRecord> entities,
+    List<ProviderProfileRecord> profiles,
   ) async {
     if (perspective == PerspectiveMode.creator) {
       await ref
@@ -457,42 +476,172 @@ class ControlPage extends ConsumerWidget {
       }
       return;
     }
-    var selectedId = entities.first.id;
-    final accepted = await showDialog<String>(
+    final availableProfiles = profiles
+        .where(
+          (profile) =>
+              profile.enabled && profile.defaultModel.trim().isNotEmpty,
+        )
+        .toList(growable: false);
+    final settings = decodeJsonMap(project.settingsJson);
+    final existingHost = ImmersiveHostConfig.fromSettings(settings);
+    var selectedId =
+        (settings['immersiveEntityId'] as String?) ?? entities.first.id;
+    if (!entities.any((entity) => entity.id == selectedId)) {
+      selectedId = entities.first.id;
+    }
+    String? selectedHostProfileId =
+        availableProfiles.any(
+          (profile) => profile.id == existingHost.providerProfileId,
+        )
+        ? existingHost.providerProfileId
+        : availableProfiles.firstOrNull?.id;
+    var actionsPerSeat = existingHost.actionsPerSeat;
+    var autoStartNextTurn = existingHost.autoStartNextTurn;
+    final pageContext = context;
+    final accepted = await showDialog<_ImmersiveTakeoverChoice>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const AppText('选择沉浸身份'),
+          title: const AppText('接管一个参演者'),
           content: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AppText(
-                  '进入后，工作台只显示这个身份的正式状态、已知事实、可见关系与公开历史。'
-                  '你在创作者视角已经看过的信息无法从记忆中抹去。',
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedId,
-                  decoration: InputDecoration(
-                    labelText: appText(context, '扮演实体'),
-                  ),
-                  items: [
-                    for (final entity in entities)
-                      DropdownMenuItem(
-                        value: entity.id,
-                        child: AppText(entity.name),
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Material(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.secondaryContainer.withValues(alpha: 0.62),
+                    borderRadius: BorderRadius.circular(14),
+                    child: const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.smart_toy_outlined),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: AppText(
+                              '接管后，你只负责所选身份。AI 主持会接替你原来的工作：'
+                              '宣布每名参演者本轮可提交多少项行动、收齐其他人的行动、'
+                              '统一生成判词并推进回合。',
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => selectedId = value);
-                    }
-                  },
-                ),
-              ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const AppText(
+                    '你和其他 AI 仍然只能看到各自应当知道的信息；秘密行动不会因为启用 AI 主持而向其他参演者公开。',
+                  ),
+                  const SizedBox(height: 18),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedId,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '你要扮演谁'),
+                    ),
+                    items: [
+                      for (final entity in entities)
+                        DropdownMenuItem(
+                          value: entity.id,
+                          child: AppText(entity.name),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => selectedId = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  if (availableProfiles.isEmpty)
+                    Material(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: AppText(
+                                '还没有可用的模型配置。请先在“模型与成本”中添加并选择默认模型。',
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(dialogContext);
+                                showDialog<void>(
+                                  context: pageContext,
+                                  builder: (context) =>
+                                      ModelProviderSettingsDialog(
+                                        onStartTutorial: () {},
+                                      ),
+                                );
+                              },
+                              child: const AppText('去配置'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedHostProfileId,
+                      decoration: InputDecoration(
+                        labelText: appText(context, '接替主持工作的模型'),
+                        helperText: appText(
+                          context,
+                          '这里只显示你已经添加并选好默认模型的 API 配置。',
+                        ),
+                      ),
+                      items: [
+                        for (final profile in availableProfiles)
+                          DropdownMenuItem(
+                            value: profile.id,
+                            child: AppText(
+                              '${profile.name} · ${profile.defaultModel}',
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => selectedHostProfileId = value),
+                    ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<int>(
+                    initialValue: actionsPerSeat,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '每名参演者每回合行动数'),
+                      helperText: appText(context, 'AI 主持会先宣布这个数量，收齐后才开始裁定。'),
+                    ),
+                    items: [
+                      for (var count = 1; count <= 5; count += 1)
+                        DropdownMenuItem(
+                          value: count,
+                          child: AppText('$count 项行动'),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => actionsPerSeat = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: autoStartNextTurn,
+                    title: const AppText('结算后自动开始下一回合'),
+                    subtitle: const AppText('关闭后，AI 主持完成裁定便停下，等待你决定是否继续。'),
+                    onChanged: (value) =>
+                        setDialogState(() => autoStartNextTurn = value),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -501,8 +650,18 @@ class ControlPage extends ConsumerWidget {
               child: const AppText('取消'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, selectedId),
-              child: const AppText('进入沉浸视角'),
+              onPressed: selectedHostProfileId == null
+                  ? null
+                  : () => Navigator.pop(
+                      dialogContext,
+                      _ImmersiveTakeoverChoice(
+                        entityId: selectedId,
+                        hostProviderProfileId: selectedHostProfileId!,
+                        actionsPerSeat: actionsPerSeat,
+                        autoStartNextTurn: autoStartNextTurn,
+                      ),
+                    ),
+              child: const AppText('确认接管'),
             ),
           ],
         ),
@@ -511,7 +670,7 @@ class ControlPage extends ConsumerWidget {
     if (accepted == null) return;
     ref.read(modelRequestCoordinatorProvider).cancelAll();
     final selectedRecord = entities.firstWhere(
-      (entity) => entity.id == accepted,
+      (entity) => entity.id == accepted.entityId,
     );
     if (entityFromRecord(selectedRecord).seat.mode != ControllerMode.human) {
       await SimulationService(
@@ -523,7 +682,13 @@ class ControlPage extends ConsumerWidget {
         .commitPerspectiveChange(
           projectId: project.id,
           perspective: perspective,
-          immersiveEntityId: accepted,
+          immersiveEntityId: accepted.entityId,
+          immersiveHost: ImmersiveHostConfig(
+            enabled: true,
+            providerProfileId: accepted.hostProviderProfileId,
+            actionsPerSeat: accepted.actionsPerSeat,
+            autoStartNextTurn: accepted.autoStartNextTurn,
+          ).toJson(),
         );
   }
 
@@ -1037,6 +1202,306 @@ class ControlPage extends ConsumerWidget {
     ).configureSeat(record: record, seat: updatedSeat);
   }
 
+  Future<void> _configureSeatsBulk(
+    BuildContext context,
+    WidgetRef ref,
+    List<WorldEntityRecord> records,
+    List<EntityTypeRecord> types,
+    List<ProviderProfileRecord> profiles,
+  ) async {
+    if (records.isEmpty || profiles.isEmpty) return;
+    final typeNames = {for (final type in types) type.id: type.name};
+    bool matchesScope(WorldEntityRecord record, _BulkSeatScope scope) {
+      final typeName = typeNames[record.typeId] ?? '';
+      final entity = entityFromRecord(record);
+      return switch (scope) {
+        _BulkSeatScope.unconfigured =>
+          entity.seat.providerProfileId == null ||
+              entity.seat.model?.trim().isEmpty != false,
+        _BulkSeatScope.governments => isGovernmentActorType(typeName),
+        _BulkSeatScope.characters => isCharacterActorType(typeName),
+        _BulkSeatScope.all => true,
+      };
+    }
+
+    var scope =
+        records.any(
+          (record) => matchesScope(record, _BulkSeatScope.unconfigured),
+        )
+        ? _BulkSeatScope.unconfigured
+        : _BulkSeatScope.all;
+    final selectedIds = records
+        .where((record) => matchesScope(record, scope))
+        .map((record) => record.id)
+        .toSet();
+    var profileId = profiles.first.id;
+    final model = TextEditingController(text: profiles.first.defaultModel);
+    var modeChoice = _BulkSeatMode.assist;
+    final result = await showDialog<_BulkSeatConfiguration>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final visibleRecords = records
+              .where((record) => matchesScope(record, scope))
+              .toList(growable: false);
+          return AlertDialog(
+            title: const AppText('批量配置 AI 模型'),
+            content: SizedBox(
+              width: 720,
+              height: MediaQuery.sizeOf(context).height * 0.72,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppText(
+                    '批量操作只替换主模型配置。每个实体原有的目标、身份提示词、创造度、'
+                    'Token 上限和备用模型都会保留。',
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: profileId,
+                          decoration: InputDecoration(
+                            labelText: appText(context, '模型服务'),
+                          ),
+                          items: [
+                            for (final profile in profiles)
+                              DropdownMenuItem(
+                                value: profile.id,
+                                child: AppText(profile.name),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setDialogState(() {
+                              profileId = value;
+                              model.text = profiles
+                                  .firstWhere((profile) => profile.id == value)
+                                  .defaultModel;
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: model,
+                          onChanged: (_) => setDialogState(() {}),
+                          decoration: InputDecoration(
+                            labelText: appText(context, '模型名称'),
+                            hintText: appText(context, '默认使用该服务的默认模型'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<_BulkSeatMode>(
+                    initialValue: modeChoice,
+                    decoration: InputDecoration(
+                      labelText: appText(context, '同时调整控制方式'),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: _BulkSeatMode.keep,
+                        child: AppText('保持每个实体当前控制方式'),
+                      ),
+                      DropdownMenuItem(
+                        value: _BulkSeatMode.assist,
+                        child: AppText('统一设为 AI 建议，人类确认'),
+                      ),
+                      DropdownMenuItem(
+                        value: _BulkSeatMode.auto,
+                        child: AppText('统一设为 AI 自动控制'),
+                      ),
+                      DropdownMenuItem(
+                        value: _BulkSeatMode.inactive,
+                        child: AppText('统一设为暂停'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => modeChoice = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          modeChoice == _BulkSeatMode.keep
+                              ? Icons.info_outline
+                              : Icons.smart_toy_outlined,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppText(
+                            modeChoice == _BulkSeatMode.keep
+                                ? '只配模型不会自动启用暂停席位；处于“暂停”或“人类控制”的实体不会出现在 AI 提案数量中。'
+                                : modeChoice == _BulkSeatMode.assist
+                                ? '选中的实体会立即成为 AI 辅助席位，可以在推演中生成行动，结果仍需你确认。'
+                                : modeChoice == _BulkSeatMode.auto
+                                ? '选中的实体会交给 AI 自动控制；有限自动运行时会自行推进。'
+                                : '选中的实体会暂停，不会生成 AI 行动。',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final candidate in _BulkSeatScope.values)
+                        ChoiceChip(
+                          label: AppText(_bulkScopeLabel(candidate)),
+                          selected: scope == candidate,
+                          onSelected: (_) {
+                            setDialogState(() {
+                              scope = candidate;
+                              selectedIds
+                                ..clear()
+                                ..addAll(
+                                  records
+                                      .where(
+                                        (record) =>
+                                            matchesScope(record, candidate),
+                                      )
+                                      .map((record) => record.id),
+                                );
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppText(
+                          '已选择 ${selectedIds.length} 个实体',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: visibleRecords.isEmpty
+                            ? null
+                            : () {
+                                setDialogState(() {
+                                  selectedIds.addAll(
+                                    visibleRecords.map((record) => record.id),
+                                  );
+                                });
+                              },
+                        child: const AppText('选择当前列表'),
+                      ),
+                      TextButton(
+                        onPressed: selectedIds.isEmpty
+                            ? null
+                            : () => setDialogState(selectedIds.clear),
+                        child: const AppText('清空'),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: visibleRecords.isEmpty
+                        ? const Center(child: AppText('当前筛选下没有实体。'))
+                        : ListView.builder(
+                            itemCount: visibleRecords.length,
+                            itemBuilder: (context, index) {
+                              final record = visibleRecords[index];
+                              final entity = entityFromRecord(record);
+                              final configured =
+                                  entity.seat.providerProfileId != null &&
+                                  entity.seat.model?.trim().isNotEmpty == true;
+                              return CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: selectedIds.contains(record.id),
+                                title: AppText(entity.name),
+                                subtitle: AppText(
+                                  '${typeNames[record.typeId] ?? '其他实体'} · '
+                                  '${configured ? '${entity.seat.model} · ${_modeLabel(entity.seat.mode)}' : '尚未配置模型'}',
+                                ),
+                                onChanged: (selected) {
+                                  setDialogState(() {
+                                    if (selected == true) {
+                                      selectedIds.add(record.id);
+                                    } else {
+                                      selectedIds.remove(record.id);
+                                    }
+                                  });
+                                },
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const AppText('取消'),
+              ),
+              FilledButton.icon(
+                onPressed: selectedIds.isEmpty || model.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.pop(
+                        dialogContext,
+                        _BulkSeatConfiguration(
+                          entityIds: Set<String>.from(selectedIds),
+                          providerProfileId: profileId,
+                          model: model.text.trim(),
+                          mode: modeChoice.controllerMode,
+                        ),
+                      ),
+                icon: const Icon(Icons.auto_fix_high_outlined),
+                label: AppText('应用到 ${selectedIds.length} 个实体'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    model.dispose();
+    if (result == null) return;
+    final selectedRecords = records
+        .where((record) => result.entityIds.contains(record.id))
+        .toList(growable: false);
+    try {
+      final count = await SimulationService(ref.read(databaseProvider))
+          .configureSeatsBulk(
+            records: selectedRecords,
+            providerProfileId: result.providerProfileId,
+            model: result.model,
+            mode: result.mode,
+          );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: AppText('已为 $count 个实体配置 ${result.model}')),
+      );
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: AppText(error.toString())));
+    }
+  }
+
   Future<void> _testProvider(
     BuildContext context,
     WidgetRef ref,
@@ -1192,6 +1657,57 @@ class _ProviderTile extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _BulkSeatScope { unconfigured, governments, characters, all }
+
+String _bulkScopeLabel(_BulkSeatScope scope) => switch (scope) {
+  _BulkSeatScope.unconfigured => '仅未配置',
+  _BulkSeatScope.governments => '仅政权',
+  _BulkSeatScope.characters => '仅角色',
+  _BulkSeatScope.all => '全部实体',
+};
+
+enum _BulkSeatMode {
+  keep,
+  assist,
+  auto,
+  inactive;
+
+  ControllerMode? get controllerMode => switch (this) {
+    _BulkSeatMode.keep => null,
+    _BulkSeatMode.assist => ControllerMode.aiAssist,
+    _BulkSeatMode.auto => ControllerMode.aiAuto,
+    _BulkSeatMode.inactive => ControllerMode.inactive,
+  };
+}
+
+class _BulkSeatConfiguration {
+  const _BulkSeatConfiguration({
+    required this.entityIds,
+    required this.providerProfileId,
+    required this.model,
+    required this.mode,
+  });
+
+  final Set<String> entityIds;
+  final String providerProfileId;
+  final String model;
+  final ControllerMode? mode;
+}
+
+class _ImmersiveTakeoverChoice {
+  const _ImmersiveTakeoverChoice({
+    required this.entityId,
+    required this.hostProviderProfileId,
+    required this.actionsPerSeat,
+    required this.autoStartNextTurn,
+  });
+
+  final String entityId;
+  final String hostProviderProfileId;
+  final int actionsPerSeat;
+  final bool autoStartNextTurn;
 }
 
 String _authorityLabel(HostAuthorityKind kind) => switch (kind) {

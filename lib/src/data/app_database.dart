@@ -8,8 +8,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../domain/models.dart';
+import '../generated_content_quality.dart';
 
 part 'app_database.g.dart';
+part 'world_studio_store.dart';
 
 class ProviderProfileDeletionImpact {
   const ProviderProfileDeletionImpact({
@@ -445,6 +447,91 @@ class InteractionRecords extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+class WorldMapRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get name => text()();
+  TextColumn get baseAttachmentId => text().nullable()();
+  IntColumn get width => integer().withDefault(const Constant(1600))();
+  IntColumn get height => integer().withDefault(const Constant(900))();
+  TextColumn get viewportJson => text().withDefault(
+    const Constant('{"scale":1.0,"offsetX":0.0,"offsetY":0.0}'),
+  )();
+  TextColumn get disclosureJson => text().withDefault(
+    const Constant('{"tier":"public","audienceIds":[]}'),
+  )();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class MapLayerRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get mapId => text()();
+  TextColumn get name => text()();
+  TextColumn get kind => text().withDefault(const Constant('places'))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get visible => boolean().withDefault(const Constant(true))();
+  BoolColumn get locked => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class MapFeatureRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get mapId => text()();
+  TextColumn get layerId => text()();
+  TextColumn get kind => text()();
+  TextColumn get label => text()();
+  TextColumn get geometryJson => text()();
+  TextColumn get styleJson => text().withDefault(const Constant('{}'))();
+  TextColumn get linkedRefsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get disclosureJson => text().withDefault(
+    const Constant('{"tier":"public","audienceIds":[]}'),
+  )();
+  TextColumn get sourceEventId => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ManuscriptRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get title => text()();
+  TextColumn get synopsis => text().withDefault(const Constant(''))();
+  TextColumn get status => text().withDefault(const Constant('draft'))();
+  TextColumn get sourceBranchId => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ManuscriptSectionRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get projectId => text()();
+  TextColumn get manuscriptId => text()();
+  TextColumn get parentSectionId => text().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  TextColumn get title => text()();
+  TextColumn get bodyMarkdown => text().withDefault(const Constant(''))();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  TextColumn get status => text().withDefault(const Constant('draft'))();
+  TextColumn get linkedRefsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get sourceBranchId => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class WorldSearchResult {
   const WorldSearchResult({
     required this.kind,
@@ -487,6 +574,11 @@ class WorldSearchResult {
     ChatChannelRecords,
     ChatMessageRecords,
     InteractionRecords,
+    WorldMapRecords,
+    MapLayerRecords,
+    MapFeatureRecords,
+    ManuscriptRecords,
+    ManuscriptSectionRecords,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -497,7 +589,7 @@ class AppDatabase extends _$AppDatabase {
   static const checkpointInterval = 250;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -556,6 +648,29 @@ class AppDatabase extends _$AppDatabase {
         await _clearLegacyTestWorlds();
         await _recordSchemaHistory();
       }
+      if (from < 8) {
+        await _stripAiSuggestionReasons();
+        await _recordSchemaHistory();
+      }
+      if (from < 9) {
+        await purgeModelPlaceholderChatMessages();
+        await _recordSchemaHistory();
+      }
+      if (from < 10) {
+        await _expireSelfDirectedInteractions();
+        await _recordSchemaHistory();
+      }
+      if (from < 11) {
+        await migrator.createTable(worldMapRecords);
+        await migrator.createTable(mapLayerRecords);
+        await migrator.createTable(mapFeatureRecords);
+        await _recordSchemaHistory();
+      }
+      if (from < 12) {
+        await migrator.createTable(manuscriptRecords);
+        await migrator.createTable(manuscriptSectionRecords);
+        await _recordSchemaHistory();
+      }
     },
     beforeOpen: (details) async {
       await _createSearchIndex();
@@ -587,10 +702,82 @@ class AppDatabase extends _$AppDatabase {
     5: 'long-term-memory-and-world-time',
     6: 'attachments-and-import-receipts',
     7: 'game-types-drafts-information-and-social-play',
+    8: 'incremental-ai-drafts-and-clean-copy',
+    9: 'remove-model-placeholder-chat-messages',
+    10: 'expire-self-directed-interactions',
+    11: 'living-world-maps',
+    12: 'manuscripts-and-reader-projections',
   };
+
+  Future<void> _expireSelfDirectedInteractions() async {
+    final records = await select(interactionRecords).get();
+    for (final record in records) {
+      final targets = (jsonDecode(record.targetIdsJson) as List<Object?>)
+          .whereType<String>()
+          .toSet();
+      if (!targets.contains(record.initiatorId)) continue;
+      final previousResponse = decodeJsonMap(record.responseJson);
+      await (update(
+        interactionRecords,
+      )..where((row) => row.id.equals(record.id))).write(
+        InteractionRecordsCompanion(
+          status: Value(InteractionStatus.expired.name),
+          responseJson: Value(
+            encodeJson({
+              'body': '检测到发起者与目标方相同，协商已自动作废。',
+              if (previousResponse.isNotEmpty)
+                'invalidatedResponse': previousResponse,
+            }),
+          ),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+    }
+  }
+
+  Future<void> _stripAiSuggestionReasons() async {
+    final documentRows = await select(canonDocumentRecords).get();
+    for (final record in documentRows) {
+      final cleaned = record.body
+          .replaceAll(RegExp(r'\r?\n\r?\n>\s*AI 建议理由：[^\r\n]*'), '')
+          .trimRight();
+      if (cleaned != record.body) {
+        await (update(canonDocumentRecords)
+              ..where((row) => row.id.equals(record.id)))
+            .write(CanonDocumentRecordsCompanion(body: Value(cleaned)));
+      }
+    }
+    final entityRows = await select(worldEntityRecords).get();
+    for (final record in entityRows) {
+      final cleaned = record.summary
+          .replaceAll(RegExp(r'\r?\n\r?\nAI 建议理由：[^\r\n]*'), '')
+          .trimRight();
+      if (cleaned != record.summary) {
+        await (update(worldEntityRecords)
+              ..where((row) => row.id.equals(record.id)))
+            .write(WorldEntityRecordsCompanion(summary: Value(cleaned)));
+      }
+    }
+    final relationRows = await select(relationRecords).get();
+    for (final record in relationRows) {
+      final values = decodeJsonMap(record.valuesJson);
+      if (values.remove('aiReason') != null) {
+        await (update(
+          relationRecords,
+        )..where((row) => row.id.equals(record.id))).write(
+          RelationRecordsCompanion(valuesJson: Value(encodeJson(values))),
+        );
+      }
+    }
+  }
 
   Future<void> _clearLegacyTestWorlds() async {
     for (final table in const [
+      'manuscript_section_records',
+      'manuscript_records',
+      'map_feature_records',
+      'map_layer_records',
+      'world_map_records',
       'chat_message_records',
       'chat_channel_records',
       'interaction_records',
@@ -813,6 +1000,31 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
+  Future<List<ChatMessageRecord>> loadChatMessages(
+    String channelId, {
+    int limit = 30,
+  }) async {
+    final rows =
+        await (select(chatMessageRecords)
+              ..where((row) => row.channelId.equals(channelId))
+              ..orderBy([(row) => OrderingTerm.desc(row.deliverAt)])
+              ..limit(limit))
+            .get();
+    return rows.reversed.toList(growable: false);
+  }
+
+  Future<int> purgeModelPlaceholderChatMessages() async {
+    final messages = await select(chatMessageRecords).get();
+    final placeholderIds = messages
+        .where((message) => isModelPlaceholderText(message.body))
+        .map((message) => message.id)
+        .toList(growable: false);
+    if (placeholderIds.isEmpty) return 0;
+    return (delete(
+      chatMessageRecords,
+    )..where((row) => row.id.isIn(placeholderIds))).go();
+  }
+
   Future<String> createChatChannel({
     required String projectId,
     required String branchId,
@@ -909,6 +1121,10 @@ class AppDatabase extends _$AppDatabase {
     String? simulationRunId,
     String? sourceActionId,
   }) async {
+    final normalizedTargetIds = targetIds.toSet();
+    if (normalizedTargetIds.contains(initiatorId)) {
+      throw StateError('协商发起者不能同时作为目标方');
+    }
     final id = _uuid.v4();
     final now = DateTime.now().toUtc();
     await into(interactionRecords).insert(
@@ -919,7 +1135,7 @@ class AppDatabase extends _$AppDatabase {
         simulationRunId: Value(simulationRunId),
         sourceActionId: Value(sourceActionId),
         initiatorId: initiatorId,
-        targetIdsJson: encodeJson(targetIds.toSet().toList()..sort()),
+        targetIdsJson: encodeJson(normalizedTargetIds.toList()..sort()),
         kind: kind.name,
         status: InteractionStatus.awaitingResponse.name,
         requestJson: encodeJson(request),
@@ -949,6 +1165,9 @@ class AppDatabase extends _$AppDatabase {
       interactionRecords,
     )..where((row) => row.id.equals(interactionId))).getSingleOrNull();
     if (interaction == null) throw StateError('协商已经不存在');
+    if (responderId == interaction.initiatorId) {
+      throw StateError('协商发起者不能回复自己的提案');
+    }
     if (responderId == null) {
       await (update(
         interactionRecords,
@@ -1056,6 +1275,7 @@ class AppDatabase extends _$AppDatabase {
     required String projectId,
     required PerspectiveMode perspective,
     String? immersiveEntityId,
+    Map<String, Object?>? immersiveHost,
   }) {
     return transaction(() async {
       final project = await findProject(projectId);
@@ -1076,6 +1296,8 @@ class AppDatabase extends _$AppDatabase {
       final beforePerspective =
           settings['perspective'] ?? PerspectiveMode.creator.name;
       final beforeEntityId = settings['immersiveEntityId'];
+      final beforeImmersiveHost = settings['immersiveHost'];
+      final beforeHostAuthority = settings['hostAuthority'];
       final nextSettings = Map<String, Object?>.from(settings)
         ..['perspective'] = perspective.name;
       if (selectedEntityId == null) {
@@ -1083,6 +1305,32 @@ class AppDatabase extends _$AppDatabase {
       } else {
         nextSettings['immersiveEntityId'] = selectedEntityId;
       }
+      if (immersiveHost != null) {
+        nextSettings['immersiveHost'] = immersiveHost;
+        nextSettings['hostAuthority'] = const HostAuthority(
+          flow: AuthorityController.ai,
+          adjudication: AuthorityController.ai,
+          narration: AuthorityController.ai,
+          canonManagement: AuthorityController.ai,
+        ).toJson();
+      } else if (perspective == PerspectiveMode.creator &&
+          beforeImmersiveHost is Map<Object?, Object?> &&
+          beforeImmersiveHost['enabled'] == true) {
+        nextSettings['immersiveHost'] = {
+          ...beforeImmersiveHost.map(
+            (key, value) => MapEntry(key.toString(), value),
+          ),
+          'enabled': false,
+        };
+        nextSettings['hostAuthority'] = const HostAuthority(
+          flow: AuthorityController.human,
+          adjudication: AuthorityController.human,
+          narration: AuthorityController.human,
+          canonManagement: AuthorityController.human,
+        ).toJson();
+      }
+      final afterImmersiveHost = nextSettings['immersiveHost'];
+      final afterHostAuthority = nextSettings['hostAuthority'];
       final now = DateTime.now().toUtc();
       await (update(
         projectRecords,
@@ -1102,6 +1350,9 @@ class AppDatabase extends _$AppDatabase {
           truePayload: {
             'perspective': perspective.name,
             'immersiveEntityId': ?selectedEntityId,
+            'hostProviderProfileId':
+                (afterImmersiveHost
+                    as Map<Object?, Object?>?)?['providerProfileId'],
             'settingsDiff': {
               'perspective': {
                 'before': beforePerspective,
@@ -1111,6 +1362,16 @@ class AppDatabase extends _$AppDatabase {
                 'before': beforeEntityId,
                 'after': selectedEntityId,
               },
+              if (beforeImmersiveHost != afterImmersiveHost)
+                'immersiveHost': {
+                  'before': beforeImmersiveHost,
+                  'after': afterImmersiveHost,
+                },
+              if (beforeHostAuthority != afterHostAuthority)
+                'hostAuthority': {
+                  'before': beforeHostAuthority,
+                  'after': afterHostAuthority,
+                },
             },
           },
           publicNarrative: '',
@@ -1619,6 +1880,21 @@ class AppDatabase extends _$AppDatabase {
       )..where((row) => row.projectId.equals(normalizedId))).go();
       await (delete(
         relationRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        manuscriptSectionRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        manuscriptRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        mapFeatureRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        mapLayerRecords,
+      )..where((row) => row.projectId.equals(normalizedId))).go();
+      await (delete(
+        worldMapRecords,
       )..where((row) => row.projectId.equals(normalizedId))).go();
       await (delete(
         attachmentRecords,
@@ -3191,6 +3467,13 @@ class AppDatabase extends _$AppDatabase {
     final summaries = await (select(
       memorySummaryRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
+    final maps = await loadWorldMaps(projectId);
+    final mapLayers = await (select(
+      mapLayerRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final mapFeatures = await (select(
+      mapFeatureRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
     return {
       'snapshotVersion': 1,
       'projectId': projectId,
@@ -3241,6 +3524,11 @@ class AppDatabase extends _$AppDatabase {
             'createdAt': record.createdAt.toIso8601String(),
           },
       ],
+      'worldMaps': [for (final record in maps) _worldMapSnapshot(record)],
+      'mapLayers': [for (final record in mapLayers) _mapLayerSnapshot(record)],
+      'mapFeatures': [
+        for (final record in mapFeatures) _mapFeatureSnapshot(record),
+      ],
     };
   }
 
@@ -3257,6 +3545,15 @@ class AppDatabase extends _$AppDatabase {
       throw const FormatException('检查点版本或世界标识无效');
     }
     final projectId = checkpoint.projectId;
+    await (delete(
+      mapFeatureRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      mapLayerRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
+    await (delete(
+      worldMapRecords,
+    )..where((row) => row.projectId.equals(projectId))).go();
     await (delete(
       relationRecords,
     )..where((row) => row.projectId.equals(projectId))).go();
@@ -3372,6 +3669,30 @@ class AppDatabase extends _$AppDatabase {
           observerId: Value(row['observerId'] as String?),
           createdAt: _checkpointDate(row['createdAt']),
         ),
+      );
+    }
+    for (final row in _checkpointList(snapshot['worldMaps'] ?? const [])) {
+      await _writeWorldMapSnapshot(
+        _checkpointString(row['id'], 'worldMap.id'),
+        projectId,
+        row,
+        checkpoint.createdAt,
+      );
+    }
+    for (final row in _checkpointList(snapshot['mapLayers'] ?? const [])) {
+      await _writeMapLayerSnapshot(
+        _checkpointString(row['id'], 'mapLayer.id'),
+        projectId,
+        row,
+        checkpoint.createdAt,
+      );
+    }
+    for (final row in _checkpointList(snapshot['mapFeatures'] ?? const [])) {
+      await _writeMapFeatureSnapshot(
+        _checkpointString(row['id'], 'mapFeature.id'),
+        projectId,
+        row,
+        checkpoint.createdAt,
       );
     }
 
@@ -3606,6 +3927,21 @@ class AppDatabase extends _$AppDatabase {
       snapshotKey: snapshotKey,
     );
     await _applyMemorySummaryDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+    await _applyWorldMapDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+    await _applyMapLayerDiff(
+      event: event,
+      payload: payload,
+      snapshotKey: snapshotKey,
+    );
+    await _applyMapFeatureDiff(
       event: event,
       payload: payload,
       snapshotKey: snapshotKey,
@@ -3852,6 +4188,100 @@ class AppDatabase extends _$AppDatabase {
                 ? DateTime.parse(value['createdAt']! as String).toUtc()
                 : event.createdAt,
           ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyWorldMapDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'worldMapDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(worldMapRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null || value['name'] is! String) return;
+        await _writeWorldMapSnapshot(
+          id,
+          event.projectId,
+          value,
+          event.createdAt,
+        );
+      },
+    );
+  }
+
+  Future<void> _applyMapLayerDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'mapLayerDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(mapLayerRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null || value['mapId'] is! String) return;
+        await _writeMapLayerSnapshot(
+          id,
+          event.projectId,
+          value,
+          event.createdAt,
+        );
+      },
+    );
+  }
+
+  Future<void> _applyMapFeatureDiff({
+    required WorldEventRecord event,
+    required Map<String, Object?> payload,
+    required String snapshotKey,
+  }) {
+    return _applyRecordDiff(
+      payload: payload,
+      diffKey: 'mapFeatureDiff',
+      snapshotKey: snapshotKey,
+      apply: (id, snapshot) async {
+        if (snapshot == null) {
+          await (delete(mapFeatureRecords)..where(
+                (row) =>
+                    row.id.equals(id) & row.projectId.equals(event.projectId),
+              ))
+              .go();
+          return;
+        }
+        final value = _validatedEditorSnapshot(event, snapshot);
+        if (value == null ||
+            value['mapId'] is! String ||
+            value['layerId'] is! String) {
+          return;
+        }
+        await _writeMapFeatureSnapshot(
+          id,
+          event.projectId,
+          value,
+          event.createdAt,
         );
       },
     );
@@ -4458,6 +4888,50 @@ class AppDatabase extends _$AppDatabase {
             '${attachment.mediaType} ${attachment.ownerKind} '
             '${attachment.sha256}',
       );
+    }
+    final maps = await loadWorldMaps(projectId);
+    for (final map in maps) {
+      await _upsertSearchDocument(
+        kind: 'map',
+        recordId: map.id,
+        projectId: projectId,
+        title: map.name,
+        body: map.disclosureJson,
+      );
+      final features = await loadMapFeatures(map.id);
+      for (final feature in features) {
+        await _upsertSearchDocument(
+          kind: 'mapFeature',
+          recordId: feature.id,
+          projectId: projectId,
+          title: feature.label,
+          body:
+              '${feature.linkedRefsJson} ${feature.disclosureJson} '
+              '${feature.sourceEventId ?? ''}',
+        );
+      }
+    }
+    final manuscripts = await loadManuscripts(projectId);
+    for (final manuscript in manuscripts) {
+      await _upsertSearchDocument(
+        kind: 'manuscript',
+        recordId: manuscript.id,
+        projectId: projectId,
+        title: manuscript.title,
+        body: manuscript.synopsis,
+      );
+      final sections = await loadManuscriptSections(manuscript.id);
+      for (final section in sections) {
+        await _upsertSearchDocument(
+          kind: 'manuscriptSection',
+          recordId: section.id,
+          projectId: projectId,
+          title: section.title,
+          body:
+              '${section.bodyMarkdown}\n${section.notes}\n'
+              '${section.linkedRefsJson}',
+        );
+      }
     }
   }
 

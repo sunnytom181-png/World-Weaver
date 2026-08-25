@@ -11,8 +11,9 @@ import '../models/credential_store.dart';
 import '../models/model_failover.dart';
 import '../models/model_provider.dart';
 import '../models/provider_runtime.dart';
-import 'context_builder.dart';
+import 'actor_participation_policy.dart';
 import 'actor_view_service.dart';
+import 'context_builder.dart';
 import 'long_term_memory_service.dart';
 import 'model_call_budget.dart';
 
@@ -26,6 +27,8 @@ class AgentTurnResult {
     this.actionIds = const [],
     this.budgetStopReason,
     this.cancelled = false,
+    this.qualityWarningCount = 0,
+    this.proposals = const [],
   });
 
   final String entityId;
@@ -36,6 +39,26 @@ class AgentTurnResult {
   final List<String> actionIds;
   final ModelBudgetStopReason? budgetStopReason;
   final bool cancelled;
+  final int qualityWarningCount;
+  final List<ActionProposal> proposals;
+}
+
+class AgentTurnProgress {
+  const AgentTurnProgress({
+    required this.completed,
+    required this.total,
+    required this.failed,
+    required this.warningCount,
+    required this.activeNames,
+    this.lastCompletedName,
+  });
+
+  final int completed;
+  final int total;
+  final int failed;
+  final int warningCount;
+  final List<String> activeNames;
+  final String? lastCompletedName;
 }
 
 class AgentTurnRunner {
@@ -61,6 +84,7 @@ class AgentTurnRunner {
     bool includeAssist = true,
     ModelCallBudget? budget,
     AgentTurnCancellation? cancellation,
+    void Function(AgentTurnProgress progress)? onProgress,
   }) async {
     if (maxConcurrent < 1 || maxConcurrent > 5) {
       throw ArgumentError.value(
@@ -118,22 +142,49 @@ class AgentTurnRunner {
         .toList(growable: false);
 
     final results = <AgentTurnResult>[];
+    var completed = 0;
+    var failed = 0;
+    var warningCount = 0;
+    final activeNames = <String>{};
+    void emitProgress({String? lastCompletedName}) {
+      onProgress?.call(
+        AgentTurnProgress(
+          completed: completed,
+          total: eligible.length,
+          failed: failed,
+          warningCount: warningCount,
+          activeNames: List.unmodifiable(activeNames),
+          lastCompletedName: lastCompletedName,
+        ),
+      );
+    }
+
+    emitProgress();
     for (var index = 0; index < eligible.length; index += maxConcurrent) {
       cancellation?.throwIfCancelled();
       final end = (index + maxConcurrent).clamp(0, eligible.length);
       final batch = eligible.sublist(index, end);
       results.addAll(
         await Future.wait(
-          batch.map(
-            (record) => runSeat(
+          batch.map((record) async {
+            final name = record.name;
+            activeNames.add(name);
+            emitProgress();
+            final result = await runSeat(
               project: project,
               record: record,
               simulationRunId: simulationRunId,
               actionsPerSeat: actionsPerSeat,
               budget: budget,
               cancellation: cancellation,
-            ),
-          ),
+            );
+            activeNames.remove(name);
+            completed += 1;
+            if (!result.success) failed += 1;
+            warningCount += result.qualityWarningCount;
+            emitProgress(lastCompletedName: name);
+            return result;
+          }),
         ),
       );
     }
@@ -147,6 +198,7 @@ class AgentTurnRunner {
     int actionsPerSeat = 1,
     ModelCallBudget? budget,
     AgentTurnCancellation? cancellation,
+    bool persistActions = true,
   }) async {
     if (actionsPerSeat < 1 || actionsPerSeat > 5) {
       throw ArgumentError.value(
@@ -158,6 +210,22 @@ class AgentTurnRunner {
     final actor = entityFromRecord(record);
     try {
       cancellation?.throwIfCancelled();
+      final projectSettings = decodeJsonMap(project.settingsJson);
+      final preferences = WorldPreferences.fromSettings(projectSettings);
+      if (simulationRunId != null) {
+        final typeName =
+            (await database.loadEntityTypes(
+              project.id,
+            )).where((type) => type.id == actor.typeId).firstOrNull?.name ??
+            '';
+        if (!isEligibleSimulationParticipant(
+          entity: actor,
+          typeName: typeName,
+          gameType: preferences.gameType,
+        )) {
+          throw StateError('该实体在当前文游模式下不能作为行动者');
+        }
+      }
       final profileId = actor.seat.providerProfileId;
       final model = actor.seat.model;
       if (profileId == null || model == null || model.isEmpty) {
@@ -198,8 +266,6 @@ class AgentTurnRunner {
         visibleEntities: actorView.entities,
         longTermSummaries: [?latestHandoff, ...longTermSummaries],
       );
-      final projectSettings = decodeJsonMap(project.settingsJson);
-      final preferences = WorldPreferences.fromSettings(projectSettings);
       final immersive =
           preferences.narrativeDensity == NarrativeDensity.immersive;
       final english = projectSettings['contentLanguage'] == 'en';
@@ -277,73 +343,22 @@ class AgentTurnRunner {
           );
         }
       }
-      var json = structuredResult.value;
+      final json = structuredResult.value;
       cancellation?.throwIfCancelled();
-      var actionJsons = _actionJsons(json, actionsPerSeat: actionsPerSeat);
-      if (immersive &&
-          actionJsons.any((action) {
-            final length = narrativeLength(action['intent'] as String? ?? '');
-            return length < minimumActionLength || length > maximumActionLength;
-          })) {
-        final lengths = actionJsons
-            .map((action) => narrativeLength(action['intent'] as String? ?? ''))
-            .join('、');
+      final actionJsons = _actionJsons(json, actionsPerSeat: actionsPerSeat);
+      final lengthWarnings = <int, String>{};
+      if (immersive) {
         final unit = english ? 'English words' : '个中文字符';
-        final correctionRequest = ModelRequest(
-          requestId: _uuid.v4(),
-          model: request.model,
-          systemPrompt: request.systemPrompt,
-          messages: [
-            ...request.messages,
-            ModelMessage(
-              role: ModelRole.user,
-              content:
-                  '上一版各项 intent 字段长度为 $lengths $unit，不符合沉浸模式。'
-                  '请重新生成全部 $actionsPerSeat 项行动；每项完整行动正文必须直接写在 intent 字段，'
-                  '并严格控制在 $minimumActionLength–$maximumActionLength $unit。'
-                  'arguments 只列关键依据，'
-                  '不能把正文拆到 arguments 来规避长度。',
-            ),
-          ],
-          temperature: math.min(request.temperature, 0.45),
-          maxOutputTokens: request.maxOutputTokens,
-          responseSchema: request.responseSchema,
-        );
-        structuredResult = usedFallback
-            ? await _runFallback(
-                project: project,
-                actor: actor,
-                request: correctionRequest,
-                simulationRunId: simulationRunId,
-                budget: budget,
-                cancellation: cancellation,
-              )
-            : await _invokeStructured(
-                project: project,
-                profile: profile,
-                adapter: primaryRuntime.adapter,
-                model: model,
-                request: correctionRequest,
-                simulationRunId: simulationRunId,
-                fallback: false,
-                budget: budget,
-                cancellation: cancellation,
-              );
-        json = structuredResult.value;
-        actionJsons = _actionJsons(json, actionsPerSeat: actionsPerSeat);
-        final invalidLengths = actionJsons
+        final finalLengths = actionJsons
             .map((action) => narrativeLength(action['intent'] as String? ?? ''))
-            .where(
-              (length) =>
-                  length < minimumActionLength || length > maximumActionLength,
-            )
             .toList(growable: false);
-        if (invalidLengths.isNotEmpty) {
-          throw FormatException(
-            '模型两次未遵守沉浸行动 '
-            '$minimumActionLength–$maximumActionLength $unit 要求'
-            '（仍为 ${invalidLengths.join('、')}）',
-          );
+        for (var index = 0; index < finalLengths.length; index++) {
+          final length = finalLengths[index];
+          if (length < minimumActionLength || length > maximumActionLength) {
+            lengthWarnings[index] =
+                '篇幅为 $length $unit，未达到沉浸目标 '
+                '$minimumActionLength–$maximumActionLength $unit；内容已保留，可在裁定前审阅。';
+          }
         }
       }
       final createdAt = DateTime.now().toUtc();
@@ -356,6 +371,7 @@ class AgentTurnRunner {
             simulationRunId: simulationRunId,
             actorId: actor.id,
             createdAt: createdAt.add(Duration(microseconds: index)),
+            qualityWarning: lengthWarnings[index],
           ),
       ];
       for (final action in actions) {
@@ -382,38 +398,40 @@ class AgentTurnRunner {
         }
       }
       cancellation?.throwIfCancelled();
-      final interactionJobs =
-          <({String interactionId, ActionProposal action})>[];
-      await database.transaction(() async {
-        await database.saveActionProposals(actions);
-        for (final action in actions) {
-          final interactionKind = _interactionKind(action);
-          if (interactionKind == null || action.targetIds.isEmpty) continue;
-          final interactionId = await database.createInteraction(
-            projectId: action.projectId,
-            branchId: action.branchId,
-            simulationRunId: action.simulationRunId,
-            sourceActionId: action.id,
-            initiatorId: action.actorId,
-            targetIds: action.targetIds,
-            kind: interactionKind,
-            request: {
-              'body': action.intent,
-              'arguments': action.arguments,
-              'requestedResources': action.requestedResources,
-            },
-            visibility: action.visibility == VisibilityLevel.public
-                ? VisibilityLevel.public
-                : VisibilityLevel.restricted,
-          );
-          interactionJobs.add((interactionId: interactionId, action: action));
-        }
-      });
-      await _collectAiInteractionResponses(
-        project: project,
-        jobs: interactionJobs,
-        cancellation: cancellation,
-      );
+      if (persistActions) {
+        final interactionJobs =
+            <({String interactionId, ActionProposal action})>[];
+        await database.transaction(() async {
+          await database.saveActionProposals(actions);
+          for (final action in actions) {
+            final interactionKind = _interactionKind(action);
+            if (interactionKind == null || action.targetIds.isEmpty) continue;
+            final interactionId = await database.createInteraction(
+              projectId: action.projectId,
+              branchId: action.branchId,
+              simulationRunId: action.simulationRunId,
+              sourceActionId: action.id,
+              initiatorId: action.actorId,
+              targetIds: action.targetIds,
+              kind: interactionKind,
+              request: {
+                'body': action.intent,
+                'arguments': action.arguments,
+                'requestedResources': action.requestedResources,
+              },
+              visibility: action.visibility == VisibilityLevel.public
+                  ? VisibilityLevel.public
+                  : VisibilityLevel.restricted,
+            );
+            interactionJobs.add((interactionId: interactionId, action: action));
+          }
+        });
+        await _collectAiInteractionResponses(
+          project: project,
+          jobs: interactionJobs,
+          cancellation: cancellation,
+        );
+      }
       final actionIds = actions
           .map((action) => action.id)
           .toList(growable: false);
@@ -422,10 +440,16 @@ class AgentTurnRunner {
         entityName: actor.name,
         success: true,
         message: usedFallback
-            ? '主模型失败，已按预先授权使用备用模型提交 ${actions.length} 项行动提案'
-            : '已提交 ${actions.length} 项行动提案',
+            ? '主模型失败，已按预先授权使用备用模型${persistActions ? '提交' : '生成'} '
+                  '${actions.length} 项行动${persistActions ? '提案' : '建议'}'
+                  '${lengthWarnings.isEmpty ? '' : '（${lengthWarnings.length} 项篇幅不足，已保留）'}'
+            : '已${persistActions ? '提交' : '生成'} ${actions.length} 项行动'
+                  '${persistActions ? '提案' : '建议'}'
+                  '${lengthWarnings.isEmpty ? '' : '（${lengthWarnings.length} 项篇幅不足，已保留）'}',
         actionId: actionIds.first,
         actionIds: actionIds,
+        qualityWarningCount: lengthWarnings.length,
+        proposals: actions,
       );
     } on ModelBudgetException catch (error) {
       return AgentTurnResult(
@@ -460,14 +484,21 @@ class AgentTurnRunner {
   }) {
     final densityInstruction = immersive
         ? english
-              ? 'Write each action as 700–1000 substantive English words. '
-                    'Cover purpose, reasoning, concrete steps, participants, '
-                    'resources, timing, secrecy, expected reactions, risks, '
-                    'contingencies, and follow-up plans.'
-              : '每项行动正文必须写到 1000–1400 个中文字符，且内容必须实质充足。'
-                    '依次写清目的、理由、具体步骤、参与部门或人物、资源投入、时间安排、'
-                    '保密方式、对其他参演者的预判、风险、备选方案和后续打算。'
-                    '完整正文必须直接放在 intent 字段中；arguments 只列关键依据。'
+              ? 'Target 850–950 substantive English words for each action so '
+                    'the final result remains within the accepted 700–1000-word range. '
+                    'Write five developed paragraphs covering purpose and judgment, '
+                    'execution, resources and coordination, risks and contingencies, '
+                    'then expected reactions and follow-up. Do not return an outline.'
+              : '每项行动以 1150–1300 个中文字符为首轮写作目标，最终允许范围为 '
+                    '1000–1400 个中文字符。请把 intent 写成五段连续、可以直接交给主持人阅读的正文：'
+                    '第一段交代目标、局势判断与理由，约 180–220 字；'
+                    '第二段写执行顺序、地点、时间和责任方，约 380–450 字；'
+                    '第三段写人员、资金、物资、情报与协同，约 220–280 字；'
+                    '第四段写暴露风险、失败条件和至少两套预案，约 220–280 字；'
+                    '第五段写对其他参演者的预判、公开口径与后续安排，约 180–220 字。'
+                    '不要只列提纲，不要用短句堆砌，也不要提前宣称行动成功。'
+                    '先完整写好 intent，再封装进 JSON；JSON 转义时不得删节正文。'
+                    'arguments 只列关键依据，不能分走 intent 的正文。'
         : english
         ? 'Keep each action concise and concrete.'
         : '每项行动保持在 120–250 个中文字符，具体而不空泛。';
@@ -483,15 +514,11 @@ class AgentTurnRunner {
   }
 
   bool _participates(WorldEntity entity, String typeName, GameType gameType) {
-    if (entity.playPolicy.confirmedByHost) {
-      return entity.playPolicy.participation == ActorParticipation.participant;
-    }
-    final normalized = typeName.toLowerCase();
-    final characterType =
-        normalized.contains('角色') ||
-        normalized.contains('人物') ||
-        normalized.contains('character');
-    return gameType == GameType.character ? characterType : !characterType;
+    return isEligibleSimulationParticipant(
+      entity: entity,
+      typeName: typeName,
+      gameType: gameType,
+    );
   }
 
   void _validateControlBoundary(WorldEntity actor, ActionProposal action) {
@@ -648,6 +675,15 @@ class AgentTurnRunner {
               'counter' => InteractionStatus.countered,
               _ => InteractionStatus.rejected,
             };
+            final deliberateSeconds =
+                5 +
+                task.interactionId.codeUnits.fold<int>(
+                      0,
+                      (sum, value) => sum + value,
+                    ) %
+                    8;
+            await Future<void>.delayed(Duration(seconds: deliberateSeconds));
+            cancellation?.throwIfCancelled();
             await database.respondToInteraction(
               interactionId: task.interactionId,
               responderId: target.id,
@@ -724,6 +760,7 @@ class AgentTurnRunner {
     required String? simulationRunId,
     required String actorId,
     required DateTime createdAt,
+    String? qualityWarning,
   }) {
     final resources = json['requestedResources'];
     final action = ActionProposal(
@@ -737,10 +774,17 @@ class AgentTurnRunner {
       arguments: (json['arguments'] as List<Object?>? ?? const [])
           .whereType<String>()
           .toList(growable: false),
-      payload: const {},
-      targetIds: (json['targetIds'] as List<Object?>? ?? const [])
-          .whereType<String>()
-          .toList(growable: false),
+      payload: qualityWarning == null
+          ? const {}
+          : {'qualityWarning': qualityWarning},
+      targetIds:
+          ((json['targetIds'] as List<Object?>? ?? const [])
+                  .whereType<String>()
+                  .where((targetId) => targetId != actorId)
+                  .toSet()
+                  .toList()
+                ..sort())
+              .toList(growable: false),
       requestedResources: (resources as Map<Object?, Object?>? ?? const {}).map(
         (key, value) => MapEntry(
           key.toString(),

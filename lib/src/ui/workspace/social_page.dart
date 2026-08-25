@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
+import '../../data/mappers.dart';
 import '../../domain/models.dart';
 import '../../localization/app_locale.dart';
+import '../../simulation/social_actor_policy.dart';
 import '../../simulation/social_simulation_service.dart';
+import '../../simulation/model_call_budget.dart';
+import '../../simulation/model_request_coordinator.dart';
 import '../../state/providers.dart';
 
 class SocialPage extends ConsumerStatefulWidget {
@@ -63,13 +67,29 @@ class _SocialPageState extends ConsumerState<SocialPage> {
     if (project == null) {
       return const Center(child: CircularProgressIndicator());
     }
+    final preferences = WorldPreferences.fromSettings(
+      decodeJsonMap(project.settingsJson),
+    );
+    final typeRecords =
+        ref.watch(entityTypesProvider(widget.projectId)).value ?? const [];
+    final typeNames = {for (final type in typeRecords) type.id: type.name};
     final entityNames = <String, String>{};
     if (widget.viewerId == null) {
       final rawEntities =
           ref.watch(entitiesProvider(widget.projectId)).value ?? const [];
-      entityNames.addAll({
-        for (final entity in rawEntities) entity.id: entity.name,
-      });
+      final seenNames = <String>{};
+      for (final record in rawEntities) {
+        final entity = entityFromRecord(record);
+        if (isEligibleSocialActor(
+              entity: entity,
+              typeName: typeNames[entity.typeId] ?? '',
+              gameType: preferences.gameType,
+              worldName: project.name,
+            ) &&
+            seenNames.add(entity.name.trim().toLowerCase())) {
+          entityNames[entity.id] = entity.name;
+        }
+      }
     } else {
       final actorView = ref
           .watch(
@@ -82,14 +102,28 @@ class _SocialPageState extends ConsumerState<SocialPage> {
       if (actorView == null) {
         return const Center(child: CircularProgressIndicator());
       }
-      entityNames.addAll({
-        for (final entity in actorView.entities) entity.id: entity.name,
-      });
+      final seenNames = <String>{};
+      for (final entity in actorView.entities) {
+        if (entity.name.trim() != project.name.trim() &&
+            isSocialActorType(
+              typeNames[entity.typeId] ?? '',
+              preferences.gameType,
+            ) &&
+            seenNames.add(entity.name.trim().toLowerCase())) {
+          entityNames[entity.id] = entity.name;
+        }
+      }
     }
     final request = (
       projectId: widget.projectId,
       branchId: project.currentBranchId,
     );
+    final socialScopeKey = 'social-chat:${widget.projectId}';
+    final socialOperation =
+        (ref.watch(activeModelOperationsProvider).value ?? const [])
+            .where((operation) => operation.scopeKey == socialScopeKey)
+            .firstOrNull;
+    final generatingSocial = _generatingSocial || socialOperation != null;
     final channels = ref.watch(chatChannelsProvider(request));
     final interactions = ref.watch(interactionsProvider(request));
     return DefaultTabController(
@@ -126,10 +160,10 @@ class _SocialPageState extends ConsumerState<SocialPage> {
                 if (widget.viewerId == null) ...[
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    onPressed: _generatingSocial
+                    onPressed: generatingSocial
                         ? null
                         : () => _generateAmbientChat(context),
-                    icon: _generatingSocial
+                    icon: generatingSocial
                         ? const SizedBox.square(
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
@@ -152,6 +186,28 @@ class _SocialPageState extends ConsumerState<SocialPage> {
                 ),
               ],
             ),
+            if (socialOperation != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: AppText('AI 闲聊仍在后台生成，离开本页后返回也会继续显示状态。'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => ref
+                        .read(modelRequestCoordinatorProvider)
+                        .cancel(socialOperation.id),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                    label: const AppText('停止'),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             const TabBar(
               isScrollable: true,
@@ -192,12 +248,26 @@ class _SocialPageState extends ConsumerState<SocialPage> {
   }
 
   Future<void> _generateAmbientChat(BuildContext context) async {
+    final coordinator = ref.read(modelRequestCoordinatorProvider);
+    final scopeKey = 'social-chat:${widget.projectId}';
+    if (coordinator.operationForScope(scopeKey) != null) return;
     setState(() => _generatingSocial = true);
+    final operation = coordinator.begin('AI 场外闲聊', scopeKey: scopeKey);
+    operation.updateProgress(
+      const ModelOperationProgress(
+        completed: 0,
+        total: 1,
+        activeLabels: ['参演者讨论'],
+      ),
+    );
     try {
       final result = await SocialSimulationService(
         database: ref.read(databaseProvider),
         credentials: ref.read(credentialStoreProvider),
       ).generatePublicDiscussion(projectId: widget.projectId, ambient: true);
+      operation.updateProgress(
+        const ModelOperationProgress(completed: 1, total: 1),
+      );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -205,7 +275,8 @@ class _SocialPageState extends ConsumerState<SocialPage> {
               result.createdMessages == 0
                   ? '没有可用的 AI 参演者，或本次没有人想发言。'
                   : '${result.invitedActors} 位参演者参与，'
-                        '${result.createdMessages} 条消息会在 4–18 秒内陆续出现。',
+                        '${result.createdMessages} 条消息会按对话顺序错开出现。'
+                        '${result.createdChannels > 0 ? '其中有人根据当前局势新建了 ${result.createdChannels} 个私聊或群聊。' : ''}',
             ),
           ),
         );
@@ -217,6 +288,7 @@ class _SocialPageState extends ConsumerState<SocialPage> {
         ).showSnackBar(SnackBar(content: AppText('$error')));
       }
     } finally {
+      operation.complete();
       if (mounted) setState(() => _generatingSocial = false);
     }
   }
@@ -245,6 +317,16 @@ class _SocialPageState extends ConsumerState<SocialPage> {
             .where((channel) => channel.id == _selectedChannelId)
             .firstOrNull ??
         channels.first;
+    final replyOperations =
+        (ref.watch(activeModelOperationsProvider).value ?? const [])
+            .where(
+              (operation) =>
+                  operation.scopeKey?.startsWith(
+                    'social-replies:${selected.id}:',
+                  ) ==
+                  true,
+            )
+            .toList(growable: false);
     if (_selectedChannelId != selected.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _selectedChannelId = selected.id);
@@ -253,10 +335,12 @@ class _SocialPageState extends ConsumerState<SocialPage> {
     final messages = ref.watch(chatMessagesProvider(selected.id));
     final members = _stringList(selected.memberIdsJson);
     final allowedSenders = viewerId == null
-        ? members.isEmpty
+        ? selected.kind == ChatChannelKind.publicLobby.name
               ? entityNames.keys.toList(growable: false)
               : members.where(entityNames.containsKey).toList(growable: false)
-        : [viewerId];
+        : entityNames.containsKey(viewerId)
+        ? [viewerId]
+        : const <String>[];
     return Row(
       children: [
         SizedBox(
@@ -298,6 +382,35 @@ class _SocialPageState extends ConsumerState<SocialPage> {
                               .map((id) => entityNames[id] ?? '未知成员')
                               .join('、'),
                   ),
+                  trailing: replyOperations.isEmpty
+                      ? null
+                      : Wrap(
+                          spacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            AppText(
+                              replyOperations.length == 1
+                                  ? 'AI 正在组织回应'
+                                  : '${replyOperations.length} 组 AI 正在回应',
+                            ),
+                            IconButton(
+                              tooltip: appText(context, '停止回应'),
+                              onPressed: () {
+                                final coordinator = ref.read(
+                                  modelRequestCoordinatorProvider,
+                                );
+                                for (final operation in replyOperations) {
+                                  coordinator.cancel(operation.id);
+                                }
+                              },
+                              icon: const Icon(Icons.stop_circle_outlined),
+                            ),
+                          ],
+                        ),
                 ),
                 const Divider(height: 1),
                 Expanded(
@@ -341,22 +454,13 @@ class _SocialPageState extends ConsumerState<SocialPage> {
                   _ChatComposer(
                     senderIds: allowedSenders,
                     entityNames: entityNames,
-                    onSend: (senderId, body) {
-                      return ref
-                          .read(databaseProvider)
-                          .saveChatMessage(
-                            projectId: widget.projectId,
-                            branchId: branchId,
-                            channelId: selected.id,
-                            senderId: senderId,
-                            body: body,
-                            visibility:
-                                selected.kind ==
-                                    ChatChannelKind.publicLobby.name
-                                ? VisibilityLevel.public
-                                : VisibilityLevel.restricted,
-                          );
-                    },
+                    onSend: (senderId, body) => _sendMessageAndTriggerReplies(
+                      context: context,
+                      branchId: branchId,
+                      channel: selected,
+                      senderId: senderId,
+                      body: body,
+                    ),
                   ),
               ],
             ),
@@ -364,6 +468,74 @@ class _SocialPageState extends ConsumerState<SocialPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _sendMessageAndTriggerReplies({
+    required BuildContext context,
+    required String branchId,
+    required ChatChannelRecord channel,
+    required String senderId,
+    required String body,
+  }) async {
+    final database = ref.read(databaseProvider);
+    final sourceMessageId = await database.saveChatMessage(
+      projectId: widget.projectId,
+      branchId: branchId,
+      channelId: channel.id,
+      senderId: senderId,
+      body: body,
+      visibility: channel.kind == ChatChannelKind.publicLobby.name
+          ? VisibilityLevel.public
+          : VisibilityLevel.restricted,
+    );
+    final coordinator = ref.read(modelRequestCoordinatorProvider);
+    final operation = coordinator.begin(
+      'AI 聊天回应：${channel.title}',
+      scopeKey: 'social-replies:${channel.id}:$sourceMessageId',
+    );
+    final service = SocialSimulationService(
+      database: database,
+      credentials: ref.read(credentialStoreProvider),
+    );
+    unawaited(() async {
+      try {
+        final result = await service.generateRepliesToMessage(
+          projectId: widget.projectId,
+          channelId: channel.id,
+          sourceMessageId: sourceMessageId,
+          cancellation: operation.cancellation,
+          onProgress: (completed, total, actorName) {
+            operation.updateProgress(
+              ModelOperationProgress(
+                completed: completed,
+                total: total,
+                activeLabels: actorName == null ? const [] : [actorName],
+                detail: actorName == null ? null : '$actorName 正在阅读对话',
+              ),
+            );
+          },
+        );
+        if (context.mounted && result.consideredActors == 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: AppText('这个频道里没有可回应的 AI 成员。')),
+          );
+        } else if (context.mounted && result.createdMessages == 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: AppText('AI 成员本次没有成功生成回应，请检查其模型配置。')),
+          );
+        }
+      } on AgentTurnCancelled {
+        // The user explicitly stopped the pending replies.
+      } on Object catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: AppText('$error')));
+        }
+      } finally {
+        operation.complete();
+      }
+    }());
   }
 
   Widget _buildInteractions(
@@ -382,48 +554,69 @@ class _SocialPageState extends ConsumerState<SocialPage> {
     if (items.isEmpty) {
       return const Center(child: AppText('尚无正式协商。交易和谈判不会被默认判定成功。'));
     }
+    final threads = <String, List<InteractionRecord>>{};
+    for (final item in items) {
+      final participants = <String>{
+        item.initiatorId,
+        ..._stringList(item.targetIdsJson),
+      }.toList(growable: false)..sort();
+      final key = '${item.kind}:${participants.join('|')}';
+      threads.putIfAbsent(key, () => []).add(item);
+    }
+    final threadItems = threads.values.toList(growable: false)
+      ..sort(
+        (left, right) => right.first.updatedAt.compareTo(left.first.updatedAt),
+      );
     return ListView.separated(
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: threadItems.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        final item = items[index];
-        final targets = _stringList(item.targetIdsJson);
-        final request = decodeJsonMap(item.requestJson);
-        final response = decodeJsonMap(item.responseJson);
-        final awaiting =
-            item.status == InteractionStatus.awaitingResponse.name &&
-            (viewerId == null || targets.contains(viewerId));
+        final thread = threadItems[index];
+        final latest = thread.first;
+        final participants = <String>{
+          for (final item in thread) item.initiatorId,
+          for (final item in thread) ..._stringList(item.targetIdsJson),
+        }.toList(growable: false);
+        final actionable = thread.where((item) {
+          final targets = _stringList(item.targetIdsJson);
+          return item.status == InteractionStatus.awaitingResponse.name &&
+              (viewerId == null || targets.contains(viewerId));
+        }).firstOrNull;
         return Card.outlined(
           child: ExpansionTile(
             leading: const Icon(Icons.handshake_outlined),
             title: AppText(
-              '${entityNames[item.initiatorId] ?? '未知发起者'} → '
-              '${targets.map((id) => entityNames[id] ?? '未知对象').join('、')}',
+              participants.map((id) => entityNames[id] ?? '未知对象').join(' ↔ '),
             ),
             subtitle: AppText(
-              '${_interactionKindLabel(item.kind)} · ${_interactionStatusLabel(item.status)}',
+              '${_interactionKindLabel(latest.kind)} · '
+              '${_interactionStatusLabel(latest.status)} · '
+              '${thread.length} 轮往来',
             ),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            childrenPadding: const EdgeInsets.fromLTRB(18, 2, 18, 16),
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SelectableText(request['body']?.toString() ?? '未填写内容'),
-              ),
-              if (response.isNotEmpty) ...[
-                const Divider(height: 24),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SelectableText(_responseText(response, entityNames)),
+              for (final entry in thread.reversed.indexed) ...[
+                _InteractionRound(
+                  number: entry.$1 + 1,
+                  item: entry.$2,
+                  entityNames: entityNames,
                 ),
+                if (entry.$1 < thread.length - 1) const Divider(height: 24),
               ],
-              if (awaiting) ...[
-                const SizedBox(height: 12),
+              if (actionable != null) ...[
+                const SizedBox(height: 16),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppText('等待你的决定'),
+                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   children: [
                     FilledButton.tonal(
                       onPressed: () => _respondInteraction(
-                        item.id,
+                        actionable.id,
                         InteractionStatus.accepted,
                         '接受该提案',
                       ),
@@ -431,14 +624,15 @@ class _SocialPageState extends ConsumerState<SocialPage> {
                     ),
                     OutlinedButton(
                       onPressed: () => _respondInteraction(
-                        item.id,
+                        actionable.id,
                         InteractionStatus.rejected,
                         '拒绝该提案',
                       ),
                       child: const AppText('拒绝'),
                     ),
                     OutlinedButton(
-                      onPressed: () => _counterInteraction(context, item.id),
+                      onPressed: () =>
+                          _counterInteraction(context, actionable.id),
                       child: const AppText('提出还价'),
                     ),
                   ],
@@ -702,6 +896,69 @@ class _SocialPageState extends ConsumerState<SocialPage> {
     if (accepted == true) {
       await _respondInteraction(id, InteractionStatus.countered, content);
     }
+  }
+}
+
+class _InteractionRound extends StatelessWidget {
+  const _InteractionRound({
+    required this.number,
+    required this.item,
+    required this.entityNames,
+  });
+
+  final int number;
+  final InteractionRecord item;
+  final Map<String, String> entityNames;
+
+  @override
+  Widget build(BuildContext context) {
+    final request = decodeJsonMap(item.requestJson);
+    final response = decodeJsonMap(item.responseJson);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(radius: 13, child: AppText('$number')),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppText(
+                  entityNames[item.initiatorId] ?? '未知发起者',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Chip(
+                label: AppText(_interactionStatusLabel(item.status)),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.only(left: 36),
+            child: SelectableText(request['body']?.toString() ?? '未填写内容'),
+          ),
+          if (response.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(left: 36),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(_responseText(response, entityNames)),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

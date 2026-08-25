@@ -131,12 +131,18 @@ void main() {
           }) => adapter,
     );
 
+    final partials = <AdjudicationDraft>[];
     final draft = await narrator.generate(
       projectId: projectId,
       providerProfileId: 'host-profile',
       actions: actions,
       conflictActionIds: const {'action-private'},
       guidance: '秘密行动要保守处理。',
+      onPartialDraft: (partial, completed, total) {
+        expect(completed, 2);
+        expect(total, 2);
+        partials.add(partial);
+      },
     );
 
     expect(draft.summary, contains('谈判公开推进'));
@@ -144,6 +150,7 @@ void main() {
     expect(draft.actions.first.approved, isTrue);
     expect(draft.actions.last.approved, isFalse);
     expect(draft.actions.last.publicNarrative, isEmpty);
+    expect(partials.single.actions, hasLength(2));
     expect(adapter.requests, hasLength(1));
     final request = adapter.requests.single;
     expect(request.systemPrompt, contains('不能替用户自动提交'));
@@ -188,6 +195,47 @@ void main() {
       ),
       throwsFormatException,
     );
+  });
+
+  test('short immersive verdict is retained without a length retry', () async {
+    await database.updateProjectSettings(
+      projectId: projectId,
+      settings: const {'gameType': 'strategy', 'narrativeDensity': 'immersive'},
+    );
+    final adapter = _DraftAdapter(
+      response:
+          '{"summary":"简短裁定","actions":['
+          '{"actionId":"action-public","decision":"approve",'
+          '"verdict":"邀请已经送达，双方同意继续接触。",'
+          '"publicNarrative":"北港同盟发出了邀请。"}'
+          ']}',
+    );
+    final narrator = AdjudicationNarrator(
+      database: database,
+      credentials: credentials,
+      adapterBuilder:
+          ({
+            required ProviderPreset preset,
+            required String profileId,
+            required String displayName,
+            required String baseUrl,
+            required String? apiKey,
+            required Map<String, String> customHeaders,
+          }) => adapter,
+    );
+
+    final draft = await narrator.generate(
+      projectId: projectId,
+      providerProfileId: 'host-profile',
+      actions: [actions.first],
+    );
+
+    expect(draft.actions, hasLength(1));
+    expect(draft.actions.single.verdict, contains('双方同意继续接触'));
+    expect(draft.summary, contains('内容已保留'));
+    expect(adapter.requests, hasLength(1));
+    expect(adapter.requests.single.systemPrompt, contains('1400–1650'));
+    expect(adapter.requests.single.systemPrompt, contains('先完整写好 verdict'));
   });
 }
 

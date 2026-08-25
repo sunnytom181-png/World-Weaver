@@ -62,6 +62,29 @@ void main() {
     expect(delegate.structuredRequests, hasLength(1));
   });
 
+  test('automatic strategy keeps DeepSeek flash on one pass', () async {
+    final delegate = _RecordingAdapter();
+    final adapter = StructuredReasoningAdapter(
+      delegate: delegate,
+      providerKind: 'deepseek',
+      strategy: StructuredReasoningStrategy.automatic,
+    );
+    const flashRequest = ModelRequest(
+      requestId: 'flash-structured',
+      model: 'deepseek-v4-flash',
+      systemPrompt: 'create a government',
+      messages: [ModelMessage(role: ModelRole.user, content: 'brief')],
+      maxOutputTokens: 2000,
+      responseSchema: schema,
+    );
+
+    await adapter.generateStructured(flashRequest);
+
+    expect(delegate.plainRequests, isEmpty);
+    expect(delegate.structuredRequests, hasLength(1));
+    expect(delegate.structuredRequests.single.requestId, 'flash-structured');
+  });
+
   test(
     'native reasoning can carry planning when final plan text is empty',
     () async {

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:world_weaver/src/data/app_database.dart';
 import 'package:world_weaver/src/data/mappers.dart';
 import 'package:world_weaver/src/domain/models.dart';
+import 'package:world_weaver/src/factions/faction_schema.dart';
 import 'package:world_weaver/src/models/credential_store.dart';
 import 'package:world_weaver/src/models/model_provider.dart';
 import 'package:world_weaver/src/worldbuilding/worldbuilding_assistant.dart';
@@ -82,6 +83,149 @@ void main() {
     },
   );
 
+  test('government generation can reuse but never create factions', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    const creationBrief = '两个阵营围绕大陆秩序展开长期竞争。';
+    final projectId = await database.createProject(
+      name: '阵营约束世界',
+      description: creationBrief,
+    );
+    await database.saveProviderProfile(
+      id: 'faction-guard-provider',
+      name: '测试模型',
+      providerKind: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      defaultModel: 'test-model',
+      credentialAlias: null,
+      settings: const {'protocol': 'ollamaChat'},
+    );
+    const factionTypeId = 'faction-type';
+    const existingFactionId = 'western-camp';
+    await database.commitEntityType(
+      EntityTypeDefinition(
+        id: factionTypeId,
+        projectId: projectId,
+        name: factionTypeName,
+        icon: 'account_tree',
+        description: factionTypeDescription,
+        fields: const [],
+      ),
+    );
+    await database.commitEntityChange(
+      WorldEntity(
+        id: existingFactionId,
+        projectId: projectId,
+        typeId: factionTypeId,
+        name: '西方阵营',
+        summary: '已有的西方联盟体系。',
+        values: const {factionLevelKey: 'camp'},
+        tags: const {'阵营'},
+        seat: const AgentSeat(mode: ControllerMode.inactive),
+      ),
+      eventType: 'faction.created',
+    );
+    final adapter = _CapturingWorldbuildingAdapter([
+      {
+        'summary': '新增一个西方国家。',
+        'questions': <Object?>[],
+        'documents': <Object?>[],
+        'entityTypes': <Object?>[],
+        'entities': [
+          {
+            'kind': 'government',
+            'name': '海岬共和国',
+            'summary': '一个准备加入现有西方体系的共和国。',
+            'reason': '',
+            'tags': <Object?>[],
+            'identity': '议会共和国',
+            'affiliation': '西方',
+            'goals': <Object?>[],
+            'strengths': <Object?>[],
+            'conflicts': <Object?>[],
+            'secrets': <Object?>[],
+            'details': <Object?>[],
+          },
+        ],
+        'relations': <Object?>[],
+        'factions': [
+          {
+            'key': 'western_democratic',
+            'name': '西方民主阵营',
+            'summary': '模型试图另建的近似阵营。',
+            'parentKey': '',
+            'memberNames': ['海岬共和国'],
+          },
+          {
+            'key': 'cape_republic_faction',
+            'name': '海岬共和国',
+            'summary': '模型错误地把国家又建成阵营。',
+            'parentKey': '',
+            'memberNames': ['海岬共和国'],
+          },
+        ],
+        'conflicts': <Object?>[],
+        'grounding': {
+          'worldName': '阵营约束世界',
+          'creationBriefExcerpt': '两个阵营围绕大陆秩序',
+          'focusDocumentTitle': '',
+          'focusDocumentExcerpt': '',
+          'retainedPremises': ['两个阵营', '大陆秩序'],
+        },
+      },
+    ]);
+    final assistant = WorldbuildingAssistant(
+      database: database,
+      credentials: MemoryCredentialStore(),
+      adapterBuilder:
+          ({
+            required preset,
+            required profileId,
+            required displayName,
+            required baseUrl,
+            required apiKey,
+            required customHeaders,
+          }) => adapter,
+    );
+
+    final proposal = await assistant.generate(
+      projectId: projectId,
+      providerProfileId: 'faction-guard-provider',
+      brief: '只生成一个新国家',
+      focus: WorldbuildingFocus.governments,
+    );
+
+    expect(adapter.requests.single.systemPrompt, contains('绝对不得新建任何阵营或派系'));
+    expect(
+      adapter.requests.single.messages.single.content,
+      contains('名称=西方阵营'),
+    );
+    expect(proposal.factions, hasLength(1));
+    expect(proposal.factions.single.key, 'existing_western_camp');
+    expect(proposal.factions.single.name, '西方阵营');
+    expect(proposal.factions.single.summary, '已有的西方联盟体系。');
+    expect(proposal.factions.single.memberNames, ['海岬共和国']);
+
+    await assistant.applyAsDraft(
+      projectId: projectId,
+      proposal: proposal,
+      selectedDocuments: const {},
+      selectedEntityTypes: const {},
+      selectedEntities: const {0},
+      selectedFactions: const {0},
+      focus: WorldbuildingFocus.governments,
+    );
+    final records = await database.loadEntities(projectId);
+    expect(
+      records.where((record) => record.typeId == factionTypeId),
+      hasLength(1),
+    );
+    final country = entityFromRecord(
+      records.singleWhere((record) => record.name == '海岬共和国'),
+    );
+    expect(factionIdsFromValues(country.values), contains(existingFactionId));
+  });
+
   test('AI output with the wrong world anchor is rejected twice', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -139,6 +283,104 @@ void main() {
     );
     expect(adapter.requests, hasLength(2));
   });
+
+  test(
+    'short immersive background is automatically expanded instead of rejected',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final projectId = await database.createProject(
+        name: '冷战热斗',
+        description: '上世纪50年代的东西方阵营对抗。',
+        narrativeDensity: NarrativeDensity.immersive,
+      );
+      await database.saveProviderProfile(
+        id: 'immersive-provider',
+        name: '测试模型',
+        providerKind: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        defaultModel: 'test-model',
+        credentialAlias: null,
+        settings: const {'protocol': 'ollamaChat'},
+      );
+      final expandedBody = List.filled(
+        430,
+        '扩写后的背景段落说明了制度成因、社会影响、阵营矛盾与可推演的现实后果。',
+      ).join();
+      final adapter = _CapturingWorldbuildingAdapter([
+        {
+          'summary': '围绕既有冷战前提扩写的短草案。',
+          'questions': <Object?>[],
+          'documents': [
+            {
+              'title': '世界格局',
+              'body': '铁幕两侧的联盟在军备、工业和外交领域持续角力。',
+              'reason': '补充创建简介中的阵营冲突',
+            },
+          ],
+          'entityTypes': <Object?>[],
+          'entities': <Object?>[],
+          'relations': <Object?>[],
+          'factions': <Object?>[],
+          'conflicts': <Object?>[],
+          'grounding': {
+            'worldName': '冷战热斗',
+            'creationBriefExcerpt': '上世纪50年代的东西方阵营对抗',
+            'focusDocumentTitle': '',
+            'focusDocumentExcerpt': '',
+            'retainedPremises': ['上世纪50年代', '东西方阵营对抗'],
+          },
+        },
+        {
+          'summary': '围绕既有冷战前提扩写的沉浸草案。',
+          'questions': <Object?>[],
+          'documents': [
+            {'title': '世界格局', 'body': expandedBody, 'reason': '补充创建简介中的阵营冲突'},
+          ],
+          'entityTypes': <Object?>[],
+          'entities': <Object?>[],
+          'relations': <Object?>[],
+          'factions': <Object?>[],
+          'conflicts': <Object?>[],
+          'grounding': {
+            'worldName': '冷战热斗',
+            'creationBriefExcerpt': '上世纪50年代的东西方阵营对抗',
+            'focusDocumentTitle': '',
+            'focusDocumentExcerpt': '',
+            'retainedPremises': ['上世纪50年代', '东西方阵营对抗'],
+          },
+        },
+      ]);
+      final assistant = WorldbuildingAssistant(
+        database: database,
+        credentials: MemoryCredentialStore(),
+        adapterBuilder:
+            ({
+              required preset,
+              required profileId,
+              required displayName,
+              required baseUrl,
+              required apiKey,
+              required customHeaders,
+            }) => adapter,
+      );
+
+      final proposal = await assistant.generate(
+        projectId: projectId,
+        providerProfileId: 'immersive-provider',
+        brief: '',
+        focus: WorldbuildingFocus.background,
+      );
+
+      expect(adapter.requests, hasLength(2));
+      expect(adapter.requests.first.systemPrompt, contains('沉浸模式硬性输出合同'));
+      expect(adapter.requests.last.messages.single.content, contains('实测缺口'));
+      expect(proposal.documents, hasLength(1));
+      expect(proposal.documents.single.body.runes.length, greaterThan(2000));
+      expect(proposal.qualityWarnings, isEmpty);
+      expect(proposal.qualityWarnings.join(), isNot(contains('有 1 篇背景文档短于')));
+    },
+  );
 
   test(
     'selected AI suggestions are applied only as auditable drafts',
@@ -199,7 +441,8 @@ void main() {
       expect(documents.map((item) => item.title), contains('能源制度'));
       expect(documents.map((item) => item.title), isNot(contains('宗教制度')));
       expect(energy.status, CanonStatus.draft.name);
-      expect(energy.body, contains('> AI 建议理由：回应用户的能源问题'));
+      expect(energy.body, '潮汐晶体提供能源。');
+      expect(energy.body, isNot(contains('AI 建议理由')));
       expect(types.map((item) => item.name), contains('航团'));
       expect(types.map((item) => item.name), isNot(contains('神殿')));
       expect(history.map((event) => event.eventType), [

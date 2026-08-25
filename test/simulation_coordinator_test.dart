@@ -189,6 +189,23 @@ void main() {
           .whereType<Map<Object?, Object?>>()
           .singleWhere((action) => action['actionId'] == nationAction.id);
       expect(savedNationAction['adjudicationNarrative'], '施压成立，但会提高双方下一轮谈判成本。');
+      final nationKnowledge = await database.loadKnowledge(
+        projectId: projectId,
+        observerId: 'nation',
+      );
+      final organizationKnowledge = await database.loadKnowledge(
+        projectId: projectId,
+        observerId: 'organization',
+      );
+      expect(
+        nationKnowledge.single.content,
+        contains('主持判词：施压成立，但会提高双方下一轮谈判成本。'),
+      );
+      expect(
+        organizationKnowledge.single.content,
+        isNot(contains('施压成立，但会提高双方下一轮谈判成本。')),
+      );
+      expect(organizationKnowledge.single.content, contains('本方原行动：反制国家压力'));
       expect(savedNation.values['treasury'], 95);
       expect(savedOrganization.values['treasury'], 45);
       expect(run.status, SimulationRunStatus.completed);
@@ -297,6 +314,20 @@ void main() {
         throwsStateError,
       );
       await service.rejectAction(queue.first);
+      expect(
+        (await database.loadKnowledge(
+          projectId: projectId,
+          observerId: 'person-b',
+        )).single.content,
+        contains('裁定结果：被主持驳回'),
+      );
+      expect(
+        await database.loadKnowledge(
+          projectId: projectId,
+          observerId: 'person-a',
+        ),
+        isEmpty,
+      );
       await service.approveAction(queue.last, publicNarrative: '');
       expect(
         simulationRunFromRecord(
@@ -337,7 +368,14 @@ void main() {
         0,
       );
       expect(run.status, SimulationRunStatus.completed);
-      expect(personBKnowledge.single.content, '两人同意交换情报。');
+      expect(
+        personBKnowledge.map((fact) => fact.content),
+        contains('两人同意交换情报。'),
+      );
+      expect(
+        personBKnowledge.map((fact) => fact.content).join('\n'),
+        contains('裁定结果：被主持驳回'),
+      );
     },
   );
 

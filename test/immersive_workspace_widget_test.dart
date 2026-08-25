@@ -95,10 +95,20 @@ void main() {
 
     expect(find.text('沉浸身份'), findsWidgets);
     expect(find.text('可扮演角色'), findsWidgets);
+    expect(find.text('行动台'), findsOneWidget);
+    expect(find.text('身份与目标'), findsOneWidget);
+    expect(find.text('情报与关系'), findsOneWidget);
+    expect(find.text('简报与历史'), findsOneWidget);
+
+    await tester.tap(find.text('情报与关系'));
+    await tester.pumpAndSettle();
     expect(find.text('商队会经过旧市场'), findsOneWidget);
-    expect(find.text('旧市场今天提前开门。'), findsOneWidget);
     expect(find.text('不应出现的秘密实体'), findsNothing);
     expect(find.textContaining('CREATOR_TRUTH'), findsNothing);
+
+    await tester.tap(find.text('简报与历史'));
+    await tester.pumpAndSettle();
+    expect(find.text('旧市场今天提前开门。'), findsOneWidget);
     expect(find.text('世界'), findsNothing);
     expect(find.text('实体'), findsNothing);
     expect(find.text('推演'), findsNothing);

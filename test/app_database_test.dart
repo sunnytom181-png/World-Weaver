@@ -213,4 +213,53 @@ void main() {
       expect(await database.deleteProject(targetId), isFalse);
     },
   );
+
+  test('formal negotiations reject self-directed participants', () async {
+    final projectId = await database.createProject(name: '协商边界世界');
+    final project = (await database.findProject(projectId))!;
+
+    await expectLater(
+      database.createInteraction(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+        initiatorId: 'nation-a',
+        targetIds: const ['nation-a'],
+        kind: InteractionKind.trade,
+        request: const {'body': '向自己提出交易'},
+        visibility: VisibilityLevel.restricted,
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('不能同时作为目标方'),
+        ),
+      ),
+    );
+
+    final interactionId = await database.createInteraction(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+      initiatorId: 'nation-a',
+      targetIds: const ['nation-b'],
+      kind: InteractionKind.trade,
+      request: const {'body': '正常交易'},
+      visibility: VisibilityLevel.restricted,
+    );
+    await expectLater(
+      database.respondToInteraction(
+        interactionId: interactionId,
+        responderId: 'nation-a',
+        status: InteractionStatus.accepted,
+        response: const {'body': '自我接受'},
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('不能回复自己的提案'),
+        ),
+      ),
+    );
+  });
 }

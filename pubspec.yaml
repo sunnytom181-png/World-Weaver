@@ -25,6 +25,7 @@ dependencies:
   go_router: ^16.2.1
   intl: ^0.20.2
   json_annotation: ^4.9.0
+  markdown: ^7.3.0
   path: ^1.9.1
   path_provider: ^2.1.5
   share_plus: ^13.3.0

@@ -6,8 +6,10 @@ import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
 import '../data/mappers.dart';
 import '../domain/models.dart';
+import 'actor_participation_policy.dart';
 import 'rule_engine.dart';
 import 'long_term_memory_service.dart';
+import 'private_outcome_memory.dart';
 
 class ActionCommitResult {
   const ActionCommitResult({
@@ -68,6 +70,7 @@ class SimulationService {
           !run.participantIds.contains(actorId)) {
         throw StateError('该实体不是当前推演的参与者');
       }
+      await _validateActorCanParticipate(projectId, actor);
       if (run.scale == SimulationScale.scene &&
           run.currentStep >= run.stepLimit) {
         throw StateError('人物场景已达到步骤上限');
@@ -92,6 +95,29 @@ class SimulationService {
     );
     await database.saveActionProposal(action);
     return action.id;
+  }
+
+  Future<void> _validateActorCanParticipate(
+    String projectId,
+    WorldEntity actor,
+  ) async {
+    final project = await database.findProject(projectId);
+    if (project == null) throw StateError('行动所属世界不存在');
+    final typeName =
+        (await database.loadEntityTypes(
+          projectId,
+        )).where((type) => type.id == actor.typeId).firstOrNull?.name ??
+        '';
+    final preferences = WorldPreferences.fromSettings(
+      decodeJsonMap(project.settingsJson),
+    );
+    if (!isEligibleSimulationParticipant(
+      entity: actor,
+      typeName: typeName,
+      gameType: preferences.gameType,
+    )) {
+      throw StateError('该实体在当前文游模式下不能作为行动者');
+    }
   }
 
   Future<ActionCommitResult> approveAction(
@@ -281,7 +307,15 @@ class SimulationService {
       projectId: action.projectId,
       observerId: action.actorId,
       factKey: 'event:$eventId:own-action',
-      content: action.intent,
+      content: buildPrivateOutcomeMemory(
+        action: action,
+        approved: true,
+        adjudicationNarrative: adjudicationNarrative,
+        publicNarrative: action.visibility == VisibilityLevel.public
+            ? publicNarrative
+            : '',
+        stateChanged: entityChanged || changedRelations.isNotEmpty,
+      ),
       confidence: 1,
       visibility: VisibilityLevel.private,
       discoveredAt: now,
@@ -313,6 +347,18 @@ class SimulationService {
     await database.updateActionStatus(
       actionId: record.id,
       status: ActionStatus.rejected,
+    );
+    await database.upsertKnowledge(
+      KnowledgeFact(
+        id: _uuid.v4(),
+        projectId: action.projectId,
+        observerId: action.actorId,
+        factKey: 'action:${action.id}:own-outcome',
+        content: buildPrivateOutcomeMemory(action: action, approved: false),
+        confidence: 1,
+        visibility: VisibilityLevel.private,
+        discoveredAt: DateTime.now().toUtc(),
+      ),
     );
   }
 
@@ -391,6 +437,131 @@ class SimulationService {
         branchId: project.currentBranchId,
       );
       return sequence;
+    });
+  }
+
+  Future<int> configureSeatsBulk({
+    required List<WorldEntityRecord> records,
+    required String providerProfileId,
+    required String model,
+    ControllerMode? mode,
+  }) async {
+    if (records.isEmpty) return 0;
+    final normalizedModel = model.trim();
+    if (normalizedModel.isEmpty) {
+      throw ArgumentError.value(model, 'model', '批量配置的模型名称不能为空');
+    }
+    if (mode == ControllerMode.human) {
+      throw ArgumentError.value(mode, 'mode', '批量模型配置不能直接接管为人类席位');
+    }
+    final projectIds = records.map((record) => record.projectId).toSet();
+    if (projectIds.length != 1) {
+      throw StateError('批量配置的实体必须属于同一个世界');
+    }
+    final projectId = projectIds.single;
+    final project = await database.findProject(projectId);
+    if (project == null) throw StateError('席位所属世界不存在');
+    final profile = await database.findProviderProfile(providerProfileId);
+    if (profile == null) throw StateError('批量配置使用的模型服务已不存在');
+    final typeNames = {
+      for (final type in await database.loadEntityTypes(projectId))
+        type.id: type.name,
+    };
+    final uniqueIds = records.map((record) => record.id).toSet();
+    return database.transaction(() async {
+      var updatedCount = 0;
+      for (final entityId in uniqueIds) {
+        final latestRecord = await database.findEntity(entityId);
+        if (latestRecord == null || latestRecord.projectId != projectId) {
+          throw StateError('至少一个待配置实体已经不存在');
+        }
+        final entity = entityFromRecord(latestRecord);
+        if (isFactionContainerType(typeNames[entity.typeId] ?? '')) {
+          throw StateError('阵营/派系是归属容器，不能配置为 AI 行动席位');
+        }
+        final fallbackDuplicatesPrimary =
+            entity.seat.fallbackProviderProfileId == providerProfileId &&
+            entity.seat.fallbackModel == normalizedModel;
+        final updatedSeat = AgentSeat(
+          mode: mode ?? entity.seat.mode,
+          providerProfileId: providerProfileId,
+          model: normalizedModel,
+          systemPrompt: entity.seat.systemPrompt,
+          goals: entity.seat.goals,
+          maxOutputTokens: entity.seat.maxOutputTokens,
+          temperature: entity.seat.temperature,
+          fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
+          fallbackModel: entity.seat.fallbackModel,
+          fallbackEnabled:
+              entity.seat.fallbackEnabled && !fallbackDuplicatesPrimary,
+        );
+        final updated = entity.copyWith(seat: updatedSeat);
+        await database.commitEntityChange(
+          updated,
+          eventType: 'control.seat.bulk_configured',
+        );
+        await _createHandoffIfNeeded(
+          before: entity,
+          after: updated,
+          branchId: project.currentBranchId,
+        );
+        updatedCount++;
+      }
+      return updatedCount;
+    });
+  }
+
+  Future<int> activateConfiguredSeats({
+    required List<WorldEntityRecord> records,
+  }) async {
+    if (records.isEmpty) return 0;
+    final projectIds = records.map((record) => record.projectId).toSet();
+    if (projectIds.length != 1) {
+      throw StateError('批量启用的实体必须属于同一个世界');
+    }
+    final projectId = projectIds.single;
+    final project = await database.findProject(projectId);
+    if (project == null) throw StateError('席位所属世界不存在');
+    final typeNames = {
+      for (final type in await database.loadEntityTypes(projectId))
+        type.id: type.name,
+    };
+    final uniqueIds = records.map((record) => record.id).toSet();
+    return database.transaction(() async {
+      var activatedCount = 0;
+      for (final entityId in uniqueIds) {
+        final latestRecord = await database.findEntity(entityId);
+        if (latestRecord == null || latestRecord.projectId != projectId) {
+          continue;
+        }
+        final entity = entityFromRecord(latestRecord);
+        if (isFactionContainerType(typeNames[entity.typeId] ?? '')) continue;
+        if (entity.seat.mode != ControllerMode.inactive ||
+            entity.seat.providerProfileId == null ||
+            entity.seat.model?.trim().isEmpty != false) {
+          continue;
+        }
+        final updated = entity.copyWith(
+          seat: AgentSeat(
+            mode: ControllerMode.aiAssist,
+            providerProfileId: entity.seat.providerProfileId,
+            model: entity.seat.model,
+            systemPrompt: entity.seat.systemPrompt,
+            goals: entity.seat.goals,
+            maxOutputTokens: entity.seat.maxOutputTokens,
+            temperature: entity.seat.temperature,
+            fallbackProviderProfileId: entity.seat.fallbackProviderProfileId,
+            fallbackModel: entity.seat.fallbackModel,
+            fallbackEnabled: entity.seat.fallbackEnabled,
+          ),
+        );
+        await database.commitEntityChange(
+          updated,
+          eventType: 'control.seat.bulk_enabled',
+        );
+        activatedCount++;
+      }
+      return activatedCount;
     });
   }
 

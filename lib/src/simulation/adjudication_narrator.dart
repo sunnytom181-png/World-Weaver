@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:uuid/uuid.dart';
 
 import '../data/app_database.dart';
@@ -74,6 +76,13 @@ class AdjudicationNarrator {
     Map<String, String> validationIssues = const {},
     String guidance = '',
     AgentTurnCancellation? cancellation,
+    void Function(int completed, int total, String? actionId)? onProgress,
+    FutureOr<void> Function(
+      AdjudicationDraft partial,
+      int completed,
+      int total,
+    )?
+    onPartialDraft,
   }) async {
     if (actions.isEmpty) throw StateError('没有可以裁定的行动');
     cancellation?.throwIfCancelled();
@@ -116,13 +125,19 @@ class AdjudicationNarrator {
         : 'summary、verdict 和 publicNarrative 全部使用简体中文。';
     final densityInstruction = immersive
         ? english
-              ? 'Write each verdict as a substantial 850–1200-word adjudication. '
-                    'Cover the ruling, causal chain, implementation process, reactions, '
-                    'costs, uncertainty, immediate consequences, and future hooks. '
-                    'The public narrative may be shorter but must remain vivid and specific.'
-              : '当前世界使用沉浸模式。每项 verdict 必须写成 1200–1800 个中文字符的完整判词，'
-                    '依次交代裁定结论、依据与因果链、执行过程、相关方反应、资源与政治代价、'
-                    '不确定性、立即后果和后续钩子。不要用提纲或几句概括充数。'
+              ? 'Target 950–1050 substantive English words for each verdict so '
+                    'the final result remains within the accepted 850–1200-word range. '
+                    'Write developed paragraphs covering the ruling, causal chain, '
+                    'implementation, reactions, costs, uncertainty, immediate consequences, '
+                    'and future hooks. Do not return an outline.'
+              : '当前世界使用沉浸模式。每项 verdict 以 1400–1650 个中文字符为首轮写作目标，'
+                    '最终允许范围为 1200–1800 个中文字符。请写成七段连续判词：'
+                    '裁定结论约 120–160 字；设定与资源依据约 180–220 字；'
+                    '因果链约 220–260 字；实际执行过程约 280–340 字；'
+                    '相关方反应约 180–240 字；资源、政治代价与不确定性约 220–280 字；'
+                    '立即后果和后续钩子约 180–240 字。'
+                    '不要写成提纲，不要用几句概括充数，也不要重复原行动凑字数。'
+                    '先完整写好 verdict，再封装进 JSON；JSON 转义时不得删节正文。'
                     'publicNarrative 可以略短，但要有具体场景、可观察变化和各方公开反应。'
         : projectSettings['contentLanguage'] == 'en'
         ? 'Keep each verdict concise, around 100–200 words.'
@@ -162,7 +177,6 @@ class AdjudicationNarrator {
     ModelRequest buildRequest({
       required List<ActionProposal> requestedActions,
       required String requestId,
-      String lengthCorrection = '',
     }) {
       final focusedInstruction = requestedActions.length == actions.length
           ? ''
@@ -182,8 +196,7 @@ class AdjudicationNarrator {
                 '本轮行动：\n$actionLines\n\n'
                 '创作者补充要求：\n'
                 '${guidance.trim().isEmpty ? '（无，请按现有设定公平裁定）' : guidance.trim()}'
-                '$focusedInstruction'
-                '$lengthCorrection',
+                '$focusedInstruction',
           ),
         ],
         responseSchema: responseSchema,
@@ -193,6 +206,7 @@ class AdjudicationNarrator {
     }
 
     if (!immersive) {
+      onProgress?.call(0, actions.length, null);
       final requestId = _uuid.v4();
       final request = buildRequest(
         requestedActions: actions,
@@ -205,7 +219,10 @@ class AdjudicationNarrator {
       try {
         final result = await runtime.adapter.generateStructured(request);
         cancellation?.throwIfCancelled();
-        return _parse(result.value, actions);
+        final draft = _parse(result.value, actions);
+        await onPartialDraft?.call(draft, actions.length, actions.length);
+        onProgress?.call(actions.length, actions.length, null);
+        return draft;
       } finally {
         cancellation?.unregister(requestId);
       }
@@ -213,6 +230,7 @@ class AdjudicationNarrator {
 
     final drafts = <AdjudicationActionDraft>[];
     final summaries = <String>[];
+    var lengthWarningCount = 0;
     int verdictLength(String value) => english
         ? RegExp(r"\b[\w'-]+\b").allMatches(value).length
         : value.runes.length;
@@ -220,55 +238,50 @@ class AdjudicationNarrator {
     final maximumVerdictLength = english ? 1200 : 1800;
     final verdictUnit = english ? 'English words' : '个中文字符';
     for (final action in actions) {
-      AdjudicationDraft? acceptedDraft;
-      var correction = '';
-      for (var attempt = 0; attempt < 2; attempt++) {
+      onProgress?.call(drafts.length, actions.length, action.id);
+      cancellation?.throwIfCancelled();
+      final requestId = _uuid.v4();
+      final request = buildRequest(
+        requestedActions: [action],
+        requestId: requestId,
+      );
+      cancellation?.register(
+        requestId,
+        () => runtime.adapter.cancel(requestId),
+      );
+      late final AdjudicationDraft acceptedDraft;
+      try {
+        final result = await runtime.adapter.generateStructured(request);
         cancellation?.throwIfCancelled();
-        final requestId = _uuid.v4();
-        final request = buildRequest(
-          requestedActions: [action],
-          requestId: requestId,
-          lengthCorrection: correction,
-        );
-        cancellation?.register(
-          requestId,
-          () => runtime.adapter.cancel(requestId),
-        );
-        try {
-          final result = await runtime.adapter.generateStructured(request);
-          cancellation?.throwIfCancelled();
-          final parsed = _parse(result.value, [action]);
-          acceptedDraft = parsed;
-          final length = verdictLength(parsed.actions.single.verdict);
-          if (length >= minimumVerdictLength &&
-              length <= maximumVerdictLength) {
-            break;
-          }
-          correction = english
-              ? '\nThe previous verdict was $length words. Rewrite it completely '
-                    'and keep it strictly within $minimumVerdictLength–'
-                    '$maximumVerdictLength English words without removing the '
-                    'causal chain, reactions, costs, or future hooks.'
-              : '\n上一版 verdict 为 $length 个字符，不符合 '
-                    '$minimumVerdictLength–$maximumVerdictLength 字要求。'
-                    '请完整重写并严格控制在指定范围；不要删掉因果链、各方反应、代价和后续钩子。';
-        } finally {
-          cancellation?.unregister(requestId);
-        }
+        acceptedDraft = _parse(result.value, [action]);
+      } finally {
+        cancellation?.unregister(requestId);
       }
-      final finalLength = verdictLength(acceptedDraft!.actions.single.verdict);
+      final finalLength = verdictLength(acceptedDraft.actions.single.verdict);
       if (finalLength < minimumVerdictLength ||
           finalLength > maximumVerdictLength) {
-        throw FormatException(
-          '模型两次未遵守沉浸判词 '
-          '$minimumVerdictLength–$maximumVerdictLength $verdictUnit 要求'
-          '（仍为 $finalLength）',
-        );
+        lengthWarningCount += 1;
       }
       drafts.addAll(acceptedDraft.actions);
       if (acceptedDraft.summary.isNotEmpty) {
         summaries.add(acceptedDraft.summary);
       }
+      await onPartialDraft?.call(
+        AdjudicationDraft(
+          summary: summaries.join('\n'),
+          actions: List.unmodifiable(drafts),
+        ),
+        drafts.length,
+        actions.length,
+      );
+      onProgress?.call(drafts.length, actions.length, null);
+    }
+    if (lengthWarningCount > 0) {
+      summaries.add(
+        '$lengthWarningCount 项判词未达到沉浸模式 '
+        '$minimumVerdictLength–$maximumVerdictLength $verdictUnit 目标，'
+        '内容已保留，请在确认结算前审阅或补写。',
+      );
     }
     return AdjudicationDraft(summary: summaries.join('\n'), actions: drafts);
   }

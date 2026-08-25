@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,15 +10,16 @@ import '../../state/providers.dart';
 import '../motion.dart';
 import '../project_transfer.dart';
 import '../workspace_guided_tour.dart';
+import 'creation_hub_page.dart';
 import 'control_page.dart';
 import 'entities_page.dart';
-import 'factions_page.dart';
 import 'immersive_page.dart';
-import 'simple_start_page.dart';
+import 'simulation_hub_page.dart';
 import 'simulation_page.dart';
 import 'social_page.dart';
-import 'timeline_page.dart';
 import 'world_page.dart';
+import 'world_home_page.dart';
+import 'workspace_destination.dart';
 import 'workspace_mode.dart';
 
 class WorkspaceScreen extends ConsumerStatefulWidget {
@@ -34,9 +37,12 @@ class WorkspaceScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
-  var _index = 0;
+  var _destinationId = WorkspaceDestinationId.home;
+  var _creationIndex = 0;
+  var _simulationIndex = 0;
   var _tourStep = 0;
   var _tourActive = false;
+  var _tourSimple = false;
   List<WorkspaceTourStep> _activeTourSteps = const [];
   final _navigationTourKey = GlobalKey();
   final _simpleStartTourKey = GlobalKey();
@@ -52,31 +58,79 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_restoreWorkspaceLocation());
     if (widget.startTutorial) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showOnboarding());
     }
   }
 
   static const _advancedDestinations = [
-    _Destination('世界', '世界志', Icons.language_outlined, Icons.language),
     _Destination(
-      '实体',
-      '人物与政权',
-      Icons.account_tree_outlined,
-      Icons.account_tree,
+      WorkspaceDestinationId.home,
+      '首页',
+      '世界首页',
+      Icons.home_outlined,
+      Icons.home,
     ),
-    _Destination('阵营', '阵营与派系', Icons.groups_outlined, Icons.groups),
-    _Destination('推演', '推演', Icons.play_circle_outline, Icons.play_circle),
-    _Destination('通讯', '场外通讯', Icons.forum_outlined, Icons.forum),
-    _Destination('时间线', '时间线', Icons.timeline_outlined, Icons.timeline),
-    _Destination('控制', '控制', Icons.tune_outlined, Icons.tune),
+    _Destination(
+      WorkspaceDestinationId.create,
+      '创作',
+      '世界创作',
+      Icons.auto_stories_outlined,
+      Icons.auto_stories,
+    ),
+    _Destination(
+      WorkspaceDestinationId.simulate,
+      '推演',
+      '推演与时间线',
+      Icons.play_circle_outline,
+      Icons.play_circle,
+    ),
+    _Destination(
+      WorkspaceDestinationId.communication,
+      '通讯',
+      '场外通讯',
+      Icons.forum_outlined,
+      Icons.forum,
+    ),
+    _Destination(
+      WorkspaceDestinationId.more,
+      '更多',
+      '规则与控制',
+      Icons.tune_outlined,
+      Icons.tune,
+    ),
   ];
 
   static const _simpleDestinations = [
-    _Destination('开始', '从这里开始', Icons.explore_outlined, Icons.explore),
-    _Destination('设定', '世界设定', Icons.menu_book_outlined, Icons.menu_book),
-    _Destination('角色', '角色与政权', Icons.people_outline, Icons.people),
-    _Destination('文游', '开始文游', Icons.play_circle_outline, Icons.play_circle),
+    _Destination(
+      WorkspaceDestinationId.home,
+      '开始',
+      '从这里开始',
+      Icons.explore_outlined,
+      Icons.explore,
+    ),
+    _Destination(
+      WorkspaceDestinationId.simpleLore,
+      '设定',
+      '世界设定',
+      Icons.menu_book_outlined,
+      Icons.menu_book,
+    ),
+    _Destination(
+      WorkspaceDestinationId.simpleCast,
+      '角色',
+      '角色与政权',
+      Icons.people_outline,
+      Icons.people,
+    ),
+    _Destination(
+      WorkspaceDestinationId.simplePlay,
+      '文游',
+      '开始文游',
+      Icons.play_circle_outline,
+      Icons.play_circle,
+    ),
   ];
 
   List<WorkspaceTourStep> get _advancedTourSteps => [
@@ -208,12 +262,19 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     final destinations = immersive
         ? const [
             _Destination(
+              WorkspaceDestinationId.immersiveIdentity,
               '沉浸身份',
               '沉浸身份',
               Icons.theater_comedy_outlined,
               Icons.theater_comedy,
             ),
-            _Destination('通讯', '场外通讯', Icons.forum_outlined, Icons.forum),
+            _Destination(
+              WorkspaceDestinationId.communication,
+              '通讯',
+              '场外通讯',
+              Icons.forum_outlined,
+              Icons.forum,
+            ),
           ]
         : workspaceMode == WorkspaceMode.simple
         ? _simpleDestinations
@@ -223,6 +284,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             ImmersivePage(
               projectId: widget.projectId,
               entityId: immersiveEntityId,
+              onOpenCommunication: () => setState(() {
+                _destinationId = WorkspaceDestinationId.communication;
+              }),
             ),
             SocialPage(
               projectId: widget.projectId,
@@ -233,11 +297,30 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         ? [
             KeyedSubtree(
               key: _simpleStartTourKey,
-              child: SimpleStartPage(
+              child: WorldHomePage(
                 projectId: widget.projectId,
-                onOpenLore: () => setState(() => _index = 1),
-                onOpenCast: () => setState(() => _index = 2),
-                onOpenPlay: () => setState(() => _index = 3),
+                onNavigate: (destination) {
+                  final simpleDestination = switch (destination) {
+                    WorkspaceDestinationId.simulate =>
+                      WorkspaceDestinationId.simplePlay,
+                    WorkspaceDestinationId.create =>
+                      WorkspaceDestinationId.simpleLore,
+                    _ => destination,
+                  };
+                  final index = _simpleDestinations.indexWhere(
+                    (item) => item.id == simpleDestination,
+                  );
+                  if (index >= 0) {
+                    setState(() {
+                      _destinationId = simpleDestination;
+                    });
+                  }
+                },
+                onOpenCreateTab: (tab) => setState(() {
+                  _destinationId = tab == 1
+                      ? WorkspaceDestinationId.simpleCast
+                      : WorkspaceDestinationId.simpleLore;
+                }),
                 onUseAdvancedMode: () =>
                     _setWorkspaceMode(WorkspaceMode.advanced),
               ),
@@ -262,33 +345,49 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             ),
           ]
         : [
-            KeyedSubtree(
-              key: _worldPageTourKey,
-              child: WorldPage(
-                projectId: widget.projectId,
-                tutorialAiTargetKey: _worldAiTourKey,
-              ),
+            WorldHomePage(
+              projectId: widget.projectId,
+              onNavigate: (destination) {
+                setState(() {
+                  _destinationId = destination;
+                });
+                unawaited(_saveWorkspaceLocation());
+              },
+              onOpenCreateTab: (tab) {
+                setState(() {
+                  _creationIndex = tab;
+                  _destinationId = WorkspaceDestinationId.create;
+                });
+                unawaited(_saveWorkspaceLocation());
+              },
+              onUseAdvancedMode: () => setState(() {
+                _destinationId = WorkspaceDestinationId.create;
+              }),
             ),
-            KeyedSubtree(
-              key: _entitiesPageTourKey,
-              child: EntitiesPage(
-                projectId: widget.projectId,
-                tutorialRelationTargetKey: _relationTourKey,
-              ),
+            CreationHubPage(
+              projectId: widget.projectId,
+              selectedIndex: _creationIndex,
+              onSelected: (value) {
+                setState(() => _creationIndex = value);
+                unawaited(_saveWorkspaceLocation());
+              },
+              worldPageKey: _worldPageTourKey,
+              worldAiTargetKey: _worldAiTourKey,
+              entitiesPageKey: _entitiesPageTourKey,
+              relationTargetKey: _relationTourKey,
+              factionsPageKey: _factionsPageTourKey,
             ),
-            KeyedSubtree(
-              key: _factionsPageTourKey,
-              child: FactionsPage(projectId: widget.projectId),
-            ),
-            KeyedSubtree(
-              key: _simulationPageTourKey,
-              child: SimulationPage(projectId: widget.projectId),
+            SimulationHubPage(
+              projectId: widget.projectId,
+              selectedIndex: _simulationIndex,
+              onSelected: (value) {
+                setState(() => _simulationIndex = value);
+                unawaited(_saveWorkspaceLocation());
+              },
+              simulationPageKey: _simulationPageTourKey,
+              timelinePageKey: _timelinePageTourKey,
             ),
             SocialPage(projectId: widget.projectId),
-            KeyedSubtree(
-              key: _timelinePageTourKey,
-              child: TimelinePage(projectId: widget.projectId),
-            ),
             KeyedSubtree(
               key: _controlPageTourKey,
               child: ControlPage(
@@ -297,17 +396,24 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               ),
             ),
           ];
-    final selectedIndex = _index < pages.length ? _index : 0;
+    final stableIndex = destinations.indexWhere(
+      (destination) => destination.id == _destinationId,
+    );
+    final selectedIndex = stableIndex >= 0 && stableIndex < pages.length
+        ? stableIndex
+        : 0;
     final activeOperations =
         ref.watch(activeModelOperationsProvider).value ?? const [];
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 900;
-    final showSectionTabs = !immersive && width >= 980;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
 
     void selectDestination(int value) {
       if (value == selectedIndex) return;
-      setState(() => _index = value);
+      setState(() {
+        _destinationId = destinations[value].id;
+      });
+      unawaited(_saveWorkspaceLocation());
     }
 
     final workspace = Scaffold(
@@ -392,12 +498,6 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                                 perspective: PerspectiveMode.creator,
                               ),
                   ),
-                  if (showSectionTabs)
-                    _WorkspaceSectionTabs(
-                      destinations: destinations,
-                      selectedIndex: selectedIndex,
-                      onSelected: selectDestination,
-                    ),
                   Divider(color: Theme.of(context).colorScheme.outlineVariant),
                   Expanded(
                     child: IndexedStack(index: selectedIndex, children: pages),
@@ -480,17 +580,40 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     setState(() {
       _tourStep = 0;
       _activeTourSteps = steps;
-      _index = steps.first.pageIndex;
+      _tourSimple = workspaceMode == WorkspaceMode.simple;
+      _applyTourDestination(0);
       _tourActive = true;
     });
   }
 
   void _moveTourTo(int step) {
-    final target = _activeTourSteps[step];
     setState(() {
       _tourStep = step;
-      _index = target.pageIndex;
+      _applyTourDestination(step);
     });
+  }
+
+  void _applyTourDestination(int step) {
+    if (_tourSimple) {
+      final pageIndex = _activeTourSteps[step].pageIndex.clamp(
+        0,
+        _simpleDestinations.length - 1,
+      );
+      _destinationId = _simpleDestinations[pageIndex].id;
+      return;
+    }
+    final destination = switch (step) {
+      0 => WorkspaceDestinationId.home,
+      1 || 2 || 3 || 4 || 5 => WorkspaceDestinationId.create,
+      6 || 7 => WorkspaceDestinationId.simulate,
+      _ => WorkspaceDestinationId.more,
+    };
+    _destinationId = destination;
+    if (step == 1 || step == 2) _creationIndex = 0;
+    if (step == 3 || step == 4) _creationIndex = 1;
+    if (step == 5) _creationIndex = 2;
+    if (step == 6) _simulationIndex = 0;
+    if (step == 7) _simulationIndex = 1;
   }
 
   void _exitTour() {
@@ -500,7 +623,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   void _finishTour() {
     setState(() {
       _tourActive = false;
-      _index = 0;
+      _destinationId = WorkspaceDestinationId.home;
     });
     ScaffoldMessenger.of(
       context,
@@ -524,7 +647,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         );
     if (!mounted) return;
     setState(() {
-      _index = 0;
+      _destinationId = WorkspaceDestinationId.home;
       _tourActive = false;
       _activeTourSteps = const [];
     });
@@ -537,6 +660,43 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _restoreWorkspaceLocation() async {
+    final draft = await ref
+        .read(databaseProvider)
+        .loadWorkspaceDraft(
+          projectId: widget.projectId,
+          surface: 'workspace_location',
+          contextKey: 'main',
+        );
+    if (!mounted || draft == null) return;
+    final payload = decodeJsonMap(draft.payloadJson);
+    setState(() {
+      _destinationId = workspaceDestinationByName(payload['destination']);
+      _creationIndex = ((payload['creationTab'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        CreationHubPage.labels.length - 1,
+      );
+      _simulationIndex = ((payload['simulationTab'] as num?)?.toInt() ?? 0)
+          .clamp(0, 2);
+    });
+  }
+
+  Future<void> _saveWorkspaceLocation() {
+    return ref
+        .read(databaseProvider)
+        .saveWorkspaceDraft(
+          projectId: widget.projectId,
+          surface: 'workspace_location',
+          contextKey: 'main',
+          status: 'navigation',
+          payload: {
+            'destination': _destinationId.name,
+            'creationTab': _creationIndex,
+            'simulationTab': _simulationIndex,
+          },
+        );
   }
 }
 
@@ -727,103 +887,6 @@ class _WorkspaceLocationBar extends StatelessWidget {
   }
 }
 
-class _WorkspaceSectionTabs extends StatelessWidget {
-  const _WorkspaceSectionTabs({
-    required this.destinations,
-    required this.selectedIndex,
-    required this.onSelected,
-  });
-
-  final List<_Destination> destinations;
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      height: 46,
-      color: colors.surfaceContainerLowest,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var index = 0; index < destinations.length; index++)
-              _SectionTab(
-                label: destinations[index].sectionLabel,
-                selected: index == selectedIndex,
-                onPressed: () => onSelected(index),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionTab extends StatelessWidget {
-  const _SectionTab({
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(7),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: SizedBox(
-          height: 46,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Center(
-                  child: AnimatedDefaultTextStyle(
-                    duration: AppMotion.fast,
-                    curve: AppMotion.easeOut,
-                    style:
-                        Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: selected
-                              ? colors.onSurface
-                              : colors.onSurfaceVariant,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                        ) ??
-                        const TextStyle(),
-                    child: AppText(label),
-                  ),
-                ),
-              ),
-              AnimatedContainer(
-                duration: AppMotion.fast,
-                curve: AppMotion.easeOut,
-                width: selected ? 34 : 0,
-                height: 2,
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AppMark extends StatelessWidget {
   const _AppMark({required this.onPressed});
 
@@ -898,12 +961,14 @@ Future<void> _showCommandPalette(
 
 class _Destination {
   const _Destination(
+    this.id,
     this.label,
     this.sectionLabel,
     this.icon,
     this.selectedIcon,
   );
 
+  final WorkspaceDestinationId id;
   final String label;
   final String sectionLabel;
   final IconData icon;

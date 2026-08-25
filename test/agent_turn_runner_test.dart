@@ -208,6 +208,156 @@ void main() {
     },
   );
 
+  test('short immersive action is kept without a length retry', () async {
+    await database.updateProjectSettings(
+      projectId: projectId,
+      settings: const {'gameType': 'strategy', 'narrativeDensity': 'immersive'},
+    );
+    project = (await database.findProject(projectId))!;
+    await database.saveProviderProfile(
+      id: 'short-provider',
+      name: '短文本模型',
+      providerKind: 'custom_openai',
+      baseUrl: 'https://short.invalid/v1',
+      defaultModel: 'short-model',
+      credentialAlias: null,
+      settings: settingsWithCustomHeaders(
+        settings: const {'protocol': 'openAiCompatible'},
+        references: const [],
+      ),
+    );
+    await database.saveEntity(
+      WorldEntity(
+        id: 'short-actor',
+        projectId: projectId,
+        typeId: 'nation',
+        name: '短篇国',
+        summary: '',
+        values: const {},
+        tags: const {},
+        seat: const AgentSeat(
+          mode: ControllerMode.aiAssist,
+          providerProfileId: 'short-provider',
+          model: 'short-model',
+        ),
+      ),
+    );
+    final adapter = _RecordedModelAdapter(
+      id: 'short-provider',
+      response:
+          '{"actionType":"diplomacy","intent":"提出一项具体但很短的谈判方案。",'
+          '"arguments":[],"targetIds":[],"requestedResources":{},'
+          '"visibility":"public"}',
+      customHeaders: const {},
+    );
+
+    final result =
+        await AgentTurnRunner(
+          database: database,
+          credentials: credentials,
+          adapterBuilder:
+              ({
+                required preset,
+                required profileId,
+                required displayName,
+                required baseUrl,
+                required apiKey,
+                required customHeaders,
+              }) => adapter,
+        ).runSeat(
+          project: project,
+          record: (await database.findEntity('short-actor'))!,
+        );
+
+    expect(result.success, isTrue);
+    expect(result.qualityWarningCount, 1);
+    expect(result.message, contains('篇幅不足，已保留'));
+    expect(adapter.requests, hasLength(1));
+    expect(
+      adapter.requests.single.messages.single.content,
+      contains('1150–1300'),
+    );
+    expect(
+      adapter.requests.single.messages.single.content,
+      contains('先完整写好 intent'),
+    );
+    final pending = await database.loadPendingActions(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+    );
+    expect(pending, hasLength(1));
+    final action = actionFromRecord(pending.single);
+    expect(action.intent, contains('谈判方案'));
+    expect(action.payload['qualityWarning'], contains('未达到沉浸目标'));
+  });
+
+  test('seat preview returns a proposal without submitting it', () async {
+    await database.saveProviderProfile(
+      id: 'preview-provider',
+      name: '预览模型',
+      providerKind: 'custom_openai',
+      baseUrl: 'https://preview.invalid/v1',
+      defaultModel: 'preview-model',
+      credentialAlias: null,
+      settings: settingsWithCustomHeaders(
+        settings: const {'protocol': 'openAiCompatible'},
+        references: const [],
+      ),
+    );
+    await database.saveEntity(
+      WorldEntity(
+        id: 'preview-actor',
+        projectId: projectId,
+        typeId: 'nation',
+        name: '预览国',
+        summary: '',
+        values: const {},
+        tags: const {},
+        seat: const AgentSeat(
+          mode: ControllerMode.aiAssist,
+          providerProfileId: 'preview-provider',
+          model: 'preview-model',
+        ),
+      ),
+    );
+    final adapter = _RecordedModelAdapter(
+      id: 'preview-provider',
+      response:
+          '{"actionType":"planning","intent":"先审阅这份行动建议。",'
+          '"arguments":[],"targetIds":[],"requestedResources":{},'
+          '"visibility":"private"}',
+      customHeaders: const {},
+    );
+
+    final result =
+        await AgentTurnRunner(
+          database: database,
+          credentials: credentials,
+          adapterBuilder:
+              ({
+                required preset,
+                required profileId,
+                required displayName,
+                required baseUrl,
+                required apiKey,
+                required customHeaders,
+              }) => adapter,
+        ).runSeat(
+          project: project,
+          record: (await database.findEntity('preview-actor'))!,
+          persistActions: false,
+        );
+
+    expect(result.success, isTrue);
+    expect(result.proposals, hasLength(1));
+    expect(result.message, contains('生成'));
+    final pending = await database.loadPendingActions(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+    );
+    expect(pending, isEmpty);
+  });
+
   test(
     'three seats use three protocols without crossing private context',
     () async {
@@ -410,6 +560,78 @@ void main() {
       pending.map(actionFromRecord).map((action) => action.intent).toSet(),
       hasLength(3),
     );
+  });
+
+  test('AI action drops its own actor ID from negotiation targets', () async {
+    await database.saveProviderProfile(
+      id: 'self-target-provider',
+      name: '自指测试模型',
+      providerKind: 'custom_openai',
+      baseUrl: 'https://self-target.invalid/v1',
+      defaultModel: 'self-target-model',
+      credentialAlias: null,
+      settings: settingsWithCustomHeaders(
+        settings: const {'protocol': 'openAiCompatible'},
+        references: const [],
+      ),
+    );
+    await database.saveEntity(
+      WorldEntity(
+        id: 'self-target-actor',
+        projectId: projectId,
+        typeId: 'nation',
+        name: '自指国',
+        summary: '',
+        values: const {},
+        tags: const {},
+        seat: const AgentSeat(
+          mode: ControllerMode.aiAssist,
+          providerProfileId: 'self-target-provider',
+          model: 'self-target-model',
+        ),
+      ),
+    );
+    final adapter = _RecordedModelAdapter(
+      id: 'self-target-provider',
+      response:
+          '{"actionType":"trade","intent":"向自己提出并接受交易",'
+          '"arguments":[],"targetIds":["self-target-actor"],'
+          '"requestedResources":{},"visibility":"restricted"}',
+      customHeaders: const {},
+    );
+
+    final result =
+        await AgentTurnRunner(
+          database: database,
+          credentials: credentials,
+          adapterBuilder:
+              ({
+                required preset,
+                required profileId,
+                required displayName,
+                required baseUrl,
+                required apiKey,
+                required customHeaders,
+              }) => adapter,
+        ).runSeat(
+          project: project,
+          record: (await database.findEntity('self-target-actor'))!,
+        );
+
+    expect(result.success, isTrue);
+    final pending = await database.loadPendingActions(
+      projectId: projectId,
+      branchId: project.currentBranchId,
+    );
+    expect(actionFromRecord(pending.single).targetIds, isEmpty);
+    expect(
+      await database.loadInteractions(
+        projectId: projectId,
+        branchId: project.currentBranchId,
+      ),
+      isEmpty,
+    );
+    expect(adapter.requests, hasLength(1));
   });
 
   test('released seat resumes from its secret-safe handoff brief', () async {

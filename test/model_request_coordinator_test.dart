@@ -53,4 +53,23 @@ void main() {
     expect(cancelled, isFalse);
     expect(coordinator.cancel(first.id), isFalse);
   });
+
+  test('active operation can be recovered by its stable scope', () {
+    final coordinator = ModelRequestCoordinator();
+    addTearDown(coordinator.dispose);
+    final operation = coordinator.begin(
+      '批量判词',
+      scopeKey: 'simulation-verdicts:world:run',
+    );
+
+    expect(
+      coordinator.operationForScope('simulation-verdicts:world:run')?.id,
+      operation.id,
+    );
+    operation.complete();
+    expect(
+      coordinator.operationForScope('simulation-verdicts:world:run'),
+      isNull,
+    );
+  });
 }

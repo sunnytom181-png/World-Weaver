@@ -102,6 +102,7 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
   @override
   Future<StructuredModelResult> generateStructured(ModelRequest request) async {
     var currentRequest = request;
+    final repairContext = _structuredRepairContext(request);
     Object? lastError;
     var totalUsage = const ModelUsage();
     var hasReportedUsage = false;
@@ -111,6 +112,17 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
       String? finishReason;
       await for (final delta in streamText(currentRequest)) {
         buffer.write(delta.text);
+        request.onProgress?.call(
+          ModelGenerationProgress(
+            phase: attempt == 0
+                ? ModelGenerationPhase.generating
+                : ModelGenerationPhase.repairing,
+            outputCharacters: delta.text.runes.length,
+            reasoningCharacters: delta.reasoningText.runes.length,
+            usage: delta.usage,
+            done: delta.done,
+          ),
+        );
         if (delta.finishReason != null) {
           finishReason = delta.finishReason;
         }
@@ -127,6 +139,13 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
         final value = parseJsonObject(raw);
         final schema = request.responseSchema;
         if (schema != null) validateJsonSchema(value, schema);
+        request.onProgress?.call(
+          ModelGenerationProgress(
+            phase: ModelGenerationPhase.complete,
+            usage: hasReportedUsage ? totalUsage : null,
+            done: true,
+          ),
+        );
         return StructuredModelResult(
           value: value,
           rawText: raw,
@@ -142,12 +161,18 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
           requestId: '${request.requestId}.repair.${attempt + 1}',
           model: request.model,
           systemPrompt:
-              '你是 JSON 修复器。只输出一个有效 JSON 对象，不要输出 '
-              'Markdown、解释或额外文本。',
+              '你是结构化结果修复器。你的任务不仅是让 JSON 合法，还要忠实完成原任务。'
+              '必须依据提供的原始系统指令和对话恢复真实内容，不得丢失角色、世界背景、'
+              '行动目标或上下文。只输出一个有效 JSON 对象，不要输出 Markdown、解释或额外文本。'
+              '严禁用 Hello、test、This is a test message、'
+              'This is a valid JSON response、Output fixed 等测试占位文字填充字段；'
+              '如果待修复输出缺少内容，应根据原任务重新生成有实际意义的字段值。',
           messages: [
             ModelMessage(
               role: ModelRole.user,
               content:
+                  '原任务及对话上下文：\n'
+                  '$repairContext\n\n'
                   '以下输出无法通过解析或结构校验：\n'
                   '$raw\n\n'
                   '错误：$error\n'
@@ -159,6 +184,7 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
           maxOutputTokens: request.maxOutputTokens,
           responseSchema: request.responseSchema,
           reasoningMode: currentRequest.reasoningMode,
+          onProgress: request.onProgress,
         );
       }
     }
@@ -200,6 +226,27 @@ abstract class HttpModelProviderBase implements ModelProviderAdapter {
     }
     return error.toString();
   }
+}
+
+String _structuredRepairContext(
+  ModelRequest request, {
+  int maxCharacters = 16000,
+}) {
+  final buffer = StringBuffer()
+    ..writeln('系统指令：')
+    ..writeln(request.systemPrompt)
+    ..writeln('对话：');
+  for (final message in request.messages) {
+    buffer
+      ..writeln(message.role == ModelRole.user ? '[用户]' : '[助手]')
+      ..writeln(message.content);
+  }
+  final value = buffer.toString();
+  if (value.length <= maxCharacters) return value;
+  final half = maxCharacters ~/ 2;
+  return '${value.substring(0, half)}\n'
+      '……（中间上下文因长度省略）……\n'
+      '${value.substring(value.length - half)}';
 }
 
 FormatException? _structuredFinishReasonError(String? finishReason) {

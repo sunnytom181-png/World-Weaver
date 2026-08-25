@@ -4,6 +4,24 @@ enum ModelRole { user, assistant }
 
 enum ModelReasoningMode { automatic, enabled, disabled }
 
+enum ModelGenerationPhase { thinking, generating, repairing, complete }
+
+class ModelGenerationProgress {
+  const ModelGenerationProgress({
+    required this.phase,
+    this.outputCharacters = 0,
+    this.reasoningCharacters = 0,
+    this.usage,
+    this.done = false,
+  });
+
+  final ModelGenerationPhase phase;
+  final int outputCharacters;
+  final int reasoningCharacters;
+  final ModelUsage? usage;
+  final bool done;
+}
+
 enum ProviderProtocol {
   openAiResponses,
   openAiCompatible,
@@ -47,6 +65,7 @@ class ModelRequest {
     this.maxOutputTokens = 1200,
     this.responseSchema,
     this.reasoningMode = ModelReasoningMode.automatic,
+    this.onProgress,
   });
 
   final String requestId;
@@ -57,6 +76,7 @@ class ModelRequest {
   final int maxOutputTokens;
   final Map<String, Object?>? responseSchema;
   final ModelReasoningMode reasoningMode;
+  final void Function(ModelGenerationProgress progress)? onProgress;
 }
 
 class ModelUsage {

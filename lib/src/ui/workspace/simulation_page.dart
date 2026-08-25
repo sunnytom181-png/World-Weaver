@@ -11,6 +11,7 @@ import '../../domain/models.dart';
 import '../../models/credential_store.dart';
 import '../../models/model_pricing.dart';
 import '../../simulation/adjudication_narrator.dart';
+import '../../simulation/actor_participation_policy.dart';
 import '../../simulation/agent_turn_runner.dart';
 import '../../simulation/auto_run_controller.dart';
 import '../../simulation/long_term_memory_service.dart';
@@ -32,6 +33,8 @@ class SimulationPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final entities = ref.watch(entitiesProvider(projectId)).value ?? const [];
+    final entityTypesAsync = ref.watch(entityTypesProvider(projectId));
+    final entityTypes = entityTypesAsync.value ?? const <EntityTypeRecord>[];
     final entityNames = {for (final entity in entities) entity.id: entity.name};
     final providerProfiles =
         ref.watch(providerProfilesProvider).value ??
@@ -51,8 +54,37 @@ class SimulationPage extends ConsumerWidget {
         ? null
         : simulationRunFromRecord(activeRunRecord);
     final settings = decodeJsonMap(project.settingsJson);
+    final preferences = WorldPreferences.fromSettings(settings);
+    final typeNames = {for (final type in entityTypes) type.id: type.name};
+    final simulationActors = entities
+        .where((record) {
+          final entity = entityFromRecord(record);
+          return isEligibleSimulationParticipant(
+            entity: entity,
+            typeName: typeNames[entity.typeId] ?? '',
+            gameType: preferences.gameType,
+          );
+        })
+        .toList(growable: false);
+    final activeSimulationActors = activeRun == null
+        ? const <WorldEntityRecord>[]
+        : simulationActors
+              .where(
+                (entity) =>
+                    activeRun.participantIds.isEmpty ||
+                    activeRun.participantIds.contains(entity.id),
+              )
+              .toList(growable: false);
+    final configuredPausedActors = activeSimulationActors
+        .where((record) {
+          final seat = entityFromRecord(record).seat;
+          return seat.mode == ControllerMode.inactive &&
+              seat.providerProfileId != null &&
+              seat.model?.trim().isNotEmpty == true;
+        })
+        .toList(growable: false);
     final worldClock = WorldClockState.fromJson(settings['worldClock']);
-    final eligibleAgents = entities.where((record) {
+    final eligibleAgents = simulationActors.where((record) {
       final entity = entityFromRecord(record);
       final seat = entity.seat;
       return (seat.mode == ControllerMode.aiAuto ||
@@ -63,7 +95,7 @@ class SimulationPage extends ConsumerWidget {
               activeRun.participantIds.isEmpty ||
               activeRun.participantIds.contains(entity.id));
     }).length;
-    final automaticAgents = entities.where((record) {
+    final automaticAgents = simulationActors.where((record) {
       final entity = entityFromRecord(record);
       final seat = entity.seat;
       return seat.mode == ControllerMode.aiAuto &&
@@ -95,6 +127,24 @@ class SimulationPage extends ConsumerWidget {
     final runPaused = activeRun?.status == SimulationRunStatus.paused;
     final autoRunning = currentAutoRun?.status == AutoRunStatus.running.name;
     final autoPaused = currentAutoRun?.status == AutoRunStatus.paused.name;
+    final proposalScopeKey = activeRun == null
+        ? null
+        : 'simulation-proposals:$projectId:${activeRun.id}';
+    final verdictScopeKey = activeRun == null
+        ? null
+        : _strategicAdjudicationScopeKey(projectId, activeRun.id);
+    final activeModelOperations =
+        ref.watch(activeModelOperationsProvider).value ?? const [];
+    final proposalOperation = proposalScopeKey == null
+        ? null
+        : activeModelOperations
+              .where((operation) => operation.scopeKey == proposalScopeKey)
+              .firstOrNull;
+    final verdictOperation = verdictScopeKey == null
+        ? null
+        : activeModelOperations
+              .where((operation) => operation.scopeKey == verdictScopeKey)
+              .firstOrNull;
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -137,13 +187,14 @@ class SimulationPage extends ConsumerWidget {
                   ),
                   if (activeRun == null)
                     FilledButton.tonalIcon(
-                      onPressed: entities.isEmpty
+                      onPressed:
+                          !entityTypesAsync.hasValue || simulationActors.isEmpty
                           ? null
                           : () => _createRun(
                               context,
                               ref,
                               project,
-                              entities,
+                              simulationActors,
                               SimulationScale.strategic,
                             ),
                       icon: const Icon(Icons.add_circle_outline),
@@ -185,12 +236,27 @@ class SimulationPage extends ConsumerWidget {
                         ),
                       ),
                   ],
+                  if (configuredPausedActors.isNotEmpty)
+                    FilledButton.tonalIcon(
+                      onPressed: autoRunning
+                          ? null
+                          : () => _activateConfiguredSeats(
+                              context,
+                              ref,
+                              configuredPausedActors,
+                            ),
+                      icon: const Icon(Icons.power_settings_new_outlined),
+                      label: AppText(
+                        '启用已配模型（${configuredPausedActors.length}）',
+                      ),
+                    ),
                   FilledButton.tonalIcon(
                     onPressed:
                         eligibleAgents == 0 ||
                             activeRun == null ||
                             runPaused ||
-                            autoRunning
+                            autoRunning ||
+                            proposalOperation != null
                         ? null
                         : () => _runAgents(
                             context,
@@ -214,7 +280,11 @@ class SimulationPage extends ConsumerWidget {
                               entityNames,
                             ),
                       icon: const Icon(Icons.gavel_outlined),
-                      label: AppText('③ 审阅并裁定（${pendingItems.length}）'),
+                      label: AppText(
+                        verdictOperation == null
+                            ? '③ 裁定 / AI 生成判词（${pendingItems.length}）'
+                            : '③ 判词生成中（${verdictOperation.progress?.completed ?? 0}/${verdictOperation.progress?.total ?? pendingItems.length}）',
+                      ),
                     )
                   else if (activeRun?.scale == SimulationScale.scene)
                     FilledButton.icon(
@@ -253,8 +323,8 @@ class SimulationPage extends ConsumerWidget {
                     ),
                   FilledButton.icon(
                     onPressed:
-                        entities.isEmpty ||
-                            activeRun == null ||
+                        activeRun == null ||
+                            activeSimulationActors.isEmpty ||
                             runPaused ||
                             autoRunning
                         ? null
@@ -263,6 +333,7 @@ class SimulationPage extends ConsumerWidget {
                             ref,
                             project,
                             entities,
+                            simulationActors,
                             activeRun,
                           ),
                     icon: const Icon(Icons.send_outlined),
@@ -277,6 +348,33 @@ class SimulationPage extends ConsumerWidget {
               );
             },
           ),
+          if (proposalOperation != null) ...[
+            const SizedBox(height: 12),
+            _AiProposalProgressBanner(
+              operation: proposalOperation,
+              onCancel: () => ref
+                  .read(modelRequestCoordinatorProvider)
+                  .cancel(proposalOperation.id),
+            ),
+          ],
+          if (verdictOperation != null) ...[
+            const SizedBox(height: 12),
+            _VerdictGenerationProgressBanner(
+              operation: verdictOperation,
+              onReopen: activeRun == null
+                  ? null
+                  : () => _commitStrategicTurn(
+                      context,
+                      ref,
+                      activeRun,
+                      providerProfiles,
+                      entityNames,
+                    ),
+              onCancel: () => ref
+                  .read(modelRequestCoordinatorProvider)
+                  .cancel(verdictOperation.id),
+            ),
+          ],
           if (latestAutoRun != null) ...[
             const SizedBox(height: 12),
             _AutoRunBanner(session: latestAutoRun),
@@ -302,7 +400,7 @@ class SimulationPage extends ConsumerWidget {
                                   context,
                                   ref,
                                   project,
-                                  entities,
+                                  simulationActors,
                                   SimulationScale.scene,
                                   linkedEventId: event.id,
                                 )
@@ -342,7 +440,7 @@ class SimulationPage extends ConsumerWidget {
                                   context,
                                   ref,
                                   project,
-                                  entities,
+                                  simulationActors,
                                   SimulationScale.scene,
                                   linkedEventId: event.id,
                                 )
@@ -651,14 +749,33 @@ class SimulationPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _activateConfiguredSeats(
+    BuildContext context,
+    WidgetRef ref,
+    List<WorldEntityRecord> records,
+  ) async {
+    try {
+      final count = await SimulationService(
+        ref.read(databaseProvider),
+      ).activateConfiguredSeats(records: records);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: AppText('已启用 $count 个 AI 辅助席位')));
+    } on Object catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
   Future<void> _submitAction(
     BuildContext context,
     WidgetRef ref,
     ProjectRecord project,
     List<WorldEntityRecord> allEntities,
+    List<WorldEntityRecord> actorEntities,
     SimulationRun run,
   ) async {
-    final entities = allEntities
+    final entities = actorEntities
         .where(
           (entity) =>
               run.participantIds.isEmpty ||
@@ -1632,7 +1749,10 @@ class SimulationPage extends ConsumerWidget {
     );
     final operation = ref
         .read(modelRequestCoordinatorProvider)
-        .begin('手动席位行动：${run.title}');
+        .begin(
+          '手动席位行动：${run.title}',
+          scopeKey: 'simulation-proposals:$projectId:${run.id}',
+        );
     late final List<AgentTurnResult> results;
     try {
       results =
@@ -1644,6 +1764,20 @@ class SimulationPage extends ConsumerWidget {
             simulationRunId: run.id,
             actionsPerSeat: acceptedCount,
             cancellation: operation.cancellation,
+            onProgress: (progress) {
+              operation.updateProgress(
+                ModelOperationProgress(
+                  completed: progress.completed,
+                  total: progress.total,
+                  failed: progress.failed,
+                  warningCount: progress.warningCount,
+                  activeLabels: progress.activeNames,
+                  detail: progress.lastCompletedName == null
+                      ? null
+                      : '${progress.lastCompletedName} 已返回',
+                ),
+              );
+            },
           );
     } finally {
       operation.complete();
@@ -2001,6 +2135,9 @@ class _StrategicAdjudicationResult {
   final String summary;
 }
 
+String _strategicAdjudicationScopeKey(String projectId, String runId) =>
+    'simulation-verdicts:$projectId:$runId';
+
 class _StrategicAdjudicationDialog extends StatefulWidget {
   const _StrategicAdjudicationDialog({
     required this.projectId,
@@ -2041,10 +2178,21 @@ class _StrategicAdjudicationDialogState
   final _guidance = TextEditingController();
   String? _providerProfileId;
   bool _generating = false;
+  int _draftCompleted = 0;
+  int _draftTotal = 0;
+  String? _draftActorName;
   bool _restoringDraft = true;
   bool _restoredDraft = false;
+  int _restoredVerdictCount = 0;
+  String? _restoredDraftStatus;
   bool _draftFinalized = false;
   Timer? _draftTimer;
+  StreamSubscription<List<ModelOperation>>? _operationSubscription;
+  ModelOperation? _generationOperation;
+  String? _generationError;
+
+  String get _operationScopeKey =>
+      _strategicAdjudicationScopeKey(widget.projectId, widget.run.id);
 
   @override
   void initState() {
@@ -2077,13 +2225,20 @@ class _StrategicAdjudicationDialogState
     ]) {
       controller.addListener(_scheduleDraftSave);
     }
+    _operationSubscription = widget.requestCoordinator.watchOperations().listen(
+      _handleOperations,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
   }
 
   @override
   void dispose() {
     _draftTimer?.cancel();
-    if (!_restoringDraft && !_draftFinalized) {
+    unawaited(_operationSubscription?.cancel());
+    if (!_restoringDraft &&
+        !_draftFinalized &&
+        _generationOperation == null &&
+        !_generating) {
       unawaited(_persistDraft());
     }
     for (final controller in _verdicts.values) {
@@ -2099,6 +2254,27 @@ class _StrategicAdjudicationDialogState
     _summary.dispose();
     _guidance.dispose();
     super.dispose();
+  }
+
+  void _handleOperations(List<ModelOperation> operations) {
+    final operation = operations
+        .where((item) => item.scopeKey == _operationScopeKey)
+        .firstOrNull;
+    final previous = _generationOperation;
+    if (!mounted) return;
+    final progress = operation?.progress;
+    setState(() {
+      _generationOperation = operation;
+      _generating = operation != null;
+      if (progress != null) {
+        _draftCompleted = progress.completed;
+        _draftTotal = progress.total;
+        _draftActorName = progress.activeLabels.firstOrNull;
+      }
+    });
+    if (previous != null && operation == null) {
+      unawaited(_restoreDraft(refresh: true));
+    }
   }
 
   void _scheduleDraftSave() {
@@ -2122,6 +2298,7 @@ class _StrategicAdjudicationDialogState
       for (final entry in _publicNarratives.entries)
         entry.key: entry.value.text,
     },
+    if (_generationError != null) 'generationError': _generationError,
   };
 
   Future<void> _persistDraft({String status = 'editing'}) {
@@ -2135,7 +2312,7 @@ class _StrategicAdjudicationDialogState
     );
   }
 
-  Future<void> _restoreDraft() async {
+  Future<void> _restoreDraft({bool refresh = false}) async {
     final draft = await widget.database.loadWorkspaceDraft(
       projectId: widget.projectId,
       branchId: widget.run.branchId,
@@ -2155,6 +2332,11 @@ class _StrategicAdjudicationDialogState
     final verdicts = payload['verdicts'] as Map<Object?, Object?>? ?? const {};
     final narratives =
         payload['publicNarratives'] as Map<Object?, Object?>? ?? const {};
+    _restoringDraft = true;
+    final restoredVerdictCount = verdicts.values
+        .whereType<String>()
+        .where((value) => value.trim().isNotEmpty)
+        .length;
     setState(() {
       _providerProfileId =
           payload['providerProfileId'] as String? ?? _providerProfileId;
@@ -2174,6 +2356,9 @@ class _StrategicAdjudicationDialogState
           _ruleDecisions[id] = value as bool?;
         }
       }
+      _generationError = payload['generationError'] as String?;
+      _restoredVerdictCount = restoredVerdictCount;
+      _restoredDraftStatus = draft.status;
       _restoredDraft = true;
       _restoringDraft = false;
     });
@@ -2182,9 +2367,26 @@ class _StrategicAdjudicationDialogState
   Future<void> _generateDraft() async {
     final profileId = _providerProfileId;
     if (profileId == null) return;
-    setState(() => _generating = true);
+    final existing = widget.requestCoordinator.operationForScope(
+      _operationScopeKey,
+    );
+    if (existing != null) {
+      _handleOperations(widget.requestCoordinator.activeOperations);
+      return;
+    }
+    setState(() {
+      _generating = true;
+      _draftCompleted = 0;
+      _draftTotal = widget.preview.actions.length;
+      _draftActorName = null;
+      _generationError = null;
+      _restoredDraft = false;
+    });
     await _persistDraft(status: 'generating');
-    final operation = widget.requestCoordinator.begin('AI 宏观回合裁定');
+    final operation = widget.requestCoordinator.begin(
+      'AI 宏观回合裁定',
+      scopeKey: _operationScopeKey,
+    );
     try {
       final draft =
           await AdjudicationNarrator(
@@ -2199,7 +2401,50 @@ class _StrategicAdjudicationDialogState
             validationIssues: widget.preview.validationIssues,
             guidance: _guidance.text,
             cancellation: operation.cancellation,
+            onPartialDraft: (partial, completed, total) async {
+              await _persistGeneratedDraft(
+                partial,
+                status: completed >= total ? 'ready' : 'generating',
+              );
+              if (!mounted) return;
+              setState(() {
+                _summary.text = partial.summary;
+                for (final item in partial.actions) {
+                  _actionDecisions[item.actionId] =
+                      widget.preview.validationIssues.containsKey(item.actionId)
+                      ? false
+                      : item.approved;
+                  _verdicts[item.actionId]?.text = item.verdict;
+                  _publicNarratives[item.actionId]?.text = item.publicNarrative;
+                }
+              });
+            },
+            onProgress: (completed, total, actionId) {
+              final action = actionId == null
+                  ? null
+                  : widget.preview.actions
+                        .where((candidate) => candidate.id == actionId)
+                        .firstOrNull;
+              final actorName = action == null
+                  ? null
+                  : widget.entityNames[action.actorId] ?? action.actorId;
+              operation.updateProgress(
+                ModelOperationProgress(
+                  completed: completed,
+                  total: total,
+                  activeLabels: actorName == null ? const [] : [actorName],
+                  detail: actorName == null ? null : '正在为 $actorName 起草判词',
+                ),
+              );
+              if (!mounted) return;
+              setState(() {
+                _draftCompleted = completed;
+                _draftTotal = total;
+                _draftActorName = actorName;
+              });
+            },
           );
+      await _persistGeneratedDraft(draft);
       if (!mounted) return;
       setState(() {
         _summary.text = draft.summary;
@@ -2212,13 +2457,101 @@ class _StrategicAdjudicationDialogState
           _publicNarratives[item.actionId]?.text = item.publicNarrative;
         }
       });
-      await _persistDraft(status: 'ready');
     } on Object catch (error) {
-      if (mounted) _showError(context, error);
+      await _persistGenerationFailure(error);
+      if (mounted) {
+        setState(() => _generationError = error.toString());
+        _showError(context, error);
+      }
     } finally {
       operation.complete();
       if (mounted) setState(() => _generating = false);
     }
+  }
+
+  Future<void> _persistGeneratedDraft(
+    AdjudicationDraft generated, {
+    String status = 'ready',
+  }) async {
+    final saved = await widget.database.loadWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+    );
+    final payload = saved == null
+        ? <String, Object?>{}
+        : Map<String, Object?>.from(decodeJsonMap(saved.payloadJson));
+    final decisions = <String, Object?>{
+      ...?((payload['actionDecisions'] as Map<Object?, Object?>?)?.map(
+        (key, value) => MapEntry(key.toString(), value),
+      )),
+    };
+    final verdicts = <String, Object?>{
+      ...?((payload['verdicts'] as Map<Object?, Object?>?)?.map(
+        (key, value) => MapEntry(key.toString(), value),
+      )),
+    };
+    final narratives = <String, Object?>{
+      ...?((payload['publicNarratives'] as Map<Object?, Object?>?)?.map(
+        (key, value) => MapEntry(key.toString(), value),
+      )),
+    };
+    for (final item in generated.actions) {
+      decisions[item.actionId] =
+          widget.preview.validationIssues.containsKey(item.actionId)
+          ? false
+          : item.approved;
+      verdicts[item.actionId] = item.verdict;
+      narratives[item.actionId] = item.publicNarrative;
+    }
+    payload
+      ..['providerProfileId'] = _providerProfileId
+      ..['guidance'] = payload['guidance'] ?? ''
+      ..['summary'] = generated.summary
+      ..['actionDecisions'] = decisions
+      ..['ruleDecisions'] =
+          payload['ruleDecisions'] ?? Map<String, bool?>.from(_ruleDecisions)
+      ..['verdicts'] = verdicts
+      ..['publicNarratives'] = narratives
+      ..remove('generationError');
+    await widget.database.saveWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+      payload: payload,
+      status: status,
+    );
+  }
+
+  Future<void> _persistGenerationFailure(Object error) async {
+    final saved = await widget.database.loadWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+    );
+    final payload = saved == null
+        ? <String, Object?>{
+            'providerProfileId': _providerProfileId,
+            'guidance': '',
+            'summary': '',
+            'actionDecisions': Map<String, bool>.from(_actionDecisions),
+            'ruleDecisions': Map<String, bool?>.from(_ruleDecisions),
+            'verdicts': const <String, String>{},
+            'publicNarratives': const <String, String>{},
+          }
+        : Map<String, Object?>.from(decodeJsonMap(saved.payloadJson));
+    payload['generationError'] = error.toString();
+    await widget.database.saveWorkspaceDraft(
+      projectId: widget.projectId,
+      branchId: widget.run.branchId,
+      surface: _draftSurface,
+      contextKey: widget.run.id,
+      payload: payload,
+      status: 'failed',
+    );
   }
 
   Future<void> _submit() async {
@@ -2268,6 +2601,10 @@ class _StrategicAdjudicationDialogState
     final actionById = {
       for (final action in widget.preview.actions) action.id: action,
     };
+    final actionsByActor = <String, List<ActionProposal>>{};
+    for (final action in widget.preview.actions) {
+      actionsByActor.putIfAbsent(action.actorId, () => []).add(action);
+    }
     final unresolvedRules = widget.preview.ruleAdjudications.where(
       (request) =>
           (_actionDecisions[request.actionId] ?? true) &&
@@ -2288,11 +2625,25 @@ class _StrategicAdjudicationDialogState
               const SizedBox(height: 10),
               Card(
                 color: Theme.of(context).colorScheme.secondaryContainer,
-                child: const ListTile(
+                child: ListTile(
                   dense: true,
-                  leading: Icon(Icons.restore_rounded),
-                  title: AppText('已恢复上次未完成的主持裁定'),
-                  subtitle: AppText('返回行动列表不会丢失；确认结算后草稿会自动清除。'),
+                  leading: Icon(
+                    _restoredVerdictCount > 0
+                        ? Icons.restore_rounded
+                        : Icons.info_outline,
+                  ),
+                  title: AppText(
+                    _restoredVerdictCount > 0
+                        ? '已恢复上次未完成的主持裁定（$_restoredVerdictCount 项判词）'
+                        : '已恢复裁定表单，但其中还没有生成判词',
+                  ),
+                  subtitle: AppText(
+                    _restoredVerdictCount > 0
+                        ? '已生成的内容会继续保留；确认结算后草稿才会清除。'
+                        : _restoredDraftStatus == 'generating'
+                        ? '上次生成在首项判词完成前中断了，请重新点击“为所有国家生成判词”。'
+                        : '这里只恢复了行动选择和输入框；请重新生成或手动填写判词。',
+                  ),
                 ),
               ),
             ],
@@ -2307,8 +2658,12 @@ class _StrategicAdjudicationDialogState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppText(
-                      'AI 主持草案',
+                      'AI 批量生成判词（推荐）',
                       style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    const AppText(
+                      '选择模型后，AI 会按国家逐项起草判词；沉浸模式每项以 1200–1800 字为目标。生成结果仍需你审核。',
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
@@ -2358,9 +2713,44 @@ class _StrategicAdjudicationDialogState
                                 ),
                               )
                             : const Icon(Icons.auto_awesome_outlined),
-                        label: const AppText('AI 起草全部判词'),
+                        label: const AppText('✨ 为所有国家生成判词'),
                       ),
                     ),
+                    if (_generating) ...[
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(
+                        value: _draftTotal == 0
+                            ? null
+                            : _draftCompleted / _draftTotal,
+                      ),
+                      const SizedBox(height: 6),
+                      AppText(
+                        '判词生成进度：$_draftCompleted/$_draftTotal'
+                        '${_draftActorName == null ? '' : ' · 正在裁定 $_draftActorName'}',
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _generationOperation == null
+                              ? null
+                              : () => widget.requestCoordinator.cancel(
+                                  _generationOperation!.id,
+                                ),
+                          icon: const Icon(Icons.stop_circle_outlined),
+                          label: const AppText('停止生成'),
+                        ),
+                      ),
+                    ],
+                    if (_generationError != null) ...[
+                      const SizedBox(height: 10),
+                      AppText(
+                        '上次生成未完成：$_generationError',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
                     if (widget.providerProfiles.isEmpty)
                       const AppText('尚未配置模型；你仍可手动完成全部裁定。'),
                   ],
@@ -2377,23 +2767,54 @@ class _StrategicAdjudicationDialogState
               ),
             ),
             const SizedBox(height: 18),
-            AppText('逐项判定', style: Theme.of(context).textTheme.titleLarge),
+            AppText('按行动者判定', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            for (final action in widget.preview.actions)
-              _StrategicActionCard(
-                action: action,
-                actorName: widget.entityNames[action.actorId] ?? action.actorId,
-                inConflict: widget.conflictActionIds.contains(action.id),
-                validationIssue: widget.preview.validationIssues[action.id],
-                approved: _actionDecisions[action.id] ?? true,
-                verdict: _verdicts[action.id]!,
-                publicNarrative: _publicNarratives[action.id]!,
-                onDecisionChanged: (approved) {
-                  if (!widget.preview.validationIssues.containsKey(action.id)) {
-                    setState(() => _actionDecisions[action.id] = approved);
-                    _scheduleDraftSave();
-                  }
-                },
+            for (final entry in actionsByActor.entries)
+              Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.account_balance_outlined),
+                  ),
+                  title: AppText(
+                    widget.entityNames[entry.key] ?? entry.key,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: AppText(
+                    '${entry.value.length} 项行动'
+                    '${entry.value.any((action) => widget.conflictActionIds.contains(action.id)) ? ' · 涉及冲突' : ''}'
+                    '${entry.value.any((action) => widget.preview.validationIssues.containsKey(action.id)) ? ' · 有待处理问题' : ''}',
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                  children: [
+                    for (final action in entry.value)
+                      _StrategicActionCard(
+                        action: action,
+                        actorName:
+                            widget.entityNames[action.actorId] ??
+                            action.actorId,
+                        inConflict: widget.conflictActionIds.contains(
+                          action.id,
+                        ),
+                        validationIssue:
+                            widget.preview.validationIssues[action.id],
+                        approved: _actionDecisions[action.id] ?? true,
+                        verdict: _verdicts[action.id]!,
+                        publicNarrative: _publicNarratives[action.id]!,
+                        onDecisionChanged: (approved) {
+                          if (!widget.preview.validationIssues.containsKey(
+                            action.id,
+                          )) {
+                            setState(
+                              () => _actionDecisions[action.id] = approved,
+                            );
+                            _scheduleDraftSave();
+                          }
+                        },
+                      ),
+                  ],
+                ),
               ),
             if (widget.preview.conflicts.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -2497,6 +2918,7 @@ class _StrategicActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final forcedReject = validationIssue != null;
+    final qualityWarning = action.payload['qualityWarning'] as String?;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ExpansionTile(
@@ -2530,6 +2952,12 @@ class _StrategicActionCard extends StatelessWidget {
                 if (validationIssue != null)
                   Chip(
                     label: AppText(validationIssue!),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (qualityWarning != null)
+                  Chip(
+                    avatar: const Icon(Icons.info_outline, size: 16),
+                    label: AppText(qualityWarning),
                     visualDensity: VisualDensity.compact,
                   ),
               ],
@@ -2649,6 +3077,164 @@ class _AutoRunBanner extends StatelessWidget {
           '${formatUsdMicros(session.costMicrousd)}$costSuffix',
         ),
         isThreeLine: true,
+      ),
+    );
+  }
+}
+
+class _AiProposalProgressBanner extends StatelessWidget {
+  const _AiProposalProgressBanner({
+    required this.operation,
+    required this.onCancel,
+  });
+
+  final ModelOperation operation;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = operation.progress;
+    final color = Theme.of(context).colorScheme.primary;
+    final active = progress?.activeLabels ?? const <String>[];
+    final status = progress == null
+        ? '正在整理席位与上下文…'
+        : active.isEmpty
+        ? '正在等待下一批席位…'
+        : '正在生成：${active.join('、')}';
+    final warningText = progress == null || progress.warningCount == 0
+        ? ''
+        : ' · ${progress.warningCount} 项篇幅不足但已保留';
+    final failedText = progress == null || progress.failed == 0
+        ? ''
+        : ' · ${progress.failed} 席失败';
+
+    return Material(
+      color: color.withValues(alpha: 0.09),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                value: progress?.fraction,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    progress == null
+                        ? 'AI 提案正在启动'
+                        : 'AI 提案进度 · ${progress.completed}/${progress.total} 席',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 5),
+                  LinearProgressIndicator(value: progress?.fraction),
+                  const SizedBox(height: 6),
+                  StreamBuilder<int>(
+                    stream: Stream<int>.periodic(
+                      const Duration(seconds: 1),
+                      (value) => value,
+                    ),
+                    builder: (context, _) {
+                      final elapsed = DateTime.now()
+                          .toUtc()
+                          .difference(operation.startedAt)
+                          .inSeconds;
+                      return AppText(
+                        '$status · 已等待 ${elapsed < 0 ? 0 : elapsed} 秒'
+                        '$failedText$warningText',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: onCancel,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const AppText('停止生成'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VerdictGenerationProgressBanner extends StatelessWidget {
+  const _VerdictGenerationProgressBanner({
+    required this.operation,
+    required this.onReopen,
+    required this.onCancel,
+  });
+
+  final ModelOperation operation;
+  final VoidCallback? onReopen;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = operation.progress;
+    final active = progress?.activeLabels.firstOrNull;
+    return Material(
+      color: Theme.of(
+        context,
+      ).colorScheme.secondaryContainer.withValues(alpha: 0.72),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                value: progress?.fraction,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    progress == null
+                        ? 'AI 判词正在启动'
+                        : 'AI 判词生成进度 · ${progress.completed}/${progress.total}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 5),
+                  LinearProgressIndicator(value: progress?.fraction),
+                  const SizedBox(height: 5),
+                  AppText(
+                    active == null ? '任务仍在后台运行' : '正在为 $active 起草判词',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            if (onReopen != null)
+              TextButton.icon(
+                onPressed: onReopen,
+                icon: const Icon(Icons.open_in_new),
+                label: const AppText('返回裁定'),
+              ),
+            TextButton.icon(
+              onPressed: onCancel,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const AppText('停止'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2850,6 +3436,24 @@ class _EventFeedState extends State<_EventFeed> {
                                     _eventNarrative(domain, widget.entityNames),
                                   ),
                                 ),
+                                if (domain.type ==
+                                    'strategic.turn.committed') ...[
+                                  const SizedBox(height: 10),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FilledButton.tonalIcon(
+                                      onPressed: () => _showVerdictReader(
+                                        context,
+                                        domain,
+                                        widget.entityNames,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.chrome_reader_mode_outlined,
+                                      ),
+                                      label: const AppText('沉浸式查看本轮判词'),
+                                    ),
+                                  ),
+                                ],
                                 if (widget.onZoom != null &&
                                     _isPlayerFacingEvent(domain) &&
                                     domain.type != 'scene.closed')
@@ -2933,6 +3537,8 @@ class _AdjudicationInbox extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final item = items[index];
                     final action = actionFromRecord(item);
+                    final qualityWarning =
+                        action.payload['qualityWarning'] as String?;
                     return Card(
                       color: Theme.of(context)
                           .colorScheme
@@ -2956,6 +3562,15 @@ class _AdjudicationInbox extends StatelessWidget {
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (qualityWarning != null) ...[
+                              const SizedBox(height: 6),
+                              AppText(
+                                qualityWarning,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.tertiary,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             AppText(
                               batchMode
@@ -2967,7 +3582,7 @@ class _AdjudicationInbox extends StatelessWidget {
                             if (batchMode)
                               const Align(
                                 alignment: Alignment.centerRight,
-                                child: AppText('请点击上方“③ 审阅并裁定”统一处理'),
+                                child: AppText('请点击上方“③ 裁定 / AI 生成判词”统一处理'),
                               )
                             else
                               Row(
@@ -3041,25 +3656,22 @@ String _eventNarrative(SimulationEvent event, Map<String, String> entityNames) {
   final actionVerdict = payload['adjudicationNarrative'] as String?;
   final publicNarrative = event.publicNarrative.trim();
   if (event.type == 'strategic.turn.committed') {
-    final actionLines = <String>[];
+    var verdictCount = 0;
+    var actionCount = 0;
     final rawActions = payload['actions'];
     if (rawActions is List<Object?>) {
       for (final raw in rawActions.whereType<Map<Object?, Object?>>()) {
-        final actorId = raw['actorId'] as String?;
-        final actorName = actorId == null
-            ? '未知行动者'
-            : entityNames[actorId] ?? actorId;
-        final status = raw['status'] == 'rejected' ? '驳回' : '通过';
+        actionCount += 1;
         final verdict = (raw['adjudicationNarrative'] as String? ?? '').trim();
-        if (verdict.isNotEmpty) {
-          actionLines.add('• $actorName（$status）：$verdict');
-        }
+        if (verdict.isNotEmpty) verdictCount += 1;
       }
     }
     final sections = <String>[
       if (summary?.trim().isNotEmpty == true) summary!.trim(),
-      if (actionLines.isNotEmpty) actionLines.join('\n'),
       if (publicNarrative.isNotEmpty) '公开结果：\n$publicNarrative',
+      verdictCount == 0
+          ? '本轮未生成详细主持判词，只保存了公开结算结果。'
+          : '本轮已保存 $verdictCount/$actionCount 项详细判词，请点击“沉浸式查看本轮判词”阅读。',
     ];
     if (sections.isNotEmpty) return sections.join('\n\n');
     final rawActionsCount = rawActions is List<Object?> ? rawActions.length : 0;
@@ -3080,6 +3692,195 @@ String _eventNarrative(SimulationEvent event, Map<String, String> entityNames) {
     'memory.summary.created' => '系统整理了一份长期记忆，不会直接改变世界状态。',
     _ => '这是一条仅供创作者查阅的内部审计记录。',
   };
+}
+
+void _showVerdictReader(
+  BuildContext context,
+  SimulationEvent event,
+  Map<String, String> entityNames,
+) {
+  showDialog<void>(
+    context: context,
+    useSafeArea: false,
+    builder: (context) =>
+        _ImmersiveVerdictDialog(event: event, entityNames: entityNames),
+  );
+}
+
+class _ImmersiveVerdictDialog extends StatefulWidget {
+  const _ImmersiveVerdictDialog({
+    required this.event,
+    required this.entityNames,
+  });
+
+  final SimulationEvent event;
+  final Map<String, String> entityNames;
+
+  @override
+  State<_ImmersiveVerdictDialog> createState() =>
+      _ImmersiveVerdictDialogState();
+}
+
+class _ImmersiveVerdictDialogState extends State<_ImmersiveVerdictDialog> {
+  String? _selectedActorId;
+
+  @override
+  Widget build(BuildContext context) {
+    final payload = widget.event.truePayload;
+    final rawActions = payload['actions'];
+    final actions = rawActions is List<Object?>
+        ? rawActions
+              .whereType<Map<Object?, Object?>>()
+              .map(
+                (raw) =>
+                    raw.map((key, value) => MapEntry(key.toString(), value)),
+              )
+              .toList(growable: false)
+        : const <Map<String, Object?>>[];
+    final groups = <String, List<Map<String, Object?>>>{};
+    for (final action in actions) {
+      final actorId = action['actorId'] as String? ?? '';
+      groups.putIfAbsent(actorId, () => []).add(action);
+    }
+    final selectedActorId = groups.containsKey(_selectedActorId)
+        ? _selectedActorId
+        : groups.keys.firstOrNull;
+    final selectedActions =
+        groups[selectedActorId] ?? const <Map<String, Object?>>[];
+    final verdictCount = actions
+        .where(
+          (action) => (action['adjudicationNarrative'] as String? ?? '')
+              .trim()
+              .isNotEmpty,
+        )
+        .length;
+
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+          ),
+          title: const AppText('沉浸式判词阅读'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: Center(
+                child: AppText('$verdictCount/${actions.length} 项已有判词'),
+              ),
+            ),
+          ],
+        ),
+        body: Row(
+          children: [
+            SizedBox(
+              width: 280,
+              child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    for (final entry in groups.entries)
+                      ListTile(
+                        selected: selectedActorId == entry.key,
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.account_balance_outlined),
+                        ),
+                        title: AppText(
+                          widget.entityNames[entry.key] ??
+                              (entry.key.isEmpty ? '未知行动者' : entry.key),
+                        ),
+                        subtitle: AppText('${entry.value.length} 项行动'),
+                        onTap: () =>
+                            setState(() => _selectedActorId = entry.key),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: selectedActions.isEmpty
+                  ? const Center(child: AppText('本轮没有可阅读的行动。'))
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(40, 32, 48, 60),
+                      children: [
+                        AppText(
+                          widget.entityNames[selectedActorId] ??
+                              selectedActorId ??
+                              '未知行动者',
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 20),
+                        for (
+                          var index = 0;
+                          index < selectedActions.length;
+                          index++
+                        ) ...[
+                          _ImmersiveVerdictSection(
+                            index: index,
+                            action: selectedActions[index],
+                          ),
+                          if (index < selectedActions.length - 1)
+                            const Divider(height: 52),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ImmersiveVerdictSection extends StatelessWidget {
+  const _ImmersiveVerdictSection({required this.index, required this.action});
+
+  final int index;
+  final Map<String, Object?> action;
+
+  @override
+  Widget build(BuildContext context) {
+    final verdict = (action['adjudicationNarrative'] as String? ?? '').trim();
+    final intent = (action['intent'] as String? ?? '').trim();
+    final publicNarrative = (action['publicNarrative'] as String? ?? '').trim();
+    final approved = action['status'] != 'rejected';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            AppText(
+              '${index + 1}. ${action['actionType'] ?? '行动'}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Chip(label: AppText(approved ? '裁定通过' : '裁定驳回')),
+          ],
+        ),
+        const SizedBox(height: 12),
+        AppText('原行动', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        SelectableText(intent.isEmpty ? '未保存原行动正文。' : intent),
+        const SizedBox(height: 20),
+        AppText('主持判词', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SelectableText(
+          verdict.isEmpty ? '本项行动在结算时没有生成或填写详细判词。公开结算词不能代替主持判词。' : verdict,
+          style: const TextStyle(fontSize: 17, height: 1.8),
+        ),
+        if (publicNarrative.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          AppText('公开结果', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          SelectableText(publicNarrative),
+        ],
+      ],
+    );
+  }
 }
 
 String _visibilityLabel(VisibilityLevel visibility) => switch (visibility) {

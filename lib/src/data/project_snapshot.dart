@@ -58,6 +58,21 @@ extension ProjectSnapshotStore on AppDatabase {
     final interactions = await (select(
       interactionRecords,
     )..where((row) => row.projectId.equals(projectId))).get();
+    final worldMaps = await (select(
+      worldMapRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final mapLayers = await (select(
+      mapLayerRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final mapFeatures = await (select(
+      mapFeatureRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final manuscripts = await (select(
+      manuscriptRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
+    final manuscriptSections = await (select(
+      manuscriptSectionRecords,
+    )..where((row) => row.projectId.equals(projectId))).get();
 
     return {
       'snapshotVersion': ProjectSnapshotMigrations.currentVersion,
@@ -309,6 +324,80 @@ extension ProjectSnapshotStore on AppDatabase {
             'updatedAt': row.updatedAt.toIso8601String(),
           },
       ],
+      'worldMaps': [
+        for (final row in worldMaps)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'name': row.name,
+            'baseAttachmentId': row.baseAttachmentId,
+            'width': row.width,
+            'height': row.height,
+            'viewport': jsonDecode(row.viewportJson),
+            'disclosure': jsonDecode(row.disclosureJson),
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'mapLayers': [
+        for (final row in mapLayers)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'mapId': row.mapId,
+            'name': row.name,
+            'kind': row.kind,
+            'sortOrder': row.sortOrder,
+            'visible': row.visible,
+            'locked': row.locked,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'mapFeatures': [
+        for (final row in mapFeatures)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'mapId': row.mapId,
+            'layerId': row.layerId,
+            'kind': row.kind,
+            'label': row.label,
+            'geometry': jsonDecode(row.geometryJson),
+            'style': jsonDecode(row.styleJson),
+            'linkedRefs': jsonDecode(row.linkedRefsJson),
+            'disclosure': jsonDecode(row.disclosureJson),
+            'sourceEventId': row.sourceEventId,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'manuscripts': [
+        for (final row in manuscripts)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'title': row.title,
+            'synopsis': row.synopsis,
+            'status': row.status,
+            'sourceBranchId': row.sourceBranchId,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
+      'manuscriptSections': [
+        for (final row in manuscriptSections)
+          {
+            'id': row.id,
+            'projectId': row.projectId,
+            'manuscriptId': row.manuscriptId,
+            'parentSectionId': row.parentSectionId,
+            'sortOrder': row.sortOrder,
+            'title': row.title,
+            'bodyMarkdown': row.bodyMarkdown,
+            'notes': row.notes,
+            'status': row.status,
+            'linkedRefs': jsonDecode(row.linkedRefsJson),
+            'sourceBranchId': row.sourceBranchId,
+            'updatedAt': row.updatedAt.toIso8601String(),
+          },
+      ],
     };
   }
 
@@ -335,6 +424,11 @@ extension ProjectSnapshotStore on AppDatabase {
       'chatChannels',
       'chatMessages',
       'interactions',
+      'worldMaps',
+      'mapLayers',
+      'mapFeatures',
+      'manuscripts',
+      'manuscriptSections',
     ];
     final records = <String, List<Map<String, Object?>>>{
       for (final section in sections)
@@ -364,6 +458,9 @@ extension ProjectSnapshotStore on AppDatabase {
         'relationDiff',
         'ruleDiff',
         'memorySummaryDiff',
+        'worldMapDiff',
+        'mapLayerDiff',
+        'mapFeatureDiff',
       ]) {
         final recordDiff = payload[diffKey];
         if (recordDiff is! Map<Object?, Object?>) continue;
@@ -670,6 +767,134 @@ extension ProjectSnapshotStore on AppDatabase {
           ),
         );
       }
+      for (final row in records['worldMaps']!) {
+        await into(worldMapRecords).insert(
+          WorldMapRecordsCompanion.insert(
+            id: mappedId(row['id'], 'worldMaps.id'),
+            projectId: projectId,
+            name: _string(row['name'], 'worldMaps.name'),
+            baseAttachmentId: Value(
+              row['baseAttachmentId'] == null
+                  ? null
+                  : mappedId(
+                      row['baseAttachmentId'],
+                      'worldMaps.baseAttachmentId',
+                    ),
+            ),
+            width: Value((row['width'] as num?)?.toInt() ?? 1600),
+            height: Value((row['height'] as num?)?.toInt() ?? 900),
+            viewportJson: Value(
+              encodeJson(_remapIds(row['viewport'] ?? const {}, idMap)),
+            ),
+            disclosureJson: Value(
+              encodeJson(_remapIds(row['disclosure'] ?? const {}, idMap)),
+            ),
+            updatedAt: _date(row['updatedAt'], 'worldMaps.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['mapLayers']!) {
+        await into(mapLayerRecords).insert(
+          MapLayerRecordsCompanion.insert(
+            id: mappedId(row['id'], 'mapLayers.id'),
+            projectId: projectId,
+            mapId: mappedId(row['mapId'], 'mapLayers.mapId'),
+            name: _string(row['name'], 'mapLayers.name'),
+            kind: Value(row['kind'] as String? ?? 'places'),
+            sortOrder: Value((row['sortOrder'] as num?)?.toInt() ?? 0),
+            visible: Value(row['visible'] as bool? ?? true),
+            locked: Value(row['locked'] as bool? ?? false),
+            updatedAt: _date(row['updatedAt'], 'mapLayers.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['mapFeatures']!) {
+        await into(mapFeatureRecords).insert(
+          MapFeatureRecordsCompanion.insert(
+            id: mappedId(row['id'], 'mapFeatures.id'),
+            projectId: projectId,
+            mapId: mappedId(row['mapId'], 'mapFeatures.mapId'),
+            layerId: mappedId(row['layerId'], 'mapFeatures.layerId'),
+            kind: _string(row['kind'], 'mapFeatures.kind'),
+            label: _string(row['label'], 'mapFeatures.label'),
+            geometryJson: encodeJson(
+              _remapIds(row['geometry'] ?? const {}, idMap),
+            ),
+            styleJson: Value(
+              encodeJson(_remapIds(row['style'] ?? const {}, idMap)),
+            ),
+            linkedRefsJson: Value(
+              encodeJson(_remapIds(row['linkedRefs'] ?? const [], idMap)),
+            ),
+            disclosureJson: Value(
+              encodeJson(_remapIds(row['disclosure'] ?? const {}, idMap)),
+            ),
+            sourceEventId: Value(
+              row['sourceEventId'] == null
+                  ? null
+                  : mappedId(row['sourceEventId'], 'mapFeatures.sourceEventId'),
+            ),
+            updatedAt: _date(row['updatedAt'], 'mapFeatures.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['manuscripts']!) {
+        await into(manuscriptRecords).insert(
+          ManuscriptRecordsCompanion.insert(
+            id: mappedId(row['id'], 'manuscripts.id'),
+            projectId: projectId,
+            title: _string(row['title'], 'manuscripts.title'),
+            synopsis: Value(row['synopsis'] as String? ?? ''),
+            status: Value(row['status'] as String? ?? 'draft'),
+            sourceBranchId: Value(
+              row['sourceBranchId'] == null
+                  ? null
+                  : mappedId(
+                      row['sourceBranchId'],
+                      'manuscripts.sourceBranchId',
+                    ),
+            ),
+            updatedAt: _date(row['updatedAt'], 'manuscripts.updatedAt'),
+          ),
+        );
+      }
+      for (final row in records['manuscriptSections']!) {
+        await into(manuscriptSectionRecords).insert(
+          ManuscriptSectionRecordsCompanion.insert(
+            id: mappedId(row['id'], 'manuscriptSections.id'),
+            projectId: projectId,
+            manuscriptId: mappedId(
+              row['manuscriptId'],
+              'manuscriptSections.manuscriptId',
+            ),
+            parentSectionId: Value(
+              row['parentSectionId'] == null
+                  ? null
+                  : mappedId(
+                      row['parentSectionId'],
+                      'manuscriptSections.parentSectionId',
+                    ),
+            ),
+            sortOrder: Value((row['sortOrder'] as num?)?.toInt() ?? 0),
+            title: _string(row['title'], 'manuscriptSections.title'),
+            bodyMarkdown: Value(row['bodyMarkdown'] as String? ?? ''),
+            notes: Value(row['notes'] as String? ?? ''),
+            status: Value(row['status'] as String? ?? 'draft'),
+            linkedRefsJson: Value(
+              encodeJson(_remapIds(row['linkedRefs'] ?? const [], idMap)),
+            ),
+            sourceBranchId: Value(
+              row['sourceBranchId'] == null
+                  ? null
+                  : mappedId(
+                      row['sourceBranchId'],
+                      'manuscriptSections.sourceBranchId',
+                    ),
+            ),
+            updatedAt: _date(row['updatedAt'], 'manuscriptSections.updatedAt'),
+          ),
+        );
+      }
       var attachmentBytes = 0;
       for (final row in records['attachments']!) {
         final content = _attachmentContent(row['content']);
@@ -718,6 +943,7 @@ extension ProjectSnapshotStore on AppDatabase {
             AttachmentOwnerKind.canonDocument => 'canonDocuments',
             AttachmentOwnerKind.entity => 'entities',
             AttachmentOwnerKind.event => 'events',
+            AttachmentOwnerKind.worldMap => 'worldMaps',
           };
           if (sourceOwnerId == null ||
               !sourceIdsBySection[ownerSection]!.contains(sourceOwnerId)) {

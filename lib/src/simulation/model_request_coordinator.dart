@@ -9,11 +9,45 @@ class ModelOperation {
     required this.id,
     required this.label,
     required this.startedAt,
+    this.scopeKey,
+    this.progress,
   });
 
   final String id;
   final String label;
   final DateTime startedAt;
+  final String? scopeKey;
+  final ModelOperationProgress? progress;
+
+  ModelOperation copyWith({ModelOperationProgress? progress}) {
+    return ModelOperation(
+      id: id,
+      label: label,
+      startedAt: startedAt,
+      scopeKey: scopeKey,
+      progress: progress ?? this.progress,
+    );
+  }
+}
+
+class ModelOperationProgress {
+  const ModelOperationProgress({
+    required this.completed,
+    required this.total,
+    this.failed = 0,
+    this.warningCount = 0,
+    this.activeLabels = const [],
+    this.detail,
+  });
+
+  final int completed;
+  final int total;
+  final int failed;
+  final int warningCount;
+  final List<String> activeLabels;
+  final String? detail;
+
+  double? get fraction => total <= 0 ? null : completed / total;
 }
 
 class ModelOperationHandle {
@@ -31,6 +65,11 @@ class ModelOperationHandle {
   String get id => operation.id;
 
   void cancel() => _owner.cancel(id);
+
+  void updateProgress(ModelOperationProgress progress) {
+    if (_completed) return;
+    _owner._updateProgress(id, progress);
+  }
 
   void complete() {
     if (_completed) return;
@@ -61,17 +100,27 @@ class ModelRequestCoordinator {
     return List.unmodifiable(operations);
   }
 
+  ModelOperation? operationForScope(String scopeKey) {
+    final normalized = scopeKey.trim();
+    if (normalized.isEmpty) return null;
+    for (final entry in _active.values) {
+      if (entry.operation.scopeKey == normalized) return entry.operation;
+    }
+    return null;
+  }
+
   Stream<List<ModelOperation>> watchOperations() async* {
     yield activeOperations;
     yield* _changes.stream;
   }
 
-  ModelOperationHandle begin(String label) {
+  ModelOperationHandle begin(String label, {String? scopeKey}) {
     if (_disposed) throw StateError('模型请求协调器已经关闭');
     final operation = ModelOperation(
       id: _uuid.v4(),
       label: label.trim().isEmpty ? '模型请求' : label.trim(),
       startedAt: DateTime.now().toUtc(),
+      scopeKey: scopeKey,
     );
     final cancellation = AgentTurnCancellation();
     _active[operation.id] = _ActiveModelOperation(
@@ -105,6 +154,13 @@ class ModelRequestCoordinator {
     if (_active.remove(operationId) != null) _emit();
   }
 
+  void _updateProgress(String operationId, ModelOperationProgress progress) {
+    final entry = _active[operationId];
+    if (entry == null) return;
+    entry.operation = entry.operation.copyWith(progress: progress);
+    _emit();
+  }
+
   void _emit() {
     if (!_disposed) _changes.add(activeOperations);
   }
@@ -119,11 +175,8 @@ class ModelRequestCoordinator {
 }
 
 class _ActiveModelOperation {
-  const _ActiveModelOperation({
-    required this.operation,
-    required this.cancellation,
-  });
+  _ActiveModelOperation({required this.operation, required this.cancellation});
 
-  final ModelOperation operation;
+  ModelOperation operation;
   final AgentTurnCancellation cancellation;
 }
